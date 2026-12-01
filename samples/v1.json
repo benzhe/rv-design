@@ -1,0 +1,884 @@
+{
+  "schemaVersion": 1,
+  "name": "卡座折叠床与储物柜示例",
+  "van": {
+    "visible": true,
+    "width": 1760,
+    "height": 1750,
+    "length": 3000
+  },
+  "parts": [
+    {
+      "id": "cab-top",
+      "name": "储物柜台面板",
+      "type": "panel",
+      "size": [
+        460,
+        20,
+        2300
+      ],
+      "position": [
+        650,
+        780,
+        -350
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#f1f5f9",
+      "visible": true
+    },
+    {
+      "id": "cab-side-r",
+      "name": "储物柜后侧板",
+      "type": "panel",
+      "size": [
+        460,
+        750,
+        15
+      ],
+      "position": [
+        650,
+        395,
+        -1492.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#c99763",
+      "visible": true
+    },
+    {
+      "id": "profile-l8xa2xx",
+      "name": "铝型材 3030 #15",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        420,
+        30,
+        30
+      ],
+      "position": [
+        -190,
+        315,
+        -1485
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-chn3zim",
+      "name": "铝型材 3030 #17",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        270,
+        30,
+        30
+      ],
+      "position": [
+        5,
+        165,
+        -1485
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-ae0sal5",
+      "name": "铝型材 3030 #18",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        430,
+        30,
+        30
+      ],
+      "position": [
+        -415,
+        545,
+        -1485
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-0lq7u2n",
+      "name": "铝型材 3030 #19",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        450,
+        30,
+        30
+      ],
+      "position": [
+        -655,
+        775,
+        -1485
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "panel-vpxazwv",
+      "name": "储物柜后侧板 副本",
+      "type": "panel",
+      "size": [
+        460,
+        750,
+        15
+      ],
+      "position": [
+        650,
+        395,
+        -507.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#c99763",
+      "visible": true
+    },
+    {
+      "id": "profile-kxyv2vw",
+      "name": "铝型材 3030 #5",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        940,
+        30,
+        30
+      ],
+      "position": [
+        -865,
+        775,
+        -1000
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-ucz8sou",
+      "name": "铝型材 3030 #6",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        450,
+        30,
+        30
+      ],
+      "position": [
+        -655,
+        775,
+        -515
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-itydhwi",
+      "name": "铝型材 3030 #18 副本",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        430,
+        30,
+        30
+      ],
+      "position": [
+        -415,
+        545,
+        -515
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-6lfo92j",
+      "name": "铝型材 3030 #15 副本",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        420,
+        30,
+        30
+      ],
+      "position": [
+        -190,
+        315,
+        -515
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-1l0fg9u",
+      "name": "铝型材 3030 #17 副本",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        270,
+        30,
+        30
+      ],
+      "position": [
+        5,
+        165,
+        -515
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-d7gvkmx",
+      "name": "铝型材 3030 #5 副本",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        940,
+        30,
+        30
+      ],
+      "position": [
+        -445,
+        775,
+        -1000
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-ceg8xmp",
+      "name": "铝型材 3030 #5 副本 副本",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        940,
+        30,
+        30
+      ],
+      "position": [
+        -415,
+        345,
+        -1000
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-zr9d6c4",
+      "name": "铝型材 3030 #5 副本 副本 副本",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        940,
+        30,
+        30
+      ],
+      "position": [
+        5,
+        315,
+        -1000
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-r0gaqku",
+      "name": "沙发支撑杆1",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        300,
+        30,
+        30
+      ],
+      "position": [
+        -415,
+        180,
+        -1485
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "profile-97musdw",
+      "name": "沙发支撑杆2",
+      "type": "profile",
+      "profileSection": "3030",
+      "size": [
+        300,
+        30,
+        30
+      ],
+      "position": [
+        -415,
+        180,
+        -515
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "color": "#cbd5e1",
+      "visible": true
+    },
+    {
+      "id": "cushion-3hd6t4k",
+      "name": "软垫 #1",
+      "type": "cushion",
+      "size": [
+        480,
+        50,
+        1000
+      ],
+      "position": [
+        -640,
+        815,
+        -1000
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#0f766e",
+      "visible": true
+    },
+    {
+      "id": "cushion-bm8s418",
+      "name": "软垫 #2",
+      "type": "cushion",
+      "size": [
+        510,
+        50,
+        1000
+      ],
+      "position": [
+        -375,
+        585,
+        -1000
+      ],
+      "rotation": [
+        0,
+        0,
+        -90
+      ],
+      "color": "#0f766e",
+      "visible": true
+    },
+    {
+      "id": "cushion-1mczkti",
+      "name": "软垫 #1 副本",
+      "type": "cushion",
+      "size": [
+        400,
+        50,
+        1000
+      ],
+      "position": [
+        -150,
+        355,
+        -1000
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#0f766e",
+      "visible": true
+    },
+    {
+      "id": "cushion-4z89yaj",
+      "name": "软垫 #1 副本",
+      "type": "cushion",
+      "size": [
+        370,
+        50,
+        1000
+      ],
+      "position": [
+        695,
+        805,
+        -1000
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#0f766e",
+      "visible": true
+    },
+    {
+      "id": "panel-v6iea80",
+      "name": "板材 #4",
+      "type": "panel",
+      "size": [
+        700,
+        18,
+        970
+      ],
+      "position": [
+        530,
+        696,
+        -1000
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d6a976",
+      "visible": true
+    },
+    {
+      "id": "cushion-vamljjt",
+      "name": "软垫 #2 副本",
+      "type": "cushion",
+      "size": [
+        440,
+        50,
+        1000
+      ],
+      "position": [
+        -175,
+        805,
+        -1000
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#475569",
+      "visible": false
+    },
+    {
+      "id": "cushion-i5vlktw",
+      "name": "软垫 #1 副本 副本",
+      "type": "cushion",
+      "size": [
+        470,
+        50,
+        1000
+      ],
+      "position": [
+        280,
+        805,
+        -1000
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#475569",
+      "visible": false
+    },
+    {
+      "id": "profile-1m9behy",
+      "name": "横床支撑杆1",
+      "type": "profile",
+      "profileSection": "3060",
+      "size": [
+        749.5,
+        30,
+        60
+      ],
+      "position": [
+        -64.9,
+        374.8,
+        -1485
+      ],
+      "rotation": [
+        -90,
+        -90,
+        0
+      ],
+      "color": "#cbd5e1",
+      "visible": false
+    },
+    {
+      "id": "profile-1ixfy1x",
+      "name": "横床支撑杆2",
+      "type": "profile",
+      "profileSection": "3060",
+      "size": [
+        749.5,
+        30,
+        60
+      ],
+      "position": [
+        -64.9,
+        374.8,
+        -515
+      ],
+      "rotation": [
+        -90,
+        -90,
+        0
+      ],
+      "color": "#cbd5e1",
+      "visible": false
+    },
+    {
+      "id": "panel-u1fujkw",
+      "name": "板材 #5",
+      "type": "panel",
+      "size": [
+        1760,
+        30,
+        3000
+      ],
+      "position": [
+        0,
+        15,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#475569",
+      "visible": true
+    },
+    {
+      "id": "panel-zjj5e19",
+      "name": "板材 #6",
+      "type": "panel",
+      "size": [
+        50,
+        1000,
+        700
+      ],
+      "position": [
+        -855,
+        524,
+        -150
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#475569",
+      "visible": true
+    },
+    {
+      "id": "seat-double-afe8gzu",
+      "name": "双人座椅 #1 副本",
+      "type": "seat-double",
+      "seatConfig": {
+        "seatWidth": 850,
+        "seatHeight": 340,
+        "seatDepth": 500,
+        "backrestHeight": 600,
+        "foldedFlat": false
+      },
+      "size": [
+        850,
+        940,
+        500
+      ],
+      "position": [
+        -405,
+        470,
+        -250
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#7c2d12",
+      "visible": true
+    },
+    {
+      "id": "seat-double-ee9v0hw",
+      "name": "双人座椅 #1 副本 副本",
+      "type": "seat-double",
+      "seatConfig": {
+        "seatWidth": 850,
+        "seatHeight": 340,
+        "seatDepth": 500,
+        "backrestHeight": 600,
+        "foldedFlat": false
+      },
+      "size": [
+        850,
+        940,
+        500
+      ],
+      "position": [
+        -405,
+        470,
+        590
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#7c2d12",
+      "visible": true
+    },
+    {
+      "id": "bathroom-b9jry0l",
+      "name": "卫生间 #1",
+      "type": "bathroom",
+      "size": [
+        900,
+        1750,
+        700
+      ],
+      "position": [
+        430,
+        875,
+        1150
+      ],
+      "rotation": [
+        -180,
+        0,
+        -180
+      ],
+      "color": "#e2e8f0",
+      "visible": true,
+      "bathroomConfig": {
+        "curtainState": "folded"
+      }
+    },
+    {
+      "id": "rail-ny43e4i",
+      "name": "嵌入式滑轨 #1",
+      "type": "slide-rail",
+      "slideRailConfig": {
+        "hostPanelId": "panel-u1fujkw",
+        "thicknessAxis": 1,
+        "faceSign": 1,
+        "runAxisIndex": 1,
+        "length": 1000,
+        "width": 30,
+        "offsetU": -636.7,
+        "offsetV": 1000
+      },
+      "size": [
+        30,
+        14,
+        1000
+      ],
+      "position": [
+        -636.7,
+        23.6,
+        1000
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#94a3b8",
+      "groupId": null,
+      "visible": true
+    },
+    {
+      "id": "slide-rail-38dz1pi",
+      "name": "嵌入式滑轨 #1 副本",
+      "type": "slide-rail",
+      "slideRailConfig": {
+        "hostPanelId": "panel-u1fujkw",
+        "thicknessAxis": 1,
+        "faceSign": 1,
+        "runAxisIndex": 1,
+        "length": 1000,
+        "width": 30,
+        "offsetU": -198.5,
+        "offsetV": 1000
+      },
+      "size": [
+        30,
+        14,
+        1000
+      ],
+      "position": [
+        -198.5,
+        23.6,
+        1000
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#94a3b8",
+      "groupId": null,
+      "visible": true
+    },
+    {
+      "id": "panel-nfnot5p",
+      "name": "储物柜后侧板 副本 副本",
+      "type": "panel",
+      "size": [
+        460,
+        750,
+        15
+      ],
+      "position": [
+        660,
+        395,
+        792.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#c99763",
+      "visible": true
+    },
+    {
+      "id": "panel-rtxzrc6",
+      "name": "板材 #8",
+      "type": "panel",
+      "size": [
+        750,
+        15,
+        1285
+      ],
+      "position": [
+        427.5,
+        395,
+        142.5
+      ],
+      "rotation": [
+        0,
+        0,
+        -90
+      ],
+      "color": "#d6a976",
+      "visible": true
+    },
+    {
+      "id": "panel-jb8n055",
+      "name": "板材 #8 副本",
+      "type": "panel",
+      "size": [
+        750,
+        15,
+        970
+      ],
+      "position": [
+        427.5,
+        395,
+        -1000
+      ],
+      "rotation": [
+        0,
+        0,
+        -90
+      ],
+      "color": "#d6a976",
+      "visible": true
+    }
+  ],
+  "hinges": [],
+  "fasteners": [
+    {
+      "id": "fast-4jpckaz",
+      "kind": "link",
+      "partAId": "cab-side-r",
+      "partBId": "panel-v6iea80",
+      "label": "角码/螺丝刚性固定"
+    },
+    {
+      "id": "fast-7xy0g5h",
+      "kind": "link",
+      "partAId": "panel-v6iea80",
+      "partBId": "panel-vpxazwv",
+      "label": "角码/螺丝刚性固定"
+    },
+    {
+      "id": "fast-6m0gly3",
+      "kind": "link",
+      "partAId": "cab-top",
+      "partBId": "panel-vpxazwv",
+      "label": "角码/螺丝刚性固定"
+    }
+  ],
+  "groups": []
+}
