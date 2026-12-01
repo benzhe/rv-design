@@ -171,7 +171,8 @@ function buildPleatedCurtainGeometry(
 function buildRoundedRectExtrudeGeometry(
   sx: number,
   sz: number,
-  thickness: number
+  thickness: number,
+  solid = true
 ): THREE.BufferGeometry {
   const hw = sx / 2;
   const hd = sz / 2;
@@ -188,11 +189,25 @@ function buildRoundedRectExtrudeGeometry(
   shape.lineTo(-hw, -hd + r);
   shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
 
-  const geom = new THREE.ExtrudeGeometry(shape, {
-    depth: thickness,
-    bevelEnabled: false,
-    curveSegments: 16,
-  });
+  // Note: Three.js r175 ExtrudeGeometry skips top/bottom cap triangles when bevelEnabled is false.
+  // Passing bevelEnabled: true with 0 thickness/size generates solid top & bottom caps cleanly.
+  const geom = new THREE.ExtrudeGeometry(
+    shape,
+    solid
+      ? {
+          depth: thickness,
+          bevelEnabled: true,
+          bevelThickness: 0,
+          bevelSize: 0,
+          bevelSegments: 1,
+          curveSegments: 16,
+        }
+      : {
+          depth: thickness,
+          bevelEnabled: false,
+          curveSegments: 16,
+        }
+  );
   // Rotate from XY extrusion to XZ horizontal tray (extruding upward along +Y)
   geom.rotateX(-Math.PI / 2);
   return geom;
@@ -252,9 +267,9 @@ export const BathroomMesh: React.FC<BathroomMeshProps> = ({
     [sx, sz]
   );
 
-  // Full-size ceiling guide track
+  // Full-size ceiling guide track (open ring so interior & shower tray remain visible from above)
   const railGeom = useMemo(
-    () => buildRoundedRectExtrudeGeometry(sx, sz, railH),
+    () => buildRoundedRectExtrudeGeometry(sx, sz, railH, false),
     [sx, sz]
   );
 
@@ -272,9 +287,9 @@ export const BathroomMesh: React.FC<BathroomMeshProps> = ({
         onPointerDown={onPointerDown}
       >
         <meshStandardMaterial
-          color="#cbd5e1"
-          roughness={0.42}
-          metalness={0.14}
+          color="#141417"
+          roughness={0.55}
+          metalness={0.12}
           emissive={emissive}
           emissiveIntensity={emissiveIntensity}
         />
@@ -288,9 +303,9 @@ export const BathroomMesh: React.FC<BathroomMeshProps> = ({
         raycast={() => null}
       >
         <meshStandardMaterial
-          color="#94a3b8"
-          roughness={0.55}
-          metalness={0.1}
+          color="#09090b"
+          roughness={0.72}
+          metalness={0.06}
         />
       </mesh>
 
@@ -301,7 +316,7 @@ export const BathroomMesh: React.FC<BathroomMeshProps> = ({
         raycast={() => null}
       >
         <circleGeometry args={[0.048, 24]} />
-        <meshStandardMaterial color="#334155" roughness={0.35} metalness={0.75} />
+        <meshStandardMaterial color="#3f3f46" roughness={0.35} metalness={0.75} />
       </mesh>
 
       {/* Top ceiling curtain track ring (always full bathroom size) */}

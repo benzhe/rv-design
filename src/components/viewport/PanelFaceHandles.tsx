@@ -10,8 +10,8 @@ import { M_TO_MM, MM_TO_M, Part, Vec3 } from '../../types/design';
 interface PanelFaceHandlesProps {
   part: Part;
   onDraggingChange: (dragging: boolean) => void;
-  /** Optional: hide ±Y vertical handles (e.g. for floor-to-ceiling bathroom) */
-  horizontalOnly?: boolean;
+  /** Optional list of face keys ('+x'|'-x'|'+y'|'-y'|'+z'|'-z') to hide/lock */
+  lockedFaces?: string[];
 }
 
 interface FaceDef {
@@ -91,7 +91,7 @@ interface FaceResizeDragState {
 export const PanelFaceHandles: React.FC<PanelFaceHandlesProps> = ({
   part,
   onDraggingChange,
-  horizontalOnly = false,
+  lockedFaces = [],
 }) => {
   const { camera, gl } = useThree();
   const updatePart = useDesignStore((s) => s.updatePart);
@@ -230,10 +230,7 @@ export const PanelFaceHandles: React.FC<PanelFaceHandlesProps> = ({
         degToRad(part.rotation[2]),
       ]}
     >
-      {(horizontalOnly
-        ? SIX_FACES.filter((f) => f.axisIdx !== 1)
-        : SIX_FACES
-      ).map((face) => {
+      {SIX_FACES.filter((f) => !lockedFaces.includes(f.key)).map((face) => {
         const isHovered = hoveredKey === face.key;
         const isDragging = activeKey === face.key;
 

@@ -204,6 +204,63 @@ export const PartMesh: React.FC<PartMeshProps> = ({
             </group>
           );
         })()
+      ) : part.type === 'overhead-bag' ? (
+        <group>
+          {/* Soft fabric rounded overhead storage bag body */}
+          <RoundedBox
+            args={[sx, sy, sz]}
+            radius={Math.min(0.032, sx * 0.18, sy * 0.22, sz * 0.18)}
+            smoothness={4}
+            castShadow
+            receiveShadow
+            onPointerOver={handlePointerOver}
+            onPointerOut={handlePointerOut}
+            onClick={handleClick}
+            onPointerDown={handlePointerDown}
+          >
+            <meshStandardMaterial
+              color={part.color}
+              roughness={0.88}
+              metalness={0.03}
+              emissive={emissive}
+              emissiveIntensity={emissiveIntensity}
+            />
+            {(isSelected || hovered || isPendingFirst) && (
+              <Edges color={edgeColor} threshold={25} />
+            )}
+          </RoundedBox>
+          {/* Top ceiling mounting bracket bar flush with van roof */}
+          <mesh position={[0, sy / 2 - 0.006, 0]} raycast={() => null}>
+            <boxGeometry args={[sx * 0.92, 0.014, sz * 0.94]} />
+            <meshStandardMaterial
+              color="#1e293b"
+              roughness={0.45}
+              metalness={0.65}
+            />
+          </mesh>
+          {/* Side zipper seam & webbing straps on both X faces */}
+          {[-1, 1].map((side) => (
+            <group key={side}>
+              <mesh
+                position={[side * (sx / 2 + 0.001), -sy * 0.08, 0]}
+                raycast={() => null}
+              >
+                <boxGeometry args={[0.002, 0.012, sz * 0.88]} />
+                <meshStandardMaterial color="#0f172a" roughness={0.75} />
+              </mesh>
+              {[-sz * 0.26, sz * 0.26].map((zOff, idx) => (
+                <mesh
+                  key={idx}
+                  position={[side * (sx / 2 + 0.002), sy * 0.06, zOff]}
+                  raycast={() => null}
+                >
+                  <boxGeometry args={[0.003, sy * 0.72, 0.024]} />
+                  <meshStandardMaterial color="#334155" roughness={0.8} />
+                </mesh>
+              ))}
+            </group>
+          ))}
+        </group>
       ) : part.type === 'bathroom' ? (
         <BathroomMesh
           sx={sx}

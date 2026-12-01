@@ -15,16 +15,25 @@ import {
 } from '../../types/design';
 import { buildKinematicGraph } from '../../engine/kinematics';
 
-const COLOR_PRESETS = [
-  '#d6a976', // 木纹浅橡木
-  '#c99763', // 暖胡桃木
-  '#f1f5f9', // 白色烤漆板
-  '#cbd5e1', // 阳极氧化银铝
-  '#93c5fd', // 蓝色标注铝型材
-  '#6ee7b7', // 绿色标注铝型材
-  '#475569', // 深灰布艺软垫
-  '#0f766e', // 墨绿软垫
-  '#7c2d12', // 棕皮软垫
+const COLOR_PRESETS: { hex: string; label: string }[] = [
+  { hex: '#d6a976', label: '浅橡木' },
+  { hex: '#c99763', label: '暖胡桃木' },
+  { hex: '#8b5a2b', label: '深胡桃木' },
+  { hex: '#fef3c7', label: '奶油米白' },
+  { hex: '#f1f5f9', label: '白色烤漆板' },
+  { hex: '#cbd5e1', label: '阳极氧化银铝' },
+  { hex: '#94a3b8', label: '金属钛灰' },
+  { hex: '#475569', label: '深灰布艺' },
+  { hex: '#1e293b', label: '哑光炭黑' },
+  { hex: '#93c5fd', label: '浅蓝标注' },
+  { hex: '#38bdf8', label: '天蓝色' },
+  { hex: '#6ee7b7', label: '浅绿标注' },
+  { hex: '#0f766e', label: '墨绿软垫' },
+  { hex: '#7c2d12', label: '棕皮软垫' },
+  { hex: '#f59e0b', label: '琥珀黄' },
+  { hex: '#fb923c', label: '活力橙' },
+  { hex: '#f87171', label: '珊瑚红' },
+  { hex: '#c084fc', label: '丁香紫' },
 ];
 
 const NumInput: React.FC<{
@@ -203,11 +212,10 @@ export const RightInspector: React.FC = () => {
                     onClick={() =>
                       updateHinge(selectedHinge.id, { rotatingPart: side })
                     }
-                    className={`px-2 py-1.5 rounded text-[11px] border truncate text-left transition ${
-                      active
-                        ? 'bg-sky-600/30 border-sky-400 text-sky-100 font-medium'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
-                    }`}
+                    className={`px-2 py-1.5 rounded text-[11px] border truncate text-left transition ${active
+                      ? 'bg-sky-600/30 border-sky-400 text-sky-100 font-medium'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
+                      }`}
                     title={`指定铝型材 ${side}（${name}）支持旋转`}
                   >
                     {side}: {name}
@@ -295,11 +303,10 @@ export const RightInspector: React.FC = () => {
                     <button
                       key={ax}
                       onClick={() => updateHinge(selectedHinge.id, { axis: ax })}
-                      className={`py-1.5 rounded text-xs font-mono border transition ${
-                        selectedHinge.axis === ax
-                          ? 'bg-amber-600/30 border-amber-400 text-amber-200'
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
-                      }`}
+                      className={`py-1.5 rounded text-xs font-mono border transition ${selectedHinge.axis === ax
+                        ? 'bg-amber-600/30 border-amber-400 text-amber-200'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
+                        }`}
                     >
                       {ax.toUpperCase()} 轴
                     </button>
@@ -358,16 +365,18 @@ export const RightInspector: React.FC = () => {
             {selectedPart.type === 'panel'
               ? '板材属性'
               : selectedPart.type === 'profile'
-              ? '铝型材属性'
-              : selectedPart.type === 'seat-single'
-              ? '单人座椅属性'
-              : selectedPart.type === 'seat-double'
-              ? '双人座椅属性'
-              : selectedPart.type === 'bathroom'
-              ? '卫生间属性（百褶浴帘）'
-              : selectedPart.type === 'slide-rail'
-              ? '嵌入式滑轨属性'
-              : '软垫属性'}
+                ? '铝型材属性'
+                : selectedPart.type === 'seat-single'
+                  ? '单人座椅属性'
+                  : selectedPart.type === 'seat-double'
+                    ? '双人座椅属性'
+                    : selectedPart.type === 'bathroom'
+                      ? '卫生间属性（百褶浴帘）'
+                      : selectedPart.type === 'slide-rail'
+                        ? '嵌入式滑轨属性'
+                        : selectedPart.type === 'overhead-bag'
+                          ? '吊顶收纳包属性（吸顶）'
+                          : '软垫属性'}
           </span>
           {!isAssembly && (
             <div className="flex items-center gap-1">
@@ -473,11 +482,10 @@ export const RightInspector: React.FC = () => {
                     onClick={() =>
                       updatePart(selectedPart.id, { profileSection: sec })
                     }
-                    className={`py-1 rounded text-[11px] font-mono border transition disabled:opacity-50 ${
-                      selectedPart.profileSection === sec
-                        ? 'bg-sky-600/30 border-sky-400 text-sky-200'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
-                    }`}
+                    className={`py-1 rounded text-[11px] font-mono border transition disabled:opacity-50 ${selectedPart.profileSection === sec
+                      ? 'bg-sky-600/30 border-sky-400 text-sky-200'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
+                      }`}
                   >
                     {sec}
                   </button>
@@ -561,11 +569,10 @@ export const RightInspector: React.FC = () => {
                         onClick={() =>
                           updateSeatConfig(selectedPart.id, { foldedFlat: false })
                         }
-                        className={`py-1.5 rounded text-xs border transition ${
-                          !cfg.foldedFlat
-                            ? 'bg-indigo-600 border-indigo-400 text-white font-medium'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
-                        }`}
+                        className={`py-1.5 rounded text-xs border transition ${!cfg.foldedFlat
+                          ? 'bg-indigo-600 border-indigo-400 text-white font-medium'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
+                          }`}
                       >
                         正常坐姿
                       </button>
@@ -573,11 +580,10 @@ export const RightInspector: React.FC = () => {
                         onClick={() =>
                           updateSeatConfig(selectedPart.id, { foldedFlat: true })
                         }
-                        className={`py-1.5 rounded text-xs border transition ${
-                          cfg.foldedFlat
-                            ? 'bg-indigo-600 border-indigo-400 text-white font-medium'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
-                        }`}
+                        className={`py-1.5 rounded text-xs border transition ${cfg.foldedFlat
+                          ? 'bg-indigo-600 border-indigo-400 text-white font-medium'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
+                          }`}
                       >
                         趴平状态
                       </button>
@@ -639,104 +645,42 @@ export const RightInspector: React.FC = () => {
               );
             })()
           ) : selectedPart.type === 'bathroom' ? (
-            (() => {
-              const curtainState =
-                selectedPart.bathroomConfig?.curtainState ?? 'expanded';
-              const isFolded = curtainState === 'folded';
-              return (
-                <div className="space-y-2.5">
-                  {/* Curtain state toggle (works in both Design & Assembly modes) */}
-                  <div className="bg-cyan-950/35 border border-cyan-500/40 rounded-lg p-2.5 space-y-2">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-cyan-200 font-medium">浴帘状态</span>
-                      <span className="font-mono text-cyan-300">
-                        {isFolded ? '折叠模式（半宽）' : '展开模式（全宽）'}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        onClick={() =>
-                          updatePart(selectedPart.id, {
-                            bathroomConfig: { curtainState: 'expanded' },
-                          })
-                        }
-                        className={`py-1.5 rounded text-xs border transition ${
-                          !isFolded
-                            ? 'bg-cyan-600 border-cyan-400 text-white font-medium'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
-                        }`}
-                      >
-                        展开模式
-                      </button>
-                      <button
-                        onClick={() =>
-                          updatePart(selectedPart.id, {
-                            bathroomConfig: { curtainState: 'folded' },
-                          })
-                        }
-                        className={`py-1.5 rounded text-xs border transition ${
-                          isFolded
-                            ? 'bg-cyan-600 border-cyan-400 text-white font-medium'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
-                        }`}
-                      >
-                        折叠模式
-                      </button>
-                    </div>
-                    <div className="text-[10px] text-slate-400 font-mono flex justify-between">
-                      <span>
-                        底盘: {Math.round(selectedPart.size[0])}×
-                        {Math.round(selectedPart.size[2])}
-                      </span>
-                      <span>
-                        浴帘:{' '}
-                        {Math.round(
-                          isFolded
-                            ? selectedPart.size[0] / 2
-                            : selectedPart.size[0]
-                        )}
-                        ×{Math.round(selectedPart.size[2])}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <NumInput
-                      label="宽 X"
-                      step={10}
-                      disabled={isAssembly}
-                      value={selectedPart.size[0]}
-                      onChange={(v) => {
-                        const next = [...selectedPart.size] as Vec3;
-                        next[0] = Math.max(400, v);
-                        updatePart(selectedPart.id, { size: next });
-                      }}
-                    />
-                    <NumInput
-                      label="高 Y (通高)"
-                      step={10}
-                      disabled={true}
-                      value={project.van.height}
-                      onChange={() => {}}
-                    />
-                    <NumInput
-                      label="深 Z"
-                      step={10}
-                      disabled={isAssembly}
-                      value={selectedPart.size[2]}
-                      onChange={(v) => {
-                        const next = [...selectedPart.size] as Vec3;
-                        next[2] = Math.max(400, v);
-                        updatePart(selectedPart.id, { size: next });
-                      }}
-                    />
-                  </div>
-                  <p className="text-[10px] text-cyan-300/80">
-                    卫生间高度锁定为车厢高度（{project.van.height} mm）；折叠模式下底盘大小不变，浴帘收折为半宽。
-                  </p>
-                </div>
-              );
-            })()
+            <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-1.5">
+                <NumInput
+                  label="宽 X"
+                  step={10}
+                  disabled={isAssembly}
+                  value={selectedPart.size[0]}
+                  onChange={(v) => {
+                    const next = [...selectedPart.size] as Vec3;
+                    next[0] = Math.max(400, v);
+                    updatePart(selectedPart.id, { size: next });
+                  }}
+                />
+                <NumInput
+                  label="高 Y (通高)"
+                  step={10}
+                  disabled={true}
+                  value={project.van.height}
+                  onChange={() => { }}
+                />
+                <NumInput
+                  label="深 Z"
+                  step={10}
+                  disabled={isAssembly}
+                  value={selectedPart.size[2]}
+                  onChange={(v) => {
+                    const next = [...selectedPart.size] as Vec3;
+                    next[2] = Math.max(400, v);
+                    updatePart(selectedPart.id, { size: next });
+                  }}
+                />
+              </div>
+              <p className="text-[10px] text-cyan-300/80">
+                卫生间高度自动锁定为车厢高度（{project.van.height} mm），仅支持调整位置与长宽。
+              </p>
+            </div>
           ) : selectedPart.type === 'slide-rail' && selectedPart.slideRailConfig ? (
             (() => {
               const cfg = selectedPart.slideRailConfig;
@@ -851,7 +795,10 @@ export const RightInspector: React.FC = () => {
                   label={lbl}
                   step={10}
                   disabled={
-                    isAssembly || (selectedPart.type === 'bathroom' && idx === 1)
+                    isAssembly ||
+                    ((selectedPart.type === 'bathroom' ||
+                      selectedPart.type === 'overhead-bag') &&
+                      idx === 1)
                   }
                   value={selectedPart.position[idx]}
                   onChange={(v) => {
@@ -872,7 +819,10 @@ export const RightInspector: React.FC = () => {
                   key={lbl}
                   label={lbl}
                   step={15}
-                  disabled={isAssembly}
+                  disabled={
+                    isAssembly ||
+                    (selectedPart.type === 'overhead-bag' && idx !== 1)
+                  }
                   value={selectedPart.rotation[idx]}
                   onChange={(v) => {
                     const next = [...selectedPart.rotation] as Vec3;
@@ -894,14 +844,14 @@ export const RightInspector: React.FC = () => {
             <div className="flex flex-wrap gap-1.5">
               {COLOR_PRESETS.map((c) => (
                 <button
-                  key={c}
-                  onClick={() => updatePart(selectedPart.id, { color: c })}
-                  className={`w-5 h-5 rounded-full border-2 transition ${
-                    selectedPart.color === c
-                      ? 'border-sky-400 scale-110'
-                      : 'border-slate-700'
-                  }`}
-                  style={{ backgroundColor: c }}
+                  key={c.hex}
+                  title={c.label}
+                  onClick={() => updatePart(selectedPart.id, { color: c.hex })}
+                  className={`w-5 h-5 rounded-full border-2 transition ${selectedPart.color.toLowerCase() === c.hex
+                    ? 'border-sky-400 scale-110'
+                    : 'border-slate-700 hover:border-slate-500'
+                    }`}
+                  style={{ backgroundColor: c.hex }}
                 />
               ))}
             </div>
@@ -941,9 +891,8 @@ export const RightInspector: React.FC = () => {
                   >
                     <div className="flex items-center justify-between text-[10px]">
                       <span
-                        className={`flex items-center gap-1 font-medium ${
-                          f.kind === 'van' ? 'text-rose-300' : 'text-emerald-300'
-                        }`}
+                        className={`flex items-center gap-1 font-medium ${f.kind === 'van' ? 'text-rose-300' : 'text-emerald-300'
+                          }`}
                       >
                         {f.kind === 'van' ? (
                           <>

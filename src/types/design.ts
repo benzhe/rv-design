@@ -7,7 +7,8 @@ export type PartType =
   | 'seat-single'
   | 'seat-double'
   | 'bathroom'
-  | 'slide-rail';
+  | 'slide-rail'
+  | 'overhead-bag';
 
 export interface SlideRailConfig {
   /** Host panel ID that this slide rail is embedded into */

@@ -433,6 +433,12 @@ export const useDesignStore = create<DesignStore>((set, get) => {
             if (p.type === 'bathroom') {
               p.size = [p.size[0], draft.van.height, p.size[2]];
               p.position = [p.position[0], draft.van.height / 2, p.position[2]];
+            } else if (p.type === 'overhead-bag') {
+              p.position = [
+                p.position[0],
+                Math.round((draft.van.height - p.size[1] / 2) * 10) / 10,
+                p.position[2],
+              ];
             }
           }
         }
@@ -510,6 +516,32 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         };
         part.size = [part.size[0], vanH, part.size[2]];
         part.position = [part.position[0], vanH / 2, part.position[2]];
+      } else if (type === 'overhead-bag') {
+        const van = get().project.van;
+        const bagW = 360;
+        const bagH = 320;
+        const bagD = 900;
+        part = {
+          id,
+          name: `吊顶收纳包 #${count}`,
+          type: 'overhead-bag',
+          size: [bagW, bagH, bagD],
+          position: [
+            Math.round((-van.width / 2 + bagW / 2) * 10) / 10,
+            Math.round((van.height - bagH / 2) * 10) / 10,
+            0,
+          ],
+          rotation: [0, 0, 0],
+          color: '#475569',
+          visible: true,
+          ...options,
+        };
+        part.rotation = [0, part.rotation[1], 0];
+        part.position = [
+          part.position[0],
+          Math.round((van.height - part.size[1] / 2) * 10) / 10,
+          part.position[2],
+        ];
       } else {
         part = {
           id,
@@ -594,6 +626,18 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           target.position = [
             target.position[0],
             draft.van.height / 2,
+            target.position[2],
+          ];
+        } else if (target.type === 'overhead-bag') {
+          target.size = [
+            Math.max(120, target.size[0]),
+            Math.max(100, Math.min(draft.van.height - 200, target.size[1])),
+            Math.max(150, target.size[2]),
+          ];
+          target.rotation = [0, target.rotation[1], 0];
+          target.position = [
+            target.position[0],
+            Math.round((draft.van.height - target.size[1] / 2) * 10) / 10,
             target.position[2],
           ];
         }

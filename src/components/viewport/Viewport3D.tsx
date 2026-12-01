@@ -476,6 +476,14 @@ const SceneContent: React.FC = () => {
               finalPosMm = snapped.positionMm;
               setActiveSnapGuides(snapped.guides);
 
+              if (curPart.type === 'overhead-bag') {
+                finalPosMm[1] =
+                  Math.round((project.van.height - curPart.size[1] / 2) * 10) /
+                  10;
+              } else if (curPart.type === 'bathroom') {
+                finalPosMm[1] = Math.round((project.van.height / 2) * 10) / 10;
+              }
+
               // Apply snapped coordinates back to the live Three.js object so gizmo feels magnetic
               selectedObject.position.set(
                 finalPosMm[0] * MM_TO_M,
@@ -681,19 +689,35 @@ const SceneContent: React.FC = () => {
           />
         )}
 
-      {/* 6-face (or 4 horizontal faces for bathroom) push/pull dimension handles */}
+      {/* Face push/pull dimension handles for panel, cushion, bathroom (4 sides), overhead-bag (5 sides, top locked) */}
       {mode === 'design' &&
         activeTool === 'select' &&
         selectedPartId &&
-        (partsById.get(selectedPartId)?.type === 'panel' ||
-          partsById.get(selectedPartId)?.type === 'cushion' ||
-          partsById.get(selectedPartId)?.type === 'bathroom') && (
-          <PanelFaceHandles
-            part={partsById.get(selectedPartId)!}
-            onDraggingChange={setEndCapDragging}
-            horizontalOnly={partsById.get(selectedPartId)?.type === 'bathroom'}
-          />
-        )}
+        (() => {
+          const sp = partsById.get(selectedPartId);
+          if (
+            !sp ||
+            (sp.type !== 'panel' &&
+              sp.type !== 'cushion' &&
+              sp.type !== 'bathroom' &&
+              sp.type !== 'overhead-bag')
+          ) {
+            return null;
+          }
+          const lockedFaces =
+            sp.type === 'bathroom'
+              ? ['+y', '-y']
+              : sp.type === 'overhead-bag'
+              ? ['+y']
+              : [];
+          return (
+            <PanelFaceHandles
+              part={sp}
+              onDraggingChange={setEndCapDragging}
+              lockedFaces={lockedFaces}
+            />
+          );
+        })()}
 
       {/* Interactive 2-click Aluminum Profile Drawing Tool */}
       <ProfileDrawTool />

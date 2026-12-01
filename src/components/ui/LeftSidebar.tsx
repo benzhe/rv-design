@@ -13,6 +13,7 @@ import {
   Link2,
   Lock,
   MousePointer2,
+  Package,
   Pencil,
   RefreshCw,
   Ruler,
@@ -74,6 +75,7 @@ export const LeftSidebar: React.FC = () => {
     if (p.type === 'seat-double') return <Sofa className="w-3 h-3 text-purple-300 shrink-0" />;
     if (p.type === 'bathroom') return <Bath className="w-3 h-3 text-cyan-300 shrink-0" />;
     if (p.type === 'slide-rail') return <SlidersHorizontal className="w-3 h-3 text-slate-300 shrink-0" />;
+    if (p.type === 'overhead-bag') return <Package className="w-3 h-3 text-emerald-300 shrink-0" />;
     return <Armchair className="w-3 h-3 text-teal-300 shrink-0" />;
   };
 
@@ -274,15 +276,15 @@ export const LeftSidebar: React.FC = () => {
               </button>
             </div>
 
-            {/* Seat & Bathroom creation buttons */}
-            <div className="grid grid-cols-3 gap-1.5">
+            {/* Seat, Bathroom & Overhead Bag creation buttons */}
+            <div className="grid grid-cols-4 gap-1">
               <button
                 onClick={() => addPart('seat-single')}
                 className="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-indigo-400/50 text-slate-200 transition"
                 title="添加单人座椅（支持坐高/坐深/宽度/靠背高度与趴平切换）"
               >
                 <Armchair className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-                <span className="text-[10px]">单人座椅</span>
+                <span className="text-[10px]">单人座</span>
               </button>
               <button
                 onClick={() => addPart('seat-double')}
@@ -290,7 +292,7 @@ export const LeftSidebar: React.FC = () => {
                 title="添加双人座椅（支持坐高/坐深/宽度/靠背高度与趴平切换）"
               >
                 <Sofa className="w-3.5 h-3.5 text-purple-300 shrink-0" />
-                <span className="text-[10px]">双人座椅</span>
+                <span className="text-[10px]">双人座</span>
               </button>
               <button
                 onClick={() => addPart('bathroom')}
@@ -299,6 +301,14 @@ export const LeftSidebar: React.FC = () => {
               >
                 <Bath className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
                 <span className="text-[10px]">卫生间</span>
+              </button>
+              <button
+                onClick={() => addPart('overhead-bag')}
+                className="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-emerald-400/50 text-slate-200 transition"
+                title="添加吊顶收纳包（必须吸顶安装在车厢顶部）"
+              >
+                <Package className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                <span className="text-[10px]">吊顶包</span>
               </button>
             </div>
 
