@@ -1,0 +1,729 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { Canvas, ThreeEvent, useThree } from '@react-three/fiber';
+import {
+  GizmoHelper,
+  GizmoViewport,
+  Grid,
+  Html,
+  Line,
+  OrbitControls,
+  TransformControls,
+} from '@react-three/drei';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { useDesignStore } from '../../store/useDesignStore';
+import {
+  buildKinematicGraph,
+  clamp,
+  getAxisVector,
+  getConnectedAssemblyPartIds,
+  getHingeDesignPivotMm,
+  radToDeg,
+  solveForwardKinematics,
+} from '../../engine/kinematics';
+import { M_TO_MM, MM_TO_M, Vec3 } from '../../types/design';
+import { SnapGuide, snapPartPositionMm } from '../../engine/snapping';
+import { computeShortestDistanceMm } from '../../engine/measure';
+import { VanReferenceBox } from './VanReferenceBox';
+import { PartMesh } from './PartMesh';
+import { HingeVisual } from './HingeVisual';
+import { FastenerBadges } from './FastenerBadges';
+import { ProfileDrawTool } from './ProfileDrawTool';
+import { ProfileEndHandles } from './ProfileEndHandles';
+import { PanelFaceHandles } from './PanelFaceHandles';
+
+type AssemblyDragState = {
+  hingeId: string;
+  sign: 1 | -1;
+  pivotM: THREE.Vector3;
+  axisWorld: THREE.Vector3;
+  startAngle: number;
+  hit0M: THREE.Vector3;
+  startClientX: number;
+  startClientY: number;
+};
+
+const CameraRig: React.FC<{
+  orbitRef: React.RefObject<OrbitControlsImpl | null>;
+}> = ({ orbitRef }) => {
+  const { camera } = useThree();
+  const cameraPreset = useDesignStore((s) => s.cameraPreset);
+  const cameraPresetTick = useDesignStore((s) => s.cameraPresetTick);
+
+  useEffect(() => {
+    if (cameraPresetTick === 0) return;
+    const target = new THREE.Vector3(0, 0.55, 0);
+    if (cameraPreset === 'iso') {
+      camera.position.set(2.4, 2.0, 2.7);
+    } else if (cameraPreset === 'top') {
+      camera.position.set(0, 4.2, 0.01);
+    } else if (cameraPreset === 'front') {
+      camera.position.set(0, 0.85, 3.6);
+    } else if (cameraPreset === 'side') {
+      camera.position.set(3.6, 0.85, 0);
+    }
+    camera.lookAt(target);
+    if (orbitRef.current) {
+      orbitRef.current.target.copy(target);
+      orbitRef.current.update();
+    }
+  }, [cameraPreset, cameraPresetTick, camera, orbitRef]);
+
+  return null;
+};
+
+const SceneContent: React.FC = () => {
+  const { camera, gl } = useThree();
+  const orbitRef = useRef<OrbitControlsImpl | null>(null);
+  const partRefs = useRef<Map<string, THREE.Object3D>>(new Map());
+  const [selectedObject, setSelectedObject] = useState<THREE.Object3D | null>(
+    null
+  );
+  const [gizmoDragging, setGizmoDragging] = useState(false);
+  const [endCapDragging, setEndCapDragging] = useState(false);
+  const [activeSnapGuides, setActiveSnapGuides] = useState<SnapGuide[]>([]);
+  const assemblyDragRef = useRef<AssemblyDragState | null>(null);
+
+  const project = useDesignStore((s) => s.project);
+  const mode = useDesignStore((s) => s.mode);
+  const activeTool = useDesignStore((s) => s.activeTool);
+  const gizmoMode = useDesignStore((s) => s.gizmoMode);
+  const snapMm = useDesignStore((s) => s.snapMm);
+  const enablePartSnap = useDesignStore((s) => s.enablePartSnap);
+  const selectedPartId = useDesignStore((s) => s.selectedPartId);
+  const selectedHingeId = useDesignStore((s) => s.selectedHingeId);
+  const pendingFirstPartId = useDesignStore((s) => s.pendingFirstPartId);
+  const pendingMeasureTarget = useDesignStore((s) => s.pendingMeasureTarget);
+  const measurePair = useDesignStore((s) => s.measurePair);
+  const showFasteners = useDesignStore((s) => s.showFasteners);
+  const showHinges = useDesignStore((s) => s.showHinges);
+  const hingeAngles = useDesignStore((s) => s.hingeAngles);
+  const isDraggingAssembly = useDesignStore((s) => s.isDraggingAssembly);
+
+  const selectPart = useDesignStore((s) => s.selectPart);
+  const selectHinge = useDesignStore((s) => s.selectHinge);
+  const handlePartClickInDesign = useDesignStore(
+    (s) => s.handlePartClickInDesign
+  );
+  const updatePart = useDesignStore((s) => s.updatePart);
+  const commitHistorySnapshot = useDesignStore((s) => s.commitHistorySnapshot);
+  const setHingeAngle = useDesignStore((s) => s.setHingeAngle);
+  const setIsDraggingAssembly = useDesignStore((s) => s.setIsDraggingAssembly);
+  const showToast = useDesignStore((s) => s.showToast);
+
+  // Build kinematic graph whenever parts, hinges, or fasteners change
+  const kinematicGraph = useMemo(
+    () => buildKinematicGraph(project.parts, project.hinges, project.fasteners),
+    [project.parts, project.hinges, project.fasteners]
+  );
+
+  // Solve FK in assembly mode
+  const solvedAssembly = useMemo(() => {
+    if (mode !== 'assembly') return null;
+    return solveForwardKinematics(kinematicGraph, project.parts, hingeAngles);
+  }, [mode, kinematicGraph, project.parts, hingeAngles]);
+
+  // Parts map for design-mode hinge pivots
+  const partsById = useMemo(() => {
+    const m = new Map<string, (typeof project.parts)[number]>();
+    for (const p of project.parts) m.set(p.id, p);
+    return m;
+  }, [project.parts]);
+
+  // Current part center positions (mm) for fastener badges
+  const partPositionsMm = useMemo(() => {
+    const map = new Map<string, Vec3>();
+    if (mode === 'assembly' && solvedAssembly) {
+      for (const [id, pose] of solvedAssembly.partPoses.entries()) {
+        map.set(id, pose.positionMm);
+      }
+    } else {
+      for (const p of project.parts) {
+        map.set(p.id, p.position);
+      }
+    }
+    return map;
+  }, [mode, solvedAssembly, project.parts]);
+
+  // Global pointermove / pointerup listeners for Assembly Mode dragging
+  useEffect(() => {
+    if (mode !== 'assembly') {
+      assemblyDragRef.current = null;
+      return;
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const plane = new THREE.Plane();
+    const hitPoint = new THREE.Vector3();
+
+    const onPointerMove = (ev: PointerEvent) => {
+      const drag = assemblyDragRef.current;
+      if (!drag) return;
+
+      const rect = gl.domElement.getBoundingClientRect();
+      ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(ndc, camera);
+
+      const rayDotAxis = Math.abs(raycaster.ray.direction.dot(drag.axisWorld));
+      if (rayDotAxis >= 0.18) {
+        plane.setFromNormalAndCoplanarPoint(drag.axisWorld, drag.hit0M);
+        if (raycaster.ray.intersectPlane(plane, hitPoint)) {
+          const v0 = drag.hit0M.clone().sub(drag.pivotM);
+          v0.addScaledVector(drag.axisWorld, -v0.dot(drag.axisWorld));
+          const v1 = hitPoint.clone().sub(drag.pivotM);
+          v1.addScaledVector(drag.axisWorld, -v1.dot(drag.axisWorld));
+
+          if (v0.lengthSq() > 1e-6 && v1.lengthSq() > 1e-6) {
+            v0.normalize();
+            v1.normalize();
+            const cross = new THREE.Vector3().crossVectors(v0, v1);
+            const sinA = cross.dot(drag.axisWorld);
+            const cosA = clamp(v0.dot(v1), -1, 1);
+            const deltaDeg = radToDeg(Math.atan2(sinA, cosA));
+            const nextAngle = clamp(
+              drag.startAngle + deltaDeg * drag.sign,
+              0,
+              90
+            );
+            setHingeAngle(drag.hingeId, nextAngle);
+          }
+        }
+      } else {
+        // Edge-on view fallback: map pointer movement onto screen-space tangent
+        const arm = drag.hit0M.clone().sub(drag.pivotM);
+        const tangent = new THREE.Vector3()
+          .crossVectors(drag.axisWorld, arm)
+          .normalize();
+        const p0 = drag.hit0M.clone().project(camera);
+        const p1 = drag.hit0M
+          .clone()
+          .add(tangent.multiplyScalar(0.2))
+          .project(camera);
+        const screenDir = new THREE.Vector2(
+          (p1.x - p0.x) * rect.width * 0.5,
+          -(p1.y - p0.y) * rect.height * 0.5
+        );
+        if (screenDir.lengthSq() > 1e-4) {
+          screenDir.normalize();
+          const dx = ev.clientX - drag.startClientX;
+          const dy = ev.clientY - drag.startClientY;
+          const projPx = dx * screenDir.x + dy * screenDir.y;
+          const deltaDeg = projPx * 0.45;
+          const nextAngle = clamp(
+            drag.startAngle + deltaDeg * drag.sign,
+            0,
+            90
+          );
+          setHingeAngle(drag.hingeId, nextAngle);
+        }
+      }
+    };
+
+    const onPointerUp = () => {
+      if (assemblyDragRef.current) {
+        assemblyDragRef.current = null;
+        setIsDraggingAssembly(false);
+        document.body.style.cursor = 'auto';
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }, [mode, camera, gl.domElement, setHingeAngle, setIsDraggingAssembly]);
+
+  const handleAssemblyPointerDown = (
+    partId: string,
+    e: ThreeEvent<PointerEvent>
+  ) => {
+    if (mode !== 'assembly' || !solvedAssembly) return;
+    const gid = solvedAssembly.graph.partToGroupId.get(partId);
+    if (!gid) return;
+    const group = solvedAssembly.graph.groupsById.get(gid);
+    if (!group) return;
+
+    selectPart(partId);
+
+    if (group.isFixedToVan) {
+      showToast('该构件已固定到车体，无法旋转', 'warn');
+      return;
+    }
+
+    if (!group.parentHingeId) {
+      showToast('装配模式下仅支持调整带有 90° 合页的铝型材旋转角度', 'info');
+      return;
+    }
+
+    const oh = solvedAssembly.graph.orientedHingesById.get(group.parentHingeId);
+    const hp = solvedAssembly.hingePoses.get(group.parentHingeId);
+    if (!oh || !hp) return;
+    if (oh.isLocked) {
+      showToast('该 90° 合页连接件已被刚性固定件锁死，无法转动', 'warn');
+      return;
+    }
+
+    selectHinge(oh.hinge.id);
+    setIsDraggingAssembly(true);
+    document.body.style.cursor = 'grabbing';
+    assemblyDragRef.current = {
+      hingeId: oh.hinge.id,
+      sign: oh.sign,
+      pivotM: hp.pivotWorldMm.clone().multiplyScalar(MM_TO_M),
+      axisWorld: hp.axisWorld.clone().normalize(),
+      startAngle: hp.currentAngle,
+      hit0M: e.point.clone(),
+      startClientX: e.nativeEvent.clientX,
+      startClientY: e.nativeEvent.clientY,
+    };
+  };
+
+  // Measure result between two selected targets (parts and/or van faces)
+  const measureResult = useMemo(() => {
+    if (!measurePair) return null;
+    return computeShortestDistanceMm(
+      measurePair[0],
+      measurePair[1],
+      partsById,
+      project.van
+    );
+  }, [measurePair, partsById, project.van]);
+
+  // Sync selected Object3D whenever selection or parts list changes (ensures TransformControls
+  // mounts immediately after duplicating or creating a new part!)
+  useEffect(() => {
+    if (mode !== 'design' || !selectedPartId) {
+      setSelectedObject(null);
+      return;
+    }
+    setSelectedObject(partRefs.current.get(selectedPartId) ?? null);
+  }, [mode, selectedPartId, project.parts]);
+
+  const snapValue = (v: number) =>
+    snapMm > 0 ? Math.round(v / snapMm) * snapMm : Math.round(v * 10) / 10;
+
+  return (
+    <>
+      <color attach="background" args={['#0b1120']} />
+      <ambientLight intensity={0.72} />
+      <directionalLight
+        position={[4, 7, 5]}
+        intensity={1.15}
+        castShadow
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-camera-near={0.5}
+        shadow-camera-far={18}
+        shadow-camera-left={-3}
+        shadow-camera-right={3}
+        shadow-camera-top={3}
+        shadow-camera-bottom={-3}
+      />
+      <directionalLight position={[-4, 3, -4]} intensity={0.4} />
+
+      <OrbitControls
+        ref={orbitRef}
+        makeDefault
+        enabled={!gizmoDragging && !endCapDragging && !isDraggingAssembly}
+        target={[0, 0.55, 0]}
+        minDistance={0.5}
+        maxDistance={12}
+        maxPolarAngle={Math.PI * 0.495}
+      />
+
+      <CameraRig orbitRef={orbitRef} />
+
+      {/* Floor reference grid (1 cell = 100mm, 1 section = 500mm) */}
+      <Grid
+        position={[0, 0, 0]}
+        args={[8, 8]}
+        cellSize={0.1}
+        cellThickness={0.5}
+        cellColor="#1e293b"
+        sectionSize={0.5}
+        sectionThickness={1}
+        sectionColor="#334155"
+        fadeDistance={10}
+        infiniteGrid
+      />
+
+      {/* Van interior reference boundary */}
+      <VanReferenceBox van={project.van} />
+
+      {/* Parts */}
+      {project.parts.map((part) => {
+        const gid = kinematicGraph.partToGroupId.get(part.id);
+        const group = gid ? kinematicGraph.groupsById.get(gid) : undefined;
+        const solvedPose =
+          mode === 'assembly' && solvedAssembly
+            ? solvedAssembly.partPoses.get(part.id)
+            : undefined;
+
+        return (
+          <PartMesh
+            key={part.id}
+            part={part}
+            mode={mode}
+            positionMm={solvedPose ? solvedPose.positionMm : part.position}
+            quaternion={solvedPose ? solvedPose.quaternion : undefined}
+            isSelected={selectedPartId === part.id}
+            isPendingFirst={
+              pendingFirstPartId === part.id ||
+              (pendingMeasureTarget?.kind === 'part' &&
+                pendingMeasureTarget.partId === part.id)
+            }
+            isFixedToVan={Boolean(group?.isFixedToVan)}
+            hasParentHinge={Boolean(group?.parentHingeId)}
+            onDesignClick={(pid) => {
+              if (activeTool === 'add-profile') return;
+              handlePartClickInDesign(pid);
+            }}
+            onAssemblyPointerDown={handleAssemblyPointerDown}
+            meshRef={(obj) => {
+              if (obj) {
+                partRefs.current.set(part.id, obj);
+                if (part.id === selectedPartId) {
+                  setSelectedObject((prev) => (prev === obj ? prev : obj));
+                }
+              } else {
+                partRefs.current.delete(part.id);
+              }
+            }}
+          />
+        );
+      })}
+
+      {/* Design-mode Transform Gizmo */}
+      {mode === 'design' &&
+        activeTool === 'select' &&
+        !endCapDragging &&
+        selectedPartId &&
+        selectedObject && (
+        <TransformControls
+          object={selectedObject}
+          mode={
+            partsById.get(selectedPartId)?.type === 'slide-rail'
+              ? 'translate'
+              : gizmoMode
+          }
+          size={0.75}
+          translationSnap={
+            !enablePartSnap && snapMm > 0 ? snapMm * MM_TO_M : null
+          }
+          rotationSnap={THREE.MathUtils.degToRad(5)}
+          onMouseDown={() => {
+            setGizmoDragging(true);
+            setActiveSnapGuides([]);
+            commitHistorySnapshot();
+          }}
+          onMouseUp={() => {
+            setGizmoDragging(false);
+            setActiveSnapGuides([]);
+          }}
+          onObjectChange={() => {
+            if (!selectedPartId || !selectedObject) return;
+            const p = selectedObject.position;
+            const r = selectedObject.rotation;
+            const curPart = partsById.get(selectedPartId);
+            const rawPosMm: Vec3 = [
+              p.x * M_TO_MM,
+              p.y * M_TO_MM,
+              p.z * M_TO_MM,
+            ];
+
+            if (curPart?.type === 'slide-rail') {
+              updatePart(selectedPartId, { position: rawPosMm }, false, false);
+              const clamped = useDesignStore
+                .getState()
+                .project.parts.find((x) => x.id === selectedPartId);
+              if (clamped) {
+                selectedObject.position.set(
+                  clamped.position[0] * MM_TO_M,
+                  clamped.position[1] * MM_TO_M,
+                  clamped.position[2] * MM_TO_M
+                );
+              }
+              return;
+            }
+
+            let finalPosMm: Vec3 = [
+              snapValue(rawPosMm[0]),
+              snapValue(rawPosMm[1]),
+              snapValue(rawPosMm[2]),
+            ];
+
+            if (gizmoMode === 'translate' && curPart) {
+              const connectedIds = getConnectedAssemblyPartIds(
+                selectedPartId,
+                project.hinges,
+                project.fasteners
+              );
+              const snapped = snapPartPositionMm(
+                curPart,
+                rawPosMm,
+                project.parts,
+                {
+                  gridSnapMm: snapMm,
+                  enablePartSnap,
+                  excludePartIds: connectedIds,
+                  van: project.van,
+                }
+              );
+              finalPosMm = snapped.positionMm;
+              setActiveSnapGuides(snapped.guides);
+
+              // Apply snapped coordinates back to the live Three.js object so gizmo feels magnetic
+              selectedObject.position.set(
+                finalPosMm[0] * MM_TO_M,
+                finalPosMm[1] * MM_TO_M,
+                finalPosMm[2] * MM_TO_M
+              );
+            }
+
+            updatePart(
+              selectedPartId,
+              {
+                position: finalPosMm,
+                rotation: [
+                  Math.round(radToDeg(r.x)),
+                  Math.round(radToDeg(r.y)),
+                  Math.round(radToDeg(r.z)),
+                ],
+              },
+              false
+            );
+          }}
+        />
+      )}
+
+      {/* Visual snap guide lines while dragging in Design Mode */}
+      {gizmoDragging &&
+        activeSnapGuides.map((g, idx) => {
+          const c = g.guideCenterMm;
+          const halfSpan = (g.guideSpanMm / 2) * MM_TO_M;
+          const cx = c[0] * MM_TO_M;
+          const cy = c[1] * MM_TO_M;
+          const cz = c[2] * MM_TO_M;
+          const line1: [[number, number, number], [number, number, number]] =
+            g.axis === 0
+              ? [
+                  [cx, cy - halfSpan, cz],
+                  [cx, cy + halfSpan, cz],
+                ]
+              : g.axis === 1
+              ? [
+                  [cx - halfSpan, cy, cz],
+                  [cx + halfSpan, cy, cz],
+                ]
+              : [
+                  [cx - halfSpan, cy, cz],
+                  [cx + halfSpan, cy, cz],
+                ];
+          const line2: [[number, number, number], [number, number, number]] =
+            g.axis === 0
+              ? [
+                  [cx, cy, cz - halfSpan],
+                  [cx, cy, cz + halfSpan],
+                ]
+              : g.axis === 1
+              ? [
+                  [cx, cy, cz - halfSpan],
+                  [cx, cy, cz + halfSpan],
+                ]
+              : [
+                  [cx, cy - halfSpan, cz],
+                  [cx, cy + halfSpan, cz],
+                ];
+
+          return (
+            <group key={`${g.axis}-${idx}`}>
+              <Line
+                points={line1}
+                color="#34d399"
+                lineWidth={2}
+                dashed
+                dashSize={0.04}
+                gapSize={0.02}
+              />
+              <Line
+                points={line2}
+                color="#34d399"
+                lineWidth={2}
+                dashed
+                dashSize={0.04}
+                gapSize={0.02}
+              />
+            </group>
+          );
+        })}
+
+      {/* 90° Hinges */}
+      {showHinges &&
+        project.hinges.map((hinge) => {
+          if (mode === 'assembly' && solvedAssembly) {
+            const hp = solvedAssembly.hingePoses.get(hinge.id);
+            if (!hp) return null;
+            return (
+              <HingeVisual
+                key={hinge.id}
+                hinge={hinge}
+                pivotWorldMm={hp.pivotWorldMm}
+                axisWorld={hp.axisWorld}
+                currentAngle={hp.currentAngle}
+                isSelected={selectedHingeId === hinge.id}
+                isLocked={hp.isLocked}
+                mode={mode}
+                onSelect={selectHinge}
+              />
+            );
+          }
+
+          const pivotMm = getHingeDesignPivotMm(hinge, partsById);
+          const axisVec = getAxisVector(hinge.axis, hinge.direction ?? 1);
+          const oh = kinematicGraph.orientedHingesById.get(hinge.id);
+          return (
+            <HingeVisual
+              key={hinge.id}
+              hinge={hinge}
+              pivotWorldMm={pivotMm}
+              axisWorld={axisVec}
+              currentAngle={hinge.designAngle}
+              isSelected={selectedHingeId === hinge.id}
+              isLocked={Boolean(oh?.isLocked)}
+              mode={mode}
+              onSelect={selectHinge}
+            />
+          );
+        })}
+
+      {/* 3D Ruler shortest-distance visualization */}
+      {mode === 'design' && measureResult && (
+        <group>
+          <mesh
+            position={[
+              measureResult.pointAMm[0] * MM_TO_M,
+              measureResult.pointAMm[1] * MM_TO_M,
+              measureResult.pointAMm[2] * MM_TO_M,
+            ]}
+            raycast={() => null}
+          >
+            <sphereGeometry args={[0.02, 16, 16]} />
+            <meshBasicMaterial color="#e879f9" />
+          </mesh>
+          <mesh
+            position={[
+              measureResult.pointBMm[0] * MM_TO_M,
+              measureResult.pointBMm[1] * MM_TO_M,
+              measureResult.pointBMm[2] * MM_TO_M,
+            ]}
+            raycast={() => null}
+          >
+            <sphereGeometry args={[0.02, 16, 16]} />
+            <meshBasicMaterial color="#e879f9" />
+          </mesh>
+          <Line
+            points={[
+              [
+                measureResult.pointAMm[0] * MM_TO_M,
+                measureResult.pointAMm[1] * MM_TO_M,
+                measureResult.pointAMm[2] * MM_TO_M,
+              ],
+              [
+                measureResult.pointBMm[0] * MM_TO_M,
+                measureResult.pointBMm[1] * MM_TO_M,
+                measureResult.pointBMm[2] * MM_TO_M,
+              ],
+            ]}
+            color="#e879f9"
+            lineWidth={2.5}
+          />
+          <Html
+            position={[
+              ((measureResult.pointAMm[0] + measureResult.pointBMm[0]) / 2) *
+                MM_TO_M,
+              ((measureResult.pointAMm[1] + measureResult.pointBMm[1]) / 2) *
+                MM_TO_M +
+                0.06,
+              ((measureResult.pointAMm[2] + measureResult.pointBMm[2]) / 2) *
+                MM_TO_M,
+            ]}
+            center
+            style={{ pointerEvents: 'none' }}
+          >
+            <div className="px-2.5 py-1 rounded-md bg-fuchsia-950/95 border border-fuchsia-400 text-fuchsia-100 text-[11px] font-mono whitespace-nowrap shadow-xl">
+              📏 {measureResult.distanceMm} mm
+              {measureResult.isTouchingOrOverlapping ? ' (接触/重叠)' : ''}
+            </div>
+          </Html>
+        </group>
+      )}
+
+      {/* Fastener Annotations (pure annotation, no 3D solids) */}
+      <FastenerBadges
+        fasteners={project.fasteners}
+        partPositionsMm={partPositionsMm}
+        selectedPartId={selectedPartId}
+        visible={showFasteners}
+      />
+
+      {/* Cross-section end-cap length handles for selected aluminum profile */}
+      {mode === 'design' &&
+        activeTool === 'select' &&
+        selectedPartId &&
+        partsById.get(selectedPartId)?.type === 'profile' && (
+          <ProfileEndHandles
+            part={partsById.get(selectedPartId)!}
+            onDraggingChange={setEndCapDragging}
+          />
+        )}
+
+      {/* 6-face (or 4 horizontal faces for bathroom) push/pull dimension handles */}
+      {mode === 'design' &&
+        activeTool === 'select' &&
+        selectedPartId &&
+        (partsById.get(selectedPartId)?.type === 'panel' ||
+          partsById.get(selectedPartId)?.type === 'cushion' ||
+          partsById.get(selectedPartId)?.type === 'bathroom') && (
+          <PanelFaceHandles
+            part={partsById.get(selectedPartId)!}
+            onDraggingChange={setEndCapDragging}
+            horizontalOnly={partsById.get(selectedPartId)?.type === 'bathroom'}
+          />
+        )}
+
+      {/* Interactive 2-click Aluminum Profile Drawing Tool */}
+      <ProfileDrawTool />
+
+      {/* Orientation Gizmo */}
+      <GizmoHelper alignment="bottom-right" margin={[72, 72]}>
+        <GizmoViewport
+          axisColors={['#f43f5e', '#22c55e', '#38bdf8']}
+          labelColor="#f8fafc"
+        />
+      </GizmoHelper>
+    </>
+  );
+};
+
+export const Viewport3D: React.FC = () => {
+  const selectPart = useDesignStore((s) => s.selectPart);
+
+  return (
+    <div className="relative w-full h-full">
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        camera={{ position: [2.4, 2.0, 2.7], fov: 42, near: 0.05, far: 50 }}
+        onPointerMissed={() => {
+          selectPart(null);
+        }}
+      >
+        <SceneContent />
+      </Canvas>
+    </div>
+  );
+};
