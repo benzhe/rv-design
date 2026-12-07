@@ -238,8 +238,6 @@ export function getHingeDesignPivotMm(
 }
 
 export interface Hinge90AlignmentResult {
-  alignedPositionB: Vec3;
-  alignedRotationB: Vec3;
   pivotLocalA: Vec3;
   axis: AxisKey;
   direction: 1 | -1;
@@ -283,12 +281,12 @@ export function getPartHalfExtentAlongWorldDir(
 }
 
 /**
- * Computes auto-alignment for partB relative to partA when adding a 90° hinge (0° ~ 90°):
- * Angle convention: 0° = collinear end-to-end, 90° = perpendicular shared-edge.
- * - Parallel profiles (同方向): aligns end-to-end with cross-sections flush, designAngle = 0°.
- *   Rotating 0° -> 90° folds cleanly to 90° perpendicular.
- * - Perpendicular profiles (相互垂直): aligns a shared cross-section edge, designAngle = 90°.
- *   Rotating 90° -> 0° unfolds cleanly into exact end-to-end collinearity with 100% aligned cross-sections.
+ * Computes 90° hinge placement (pivot, axis, direction, designAngle) between partA and partB
+ * WITHOUT moving or rotating either profile:
+ * Angle convention: 0° = collinear/parallel, 90° = perpendicular.
+ * - Parallel profiles (同方向): pivot on partA's end edge facing partB, designAngle = 0°.
+ * - Perpendicular profiles (相互垂直): pivot on the inner contacting edge (pU = dU - halfBU, pV = +halfAV)
+ *   so that rotating from 90° to 0° aligns both profiles' cross-sections flush.
  */
 export function computeHinge90Alignment(
   partA: Part,
@@ -308,12 +306,26 @@ export function computeHinge90Alignment(
   const delta = centerB.clone().sub(centerA);
 
   const halfA = partA.size[0] / 2;
-  const halfB = partB.size[0] / 2;
 
   const dotAB = Math.abs(dirA.dot(dirB));
   const invA = matA.clone().invert();
 
-  // Case 1: Parallel (同方向) -> 端面对齐，默认角度 0°（展开态），0° -> 90° 折叠
+  const computePivotWOffset = (w: THREE.Vector3): number => {
+    const halfAW = getPartHalfExtentAlongWorldDir(partA, w);
+    const halfBW = getPartHalfExtentAlongWorldDir(partB, w);
+    const cAW = centerA.dot(w);
+    const cBW = centerB.dot(w);
+    const aMin = cAW - halfAW;
+    const aMax = cAW + halfAW;
+    const bMin = cBW - halfBW;
+    const bMax = cBW + halfBW;
+    const ovMin = Math.max(aMin, bMin);
+    const ovMax = Math.min(aMax, bMax);
+    const pW = ovMin <= ovMax ? (ovMin + ovMax) / 2 : clamp(cBW, aMin, aMax);
+    return pW - cAW;
+  };
+
+  // Case 1: Parallel (同方向) -> 保持当前位置不自动对齐，默认角度 0°（展开态），0° -> 90° 折叠
   if (dotAB >= 0.7) {
     const endSignA = delta.dot(dirA) >= 0 ? 1 : -1;
     const u = dirA.clone().multiplyScalar(endSignA);
@@ -338,31 +350,19 @@ export function computeHinge90Alignment(
     v.addScaledVector(u, -v.dot(u)).normalize();
 
     const w = new THREE.Vector3().crossVectors(u, v).normalize();
-
     const halfAV = getPartHalfExtentAlongWorldDir(partA, v);
-    const alignedPartBPreview: Part = { ...partB, rotation: [...partA.rotation] as Vec3 };
-    const halfBV = getPartHalfExtentAlongWorldDir(alignedPartBPreview, v);
+    const wOffset = computePivotWOffset(w);
 
     const pivotWorld = centerA
       .clone()
       .addScaledVector(u, halfA)
-      .addScaledVector(v, halfAV);
-
-    const newCenterB = centerA
-      .clone()
-      .addScaledVector(u, halfA + halfB)
-      .addScaledVector(v, halfAV - halfBV);
+      .addScaledVector(v, halfAV)
+      .addScaledVector(w, wOffset);
 
     const localPivot = pivotWorld.clone().applyMatrix4(invA);
     const { axis, direction } = vecToAxisAndDir(w);
 
     return {
-      alignedPositionB: [
-        round1(newCenterB.x),
-        round1(newCenterB.y),
-        round1(newCenterB.z),
-      ],
-      alignedRotationB: [...partA.rotation] as Vec3,
       pivotLocalA: [
         round1(localPivot.x),
         round1(localPivot.y),
@@ -375,7 +375,8 @@ export function computeHinge90Alignment(
     };
   }
 
-  // Case 2: Perpendicular (相互垂直) -> 对齐公共截面边，默认角度 90°（垂直态），90° -> 0° 展开至同向截面完全对齐
+  // Case 2: Perpendicular (相互垂直) -> 保持当前位置不自动对齐，旋转中心放在两根型材的接触边上，
+  // 使得旋转至 0° 时两根型材截面完全对齐（pU = dU - halfBU, pV = +halfAV）
   const dirBOrtho = dirB.clone().addScaledVector(dirA, -dirB.dot(dirA));
   if (dirBOrtho.lengthSq() < 1e-4) {
     const fallback =
@@ -393,47 +394,26 @@ export function computeHinge90Alignment(
   const v = dirBOrtho.clone().multiplyScalar(sideSignB);
   const w = new THREE.Vector3().crossVectors(u, v).normalize();
 
-  let alignedRotationB: Vec3 = [...partB.rotation] as Vec3;
-  if (dotAB > 0.05) {
-    const q = new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(1, 0, 0),
-      dirBOrtho
-    );
-    const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
-    alignedRotationB = [
-      Math.round(radToDeg(e.x)),
-      Math.round(radToDeg(e.y)),
-      Math.round(radToDeg(e.z)),
-    ];
-  }
-
-  const alignedPartBPreview: Part = { ...partB, rotation: alignedRotationB };
   const halfAV = getPartHalfExtentAlongWorldDir(partA, v);
-  const halfBU = getPartHalfExtentAlongWorldDir(alignedPartBPreview, u);
+  const halfBU = getPartHalfExtentAlongWorldDir(partB, u);
+  const dU = delta.dot(u);
+  const pU = dU - halfBU;
+  const pV = halfAV;
+  const wOffset = computePivotWOffset(w);
 
   const pivotWorld = centerA
     .clone()
-    .addScaledVector(u, halfA)
-    .addScaledVector(v, halfAV);
-
-  const newCenterB = pivotWorld
-    .clone()
-    .addScaledVector(u, halfBU)
-    .addScaledVector(v, halfB);
+    .addScaledVector(u, pU)
+    .addScaledVector(v, pV)
+    .addScaledVector(w, wOffset);
 
   const localPivot = pivotWorld.clone().applyMatrix4(invA);
 
   // Axis is +w: at designAngle = 90° delta = 0° (perpendicular);
-  // at currentAngle = 0° delta = -90° around +w, mapping v -> +u (exact collinear end-to-end!)
+  // at currentAngle = 0° delta = -90° around +w, mapping v -> +u and aligning partB's cross-section flush with partA!
   const { axis, direction } = vecToAxisAndDir(w);
 
   return {
-    alignedPositionB: [
-      round1(newCenterB.x),
-      round1(newCenterB.y),
-      round1(newCenterB.z),
-    ],
-    alignedRotationB,
     pivotLocalA: [
       round1(localPivot.x),
       round1(localPivot.y),
