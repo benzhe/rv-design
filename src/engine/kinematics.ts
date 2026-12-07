@@ -65,11 +65,11 @@ export function applyRigidDeltaToPart(
   const euler = new THREE.Euler().setFromQuaternion(quat, 'XYZ');
 
   return {
-    position: [round1(pos.x), round1(pos.y), round1(pos.z)],
+    position: [round3(pos.x), round3(pos.y), round3(pos.z)],
     rotation: [
-      round1(radToDeg(euler.x)),
-      round1(radToDeg(euler.y)),
-      round1(radToDeg(euler.z)),
+      round3(radToDeg(euler.x)),
+      round3(radToDeg(euler.y)),
+      round3(radToDeg(euler.z)),
     ],
   };
 }
@@ -259,7 +259,11 @@ function vecToAxisAndDir(v: THREE.Vector3): { axis: AxisKey; direction: 1 | -1 }
 }
 
 function round1(n: number): number {
-  return Math.round(n * 10) / 10;
+  return Math.round(n * 10) / 10 + 0;
+}
+
+function round3(n: number): number {
+  return Math.round(n * 1000) / 1000 + 0;
 }
 
 /**
