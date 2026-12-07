@@ -10,6 +10,7 @@ import {
   Play,
   Redo2,
   RotateCcw,
+  Sparkles,
   Tag,
   Undo2,
   Wrench,
@@ -17,7 +18,12 @@ import {
 import { useDesignStore } from '../../store/useDesignStore';
 import { ProjectData } from '../../types/design';
 
-export const TopBar: React.FC = () => {
+interface TopBarProps {
+  aiOpen: boolean;
+  onToggleAi: () => void;
+}
+
+export const TopBar: React.FC<TopBarProps> = ({ aiOpen, onToggleAi }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const project = useDesignStore((s) => s.project);
@@ -247,6 +253,19 @@ export const TopBar: React.FC = () => {
             <EyeOff className="w-3 h-3" />
           )}
           <span className="hidden lg:inline">车厢框</span>
+        </button>
+
+        <button
+          onClick={onToggleAi}
+          className={`flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium border transition ${
+            aiOpen
+              ? 'bg-indigo-600 border-indigo-400 text-white shadow shadow-indigo-600/30'
+              : 'bg-indigo-500/15 border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/25 hover:text-white'
+          }`}
+          title="启动千问语音/文字布局助手 (Qwen-Audio-3.1-Realtime)"
+        >
+          <Sparkles className="w-3 h-3" />
+          <span>AI 助手</span>
         </button>
       </div>
     </header>
