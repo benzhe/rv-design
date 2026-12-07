@@ -43,7 +43,7 @@ import {
   isSameMeasureTarget,
 } from '../engine/measure';
 
-const STORAGE_KEY = 'vancraft_project_v2';
+const STORAGE_KEY = 'vancraft_project_v6';
 const MAX_HISTORY = 40;
 
 function normalizeProjectHinges(project: ProjectData): ProjectData {
@@ -81,7 +81,7 @@ function loadInitialProject(): ProjectData {
   } catch {
     // ignore storage errors
   }
-  return createSampleProject();
+  return normalizeProjectHinges(createSampleProject());
 }
 
 function saveToStorage(project: ProjectData) {
@@ -999,8 +999,6 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         return;
       }
       const {
-        alignedPositionB,
-        alignedRotationB,
         pivotLocalA,
         axis,
         direction,
@@ -1023,20 +1021,15 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         designAngle,
       };
       pushAndMutate((draft) => {
-        const targetB = draft.parts.find((p) => p.id === partBId);
-        if (targetB) {
-          targetB.position = alignedPositionB;
-          targetB.rotation = alignedRotationB;
-        }
         draft.hinges.push(hinge);
       });
       set({ selectedHingeId: id, selectedPartId: null });
-      const alignLabel =
+      const modeLabel =
         alignmentMode === 'parallel-end'
-          ? '端面对齐（默认 0°）'
-          : '90° 截面边对齐（默认 90°）';
+          ? '平行连接（默认 0°）'
+          : '垂直接触边连接（默认 90°）';
       get().showToast(
-        `已自动将「${partB.name}」${alignLabel}并创建 ${hinge.name}`,
+        `已在「${partA.name}」与「${partB.name}」间创建 ${hinge.name}（${modeLabel}）`,
         'success'
       );
     },
