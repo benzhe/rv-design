@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { create } from 'zustand';
 import {
   AppMode,
+  AxisKey,
   CameraViewPreset,
   computeSeatBoundingSizeMm,
   DesignTool,
@@ -207,6 +208,18 @@ export interface DesignStore {
 const initialProject = loadInitialProject();
 
 export const useDesignStore = create<DesignStore>((set, get) => {
+  interface DesignHingeBase {
+    hingeId: string;
+    projectRef: ProjectData;
+    baseAngle: number;
+    sign: 1 | -1;
+    pivotDesignMm: THREE.Vector3;
+    axisDesign: THREE.Vector3;
+    partPoses: Map<string, { position: Vec3; rotation: Vec3 }>;
+    downstreamHinges: Map<string, { axis: AxisKey; direction: 1 | -1 }>;
+  }
+  let designHingeBase: DesignHingeBase | null = null;
+
   const pushAndMutate = (mutator: (draft: ProjectData) => void) => {
     const prev = get().project;
     const next = cloneProject(prev);
@@ -1049,39 +1062,35 @@ export const useDesignStore = create<DesignStore>((set, get) => {
 
     setDesignHingeAngle: (hingeId, angle, pushHistory = true) => {
       const clamped = clamp(Math.round(angle * 10) / 10, 0, 90);
-      const curHinge = get().project.hinges.find((x) => x.id === hingeId);
+      const curProject = get().project;
+      const curHinge = curProject.hinges.find((x) => x.id === hingeId);
       if (!curHinge) return;
       const deltaAngle = clamped - curHinge.designAngle;
       if (Math.abs(deltaAngle) < 1e-6) return;
 
-      const curGraph = buildKinematicGraph(
-        get().project.parts,
-        get().project.hinges,
-        get().project.fasteners
-      );
-      const curOh = curGraph.orientedHingesById.get(hingeId);
-      if (!curOh || curOh.isLocked) {
-        get().showToast('该 90° 合页连接件已被固定件锁死，无法调整角度', 'warn');
-        return;
-      }
-
-      const applyRotation = (draft: ProjectData) => {
-        const h = draft.hinges.find((x) => x.id === hingeId);
-        if (!h) return;
-        const graph = buildKinematicGraph(
-          draft.parts,
-          draft.hinges,
-          draft.fasteners
+      // Build or reuse the exact base snapshot for consecutive rotations of the same hinge
+      // so dragging the slider or clicking multiple presets accumulates ZERO rounding drift.
+      if (
+        !designHingeBase ||
+        designHingeBase.hingeId !== hingeId ||
+        designHingeBase.projectRef !== curProject
+      ) {
+        const curGraph = buildKinematicGraph(
+          curProject.parts,
+          curProject.hinges,
+          curProject.fasteners
         );
-        const oh = graph.orientedHingesById.get(hingeId);
-        if (!oh || oh.isLocked) return;
+        const curOh = curGraph.orientedHingesById.get(hingeId);
+        if (!curOh || curOh.isLocked) {
+          get().showToast('该 90° 合页连接件已被固定件锁死，无法调整角度', 'warn');
+          return;
+        }
 
-        // Collect all downstream rigid groups rooted at oh.childGroupId
-        const downstreamGroups = new Set<string>([oh.childGroupId]);
-        const queue = [oh.childGroupId];
+        const downstreamGroups = new Set<string>([curOh.childGroupId]);
+        const queue = [curOh.childGroupId];
         while (queue.length > 0) {
           const gId = queue.shift()!;
-          for (const g of graph.groupsById.values()) {
+          for (const g of curGraph.groupsById.values()) {
             if (g.parentGroupId === gId && !downstreamGroups.has(g.id)) {
               downstreamGroups.add(g.id);
               queue.push(g.id);
@@ -1091,49 +1100,99 @@ export const useDesignStore = create<DesignStore>((set, get) => {
 
         const rotatedPartIds = new Set<string>();
         for (const gid of downstreamGroups) {
-          const grp = graph.groupsById.get(gid);
+          const grp = curGraph.groupsById.get(gid);
           if (grp) {
             for (const pid of grp.partIds) rotatedPartIds.add(pid);
           }
         }
 
-        const deltaRad = degToRad((clamped - h.designAngle) * oh.sign);
+        const partPoses = new Map<string, { position: Vec3; rotation: Vec3 }>();
+        for (const part of curProject.parts) {
+          if (rotatedPartIds.has(part.id)) {
+            partPoses.set(part.id, {
+              position: [...part.position] as Vec3,
+              rotation: [...part.rotation] as Vec3,
+            });
+          }
+        }
+
+        const downstreamHinges = new Map<string, { axis: AxisKey; direction: 1 | -1 }>();
+        for (const dh of curProject.hinges) {
+          if (
+            dh.id !== hingeId &&
+            rotatedPartIds.has(dh.partAId) &&
+            rotatedPartIds.has(dh.partBId)
+          ) {
+            downstreamHinges.set(dh.id, {
+              axis: dh.axis,
+              direction: dh.direction ?? 1,
+            });
+          }
+        }
+
+        designHingeBase = {
+          hingeId,
+          projectRef: curProject,
+          baseAngle: curHinge.designAngle,
+          sign: curOh.sign,
+          pivotDesignMm: curOh.pivotDesignMm.clone(),
+          axisDesign: curOh.axisDesign.clone(),
+          partPoses,
+          downstreamHinges,
+        };
+      }
+
+      const base = designHingeBase;
+
+      const applyRotation = (draft: ProjectData) => {
+        const h = draft.hinges.find((x) => x.id === hingeId);
+        if (!h) return;
+
+        const totalDeltaRad = degToRad((clamped - base.baseAngle) * base.sign);
         const tPos = new THREE.Matrix4().makeTranslation(
-          oh.pivotDesignMm.x,
-          oh.pivotDesignMm.y,
-          oh.pivotDesignMm.z
+          base.pivotDesignMm.x,
+          base.pivotDesignMm.y,
+          base.pivotDesignMm.z
         );
         const tNeg = new THREE.Matrix4().makeTranslation(
-          -oh.pivotDesignMm.x,
-          -oh.pivotDesignMm.y,
-          -oh.pivotDesignMm.z
+          -base.pivotDesignMm.x,
+          -base.pivotDesignMm.y,
+          -base.pivotDesignMm.z
         );
         const rot = new THREE.Matrix4().makeRotationAxis(
-          oh.axisDesign,
-          deltaRad
+          base.axisDesign,
+          totalDeltaRad
         );
         const deltaMat = new THREE.Matrix4()
           .multiplyMatrices(tPos, rot)
           .multiply(tNeg);
 
         for (const part of draft.parts) {
-          if (rotatedPartIds.has(part.id)) {
-            const updated = applyRigidDeltaToPart(part, deltaMat);
-            part.position = updated.position;
-            part.rotation = updated.rotation;
+          const basePose = base.partPoses.get(part.id);
+          if (basePose) {
+            if (Math.abs(totalDeltaRad) < 1e-9) {
+              part.position = [...basePose.position] as Vec3;
+              part.rotation = [...basePose.rotation] as Vec3;
+            } else {
+              const basePart: Part = {
+                ...part,
+                position: basePose.position,
+                rotation: basePose.rotation,
+              };
+              const updated = applyRigidDeltaToPart(basePart, deltaMat);
+              part.position = updated.position;
+              part.rotation = updated.rotation;
+            }
           }
         }
 
         // Keep downstream hinge axes aligned with their rotated assemblies
         for (const dh of draft.hinges) {
-          if (
-            dh.id !== hingeId &&
-            rotatedPartIds.has(dh.partAId) &&
-            rotatedPartIds.has(dh.partBId)
-          ) {
+          const baseHingeAxis = base.downstreamHinges.get(dh.id);
+          if (baseHingeAxis) {
             const rotAxis = rotateHingeAxisByDelta(
-              dh.axis,
-              dh.direction ?? 1,
+              baseHingeAxis.axis,
+              baseHingeAxis.direction,
               deltaMat
             );
             dh.axis = rotAxis.axis;
@@ -1144,12 +1203,14 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         h.designAngle = clamped;
       };
 
+      const next = cloneProject(curProject);
+      applyRotation(next);
+      base.projectRef = next;
+      saveToStorage(next);
       if (pushHistory) {
-        pushAndMutate(applyRotation);
+        const past = [...get().past.slice(-(MAX_HISTORY - 1)), cloneProject(curProject)];
+        set({ project: next, past, future: [] });
       } else {
-        const next = cloneProject(get().project);
-        applyRotation(next);
-        saveToStorage(next);
         set({ project: next });
       }
     },
