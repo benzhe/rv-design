@@ -16,25 +16,39 @@ interface VanReferenceBoxProps {
 export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
   const mode = useDesignStore((s) => s.mode);
   const activeTool = useDesignStore((s) => s.activeTool);
+  const annotateTool = useDesignStore((s) => s.annotateTool);
   const pendingMeasureTarget = useDesignStore((s) => s.pendingMeasureTarget);
+  const pendingAnnotateMeasureTarget = useDesignStore(
+    (s) => s.pendingAnnotateMeasureTarget
+  );
   const measurePair = useDesignStore((s) => s.measurePair);
   const selectMeasureVanFace = useDesignStore((s) => s.selectMeasureVanFace);
+  const selectAnnotateMeasureTarget = useDesignStore(
+    (s) => s.selectAnnotateMeasureTarget
+  );
 
   const [hoveredFace, setHoveredFace] = useState<VanFaceKey | null>(null);
 
-  const isMeasuring = mode === 'design' && activeTool === 'measure';
+  const isDesignMeasuring = mode === 'design' && activeTool === 'measure';
+  const isAnnotateMeasuring =
+    mode === 'annotate' && annotateTool === 'add-measure';
+  const isMeasuring = isDesignMeasuring || isAnnotateMeasuring;
   if (!van.visible && !isMeasuring) return null;
 
   const w = van.width * MM_TO_M;
   const h = van.height * MM_TO_M;
   const l = van.length * MM_TO_M;
 
+  const activePending = isAnnotateMeasuring
+    ? pendingAnnotateMeasureTarget
+    : pendingMeasureTarget;
+
   const isFaceSelected = (face: VanFaceKey) =>
-    (pendingMeasureTarget?.kind === 'van-face' &&
-      pendingMeasureTarget.face === face) ||
-    Boolean(
-      measurePair?.some((t) => t.kind === 'van-face' && t.face === face)
-    );
+    (activePending?.kind === 'van-face' && activePending.face === face) ||
+    (!isAnnotateMeasuring &&
+      Boolean(
+        measurePair?.some((t) => t.kind === 'van-face' && t.face === face)
+      ));
 
   const faces: Array<{
     key: VanFaceKey;
@@ -121,7 +135,11 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
                   onMouseLeave={() => setHoveredFace(null)}
                   onClick={(e) => {
                     e.stopPropagation();
-                    selectMeasureVanFace(f.key);
+                    if (isAnnotateMeasuring) {
+                      selectAnnotateMeasureTarget({ kind: 'van-face', face: f.key });
+                    } else {
+                      selectMeasureVanFace(f.key);
+                    }
                   }}
                   className={`px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap border shadow-md transition ${
                     selected

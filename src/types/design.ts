@@ -57,7 +57,15 @@ export type ProfileSection = '2020' | '3030' | '3060' | '4040';
 
 export type AxisKey = 'x' | 'y' | 'z';
 
-export type AppMode = 'design' | 'assembly';
+export type AppMode = 'design' | 'assembly' | 'annotate';
+
+export type AnnotateTool = 'select' | 'add-measure' | 'add-text';
+
+export type AnnotationDragTarget = 'line' | 'label' | 'anchor';
+
+export type AnnotationFontSize = 'sm' | 'md' | 'lg';
+
+export type ScreenshotAction = 'download' | 'clipboard';
 
 export type DesignTool =
   | 'select'
@@ -156,6 +164,48 @@ export interface VanBounds {
   length: number;
 }
 
+export interface AnnotationGroup {
+  id: string;
+  name: string;
+  collapsed?: boolean;
+}
+
+export interface MeasureAnnotation {
+  id: string;
+  kind: 'measure';
+  name: string;
+  /** Optional annotation group ID */
+  groupId?: string | null;
+  targetA: MeasureTarget;
+  targetB: MeasureTarget;
+  /** CAD-style parallel shift of the dimension line from the measured endpoints (mm) */
+  lineOffsetMm: Vec3;
+  /** Offset of the text badge relative to the shifted dimension line midpoint (mm) */
+  labelOffsetMm: Vec3;
+  showDelta?: boolean;
+  customPrefix?: string;
+  color: string;
+  visible: boolean;
+}
+
+export interface TextAnnotation {
+  id: string;
+  kind: 'text';
+  name: string;
+  /** Optional annotation group ID */
+  groupId?: string | null;
+  /** 3D anchor point where the leader line points (mm) */
+  anchorMm: Vec3;
+  /** 3D position of the text label badge (mm) */
+  labelPosMm: Vec3;
+  showLeader: boolean;
+  fontSize: AnnotationFontSize;
+  color: string;
+  visible: boolean;
+}
+
+export type Annotation = MeasureAnnotation | TextAnnotation;
+
 export interface ProjectData {
   schemaVersion: 1;
   name: string;
@@ -164,6 +214,8 @@ export interface ProjectData {
   parts: Part[];
   hinges: Hinge90[];
   fasteners: FastenerAnnotation[];
+  annotationGroups?: AnnotationGroup[];
+  annotations?: Annotation[];
 }
 
 export const SEAT_CUSHION_THICKNESS_MM = 110;

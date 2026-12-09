@@ -3,9 +3,11 @@ import {
   Anchor,
   Armchair,
   Bath,
+  Camera,
   ChevronDown,
   ChevronRight,
   Columns3,
+  Copy,
   Eye,
   EyeOff,
   Folder,
@@ -21,10 +23,12 @@ import {
   Sofa,
   Square,
   Trash2,
+  Type,
 } from 'lucide-react';
 import { useDesignStore } from '../../store/useDesignStore';
 import { buildKinematicGraph } from '../../engine/kinematics';
-import { Part } from '../../types/design';
+import { resolveMeasureAnnotation } from '../../engine/annotations';
+import { Annotation, Part } from '../../types/design';
 
 export const LeftSidebar: React.FC = () => {
   const project = useDesignStore((s) => s.project);
@@ -55,6 +59,41 @@ export const LeftSidebar: React.FC = () => {
   const [dragOverGroupId, setDragOverGroupId] = useState<string | 'ungrouped' | null>(
     null
   );
+  const [annFilter, setAnnFilter] = useState<'all' | 'measure' | 'text'>('all');
+  const [editingAnnGroupId, setEditingAnnGroupId] = useState<string | null>(
+    null
+  );
+  const [annGroupNameDraft, setAnnGroupNameDraft] = useState('');
+  const [dragOverAnnGroupId, setDragOverAnnGroupId] = useState<
+    string | 'ungrouped' | null
+  >(null);
+
+  const annotateTool = useDesignStore((s) => s.annotateTool);
+  const selectedAnnotationId = useDesignStore((s) => s.selectedAnnotationId);
+  const setAnnotateTool = useDesignStore((s) => s.setAnnotateTool);
+  const selectAnnotation = useDesignStore((s) => s.selectAnnotation);
+  const updateAnnotation = useDesignStore((s) => s.updateAnnotation);
+  const deleteAnnotation = useDesignStore((s) => s.deleteAnnotation);
+  const setAllAnnotationsVisible = useDesignStore(
+    (s) => s.setAllAnnotationsVisible
+  );
+  const addAnnotationGroup = useDesignStore((s) => s.addAnnotationGroup);
+  const renameAnnotationGroup = useDesignStore((s) => s.renameAnnotationGroup);
+  const toggleAnnotationGroupCollapsed = useDesignStore(
+    (s) => s.toggleAnnotationGroupCollapsed
+  );
+  const toggleAnnotationGroupVisibility = useDesignStore(
+    (s) => s.toggleAnnotationGroupVisibility
+  );
+  const deleteAnnotationGroup = useDesignStore((s) => s.deleteAnnotationGroup);
+  const setAnnotationGroup = useDesignStore((s) => s.setAnnotationGroup);
+  const requestScreenshot = useDesignStore((s) => s.requestScreenshot);
+
+  const partsById = useMemo(() => {
+    const map = new Map<string, Part>();
+    for (const p of project.parts) map.set(p.id, p);
+    return map;
+  }, [project.parts]);
 
   const kinematicGraph = useMemo(
     () => buildKinematicGraph(project.parts, project.hinges, project.fasteners),
@@ -184,6 +223,432 @@ export const LeftSidebar: React.FC = () => {
     }
     setEditingGroupId(null);
   };
+
+  // === Dedicated Annotate Mode Sidebar ===
+  if (mode === 'annotate') {
+    const annotations = project.annotations ?? [];
+    const annGroups = project.annotationGroups ?? [];
+    const measureCount = annotations.filter((a) => a.kind === 'measure').length;
+    const textCount = annotations.filter((a) => a.kind === 'text').length;
+    const filtered =
+      annFilter === 'all'
+        ? annotations
+        : annotations.filter((a) => a.kind === annFilter);
+
+    const validAnnGroupIds = new Set(annGroups.map((g) => g.id));
+    const ungroupedFiltered = filtered.filter(
+      (a) => !a.groupId || !validAnnGroupIds.has(a.groupId)
+    );
+
+    const commitAnnGroupRename = (groupId: string) => {
+      if (annGroupNameDraft.trim()) {
+        renameAnnotationGroup(groupId, annGroupNameDraft.trim());
+      }
+      setEditingAnnGroupId(null);
+    };
+
+    const renderAnnotationRow = (ann: Annotation, indented = false) => {
+      const isSelected = selectedAnnotationId === ann.id;
+      const subtitle =
+        ann.kind === 'measure'
+          ? (() => {
+              const r = resolveMeasureAnnotation(ann, partsById, project.van);
+              return r ? `${r.measure.distanceMm} mm` : '目标已失效';
+            })()
+          : null;
+
+      return (
+        <div
+          key={ann.id}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData('text/plain', ann.id);
+            e.dataTransfer.effectAllowed = 'move';
+          }}
+          onClick={() => selectAnnotation(ann.id)}
+          className={`group flex items-center justify-between gap-1.5 ${
+            indented ? 'pl-5 pr-1.5' : 'px-2'
+          } py-1.5 rounded text-xs cursor-pointer transition ${
+            isSelected
+              ? 'bg-fuchsia-500/20 text-fuchsia-100 border border-fuchsia-500/50'
+              : 'hover:bg-slate-800/70 text-slate-300 border border-transparent'
+          } ${!ann.visible ? 'opacity-55' : ''}`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ backgroundColor: ann.color }}
+            />
+            {ann.kind === 'measure' ? (
+              <Ruler className="w-3 h-3 text-fuchsia-300 shrink-0" />
+            ) : (
+              <Type className="w-3 h-3 text-sky-300 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <div className="truncate font-medium leading-tight">
+                {ann.name}
+              </div>
+              {subtitle && (
+                <div className="truncate text-[10px] text-slate-400 font-mono">
+                  {subtitle}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                updateAnnotation(ann.id, { visible: !ann.visible });
+              }}
+              className="p-0.5 text-slate-400 hover:text-slate-100"
+              title={ann.visible ? '隐藏标注' : '显示标注'}
+            >
+              {ann.visible ? (
+                <Eye className="w-3.5 h-3.5" />
+              ) : (
+                <EyeOff className="w-3.5 h-3.5 text-slate-500" />
+              )}
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteAnnotation(ann.id);
+              }}
+              className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400"
+              title="删除标注"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      );
+    };
+
+    return (
+      <aside className="w-64 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 overflow-hidden z-10">
+        {/* Annotate Toolbox */}
+        <div className="p-3 border-b border-slate-800 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-fuchsia-300">
+              标注工具箱
+            </span>
+            {annotateTool !== 'select' && (
+              <button
+                onClick={() => setAnnotateTool('select')}
+                className="text-[10px] text-amber-400 hover:underline"
+              >
+                取消工具
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-1.5">
+            <button
+              onClick={() => setAnnotateTool('select')}
+              className={`flex items-center gap-2 px-2.5 py-1.5 rounded text-xs border transition ${
+                annotateTool === 'select'
+                  ? 'bg-fuchsia-600/20 border-fuchsia-500/60 text-fuchsia-100'
+                  : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <MousePointer2 className="w-3.5 h-3.5 shrink-0" />
+              <span>选择 / 移动标注</span>
+            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                onClick={() => setAnnotateTool('add-measure')}
+                className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-xs border transition ${
+                  annotateTool === 'add-measure'
+                    ? 'bg-fuchsia-600/25 border-fuchsia-400 text-fuchsia-100'
+                    : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800'
+                }`}
+                title="依次点击两个构件或车厢六面添加测量标注"
+              >
+                <Ruler className="w-3.5 h-3.5 text-fuchsia-300 shrink-0" />
+                <span>测量标注</span>
+              </button>
+              <button
+                onClick={() => setAnnotateTool('add-text')}
+                className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-xs border transition ${
+                  annotateTool === 'add-text'
+                    ? 'bg-sky-600/25 border-sky-400 text-sky-100'
+                    : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800'
+                }`}
+                title="点击构件表面或地面添加文本标注"
+              >
+                <Type className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <span>文本标注</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Screenshot actions */}
+          <div className="pt-1 border-t border-slate-800/80 grid grid-cols-2 gap-1.5">
+            <button
+              onClick={() => requestScreenshot('download')}
+              className="flex items-center justify-center gap-1 px-2 py-1.5 rounded text-[11px] bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/45 text-emerald-200 transition"
+              title="截图并下载 PNG（自动隐藏网格与坐标轴）"
+            >
+              <Camera className="w-3.5 h-3.5 shrink-0" />
+              <span>下载 PNG</span>
+            </button>
+            <button
+              onClick={() => requestScreenshot('clipboard')}
+              className="flex items-center justify-center gap-1 px-2 py-1.5 rounded text-[11px] bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition"
+              title="截图并复制到剪贴板（自动隐藏网格与坐标轴）"
+            >
+              <Copy className="w-3.5 h-3.5 shrink-0" />
+              <span>复制截图</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Annotation Manager Header */}
+        <div className="px-3 pt-2.5 pb-2 border-b border-slate-800/80 space-y-2">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              标注管理 ({annotations.length})
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => addAnnotationGroup()}
+                className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-500/40 text-fuchsia-200"
+                title="新建标注分组"
+              >
+                <FolderPlus className="w-3 h-3" />
+                <span>分组</span>
+              </button>
+              {annotations.length > 0 && (
+                <>
+                  <button
+                    onClick={() => setAllAnnotationsVisible(true)}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-300"
+                    title="显示全部标注"
+                  >
+                    全显
+                  </button>
+                  <button
+                    onClick={() => setAllAnnotationsVisible(false)}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-300"
+                    title="隐藏全部标注"
+                  >
+                    全隐
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1 bg-slate-950 p-0.5 rounded border border-slate-800 text-[10px]">
+            {(
+              [
+                ['all', `全部 ${annotations.length}`],
+                ['measure', `测量 ${measureCount}`],
+                ['text', `文本 ${textCount}`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setAnnFilter(key)}
+                className={`py-1 rounded transition ${
+                  annFilter === key
+                    ? 'bg-slate-800 text-white font-medium'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Annotation Groups + Ungrouped List */}
+        <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+          {filtered.length === 0 && annGroups.length === 0 ? (
+            <div className="text-center py-8 px-3 text-[11px] text-slate-500 space-y-1">
+              <p>暂无标注</p>
+              <p className="text-[10px] text-slate-600">
+                点击上方「测量标注」或「文本标注」开始创建
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Group folders */}
+              {annGroups.map((grp) => {
+                const allMembers = annotations.filter(
+                  (a) => a.groupId === grp.id
+                );
+                const visibleFilteredMembers = filtered.filter(
+                  (a) => a.groupId === grp.id
+                );
+                const anyVisible = allMembers.some((a) => a.visible);
+                const isDragOver = dragOverAnnGroupId === grp.id;
+
+                return (
+                  <div
+                    key={grp.id}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverAnnGroupId(grp.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverAnnGroupId === grp.id)
+                        setDragOverAnnGroupId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragOverAnnGroupId(null);
+                      const draggedId = e.dataTransfer.getData('text/plain');
+                      if (draggedId) setAnnotationGroup(draggedId, grp.id);
+                    }}
+                    className={`rounded border transition ${
+                      isDragOver
+                        ? 'border-fuchsia-400 bg-fuchsia-500/15'
+                        : 'border-slate-800/80 bg-slate-950/40'
+                    }`}
+                  >
+                    {/* Group Header */}
+                    <div className="group flex items-center justify-between px-1.5 py-1 text-xs">
+                      <div className="flex items-center gap-1 min-w-0 flex-1">
+                        <button
+                          onClick={() => toggleAnnotationGroupCollapsed(grp.id)}
+                          className="p-0.5 text-slate-400 hover:text-slate-200"
+                        >
+                          {grp.collapsed ? (
+                            <ChevronRight className="w-3 h-3" />
+                          ) : (
+                            <ChevronDown className="w-3 h-3" />
+                          )}
+                        </button>
+                        <Folder className="w-3.5 h-3.5 text-fuchsia-400 shrink-0" />
+                        {editingAnnGroupId === grp.id ? (
+                          <input
+                            autoFocus
+                            value={annGroupNameDraft}
+                            onChange={(e) =>
+                              setAnnGroupNameDraft(e.target.value)
+                            }
+                            onBlur={() => commitAnnGroupRename(grp.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter')
+                                commitAnnGroupRename(grp.id);
+                              if (e.key === 'Escape')
+                                setEditingAnnGroupId(null);
+                            }}
+                            className="bg-slate-900 border border-fuchsia-500 rounded px-1 py-0 text-[11px] text-white outline-none w-28"
+                          />
+                        ) : (
+                          <span
+                            onDoubleClick={() => {
+                              setEditingAnnGroupId(grp.id);
+                              setAnnGroupNameDraft(grp.name);
+                            }}
+                            className="truncate font-medium text-slate-200 cursor-pointer"
+                            title="双击重命名分组"
+                          >
+                            {grp.name}
+                          </span>
+                        )}
+                        <span className="text-[10px] text-slate-500 shrink-0">
+                          ({visibleFilteredMembers.length})
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          onClick={() => {
+                            setEditingAnnGroupId(grp.id);
+                            setAnnGroupNameDraft(grp.name);
+                          }}
+                          className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-fuchsia-300"
+                          title="重命名分组"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() =>
+                            toggleAnnotationGroupVisibility(grp.id)
+                          }
+                          className="p-0.5 text-slate-400 hover:text-slate-100"
+                          title={anyVisible ? '隐藏整组标注' : '显示整组标注'}
+                        >
+                          {anyVisible ? (
+                            <Eye className="w-3 h-3" />
+                          ) : (
+                            <EyeOff className="w-3 h-3 text-slate-500" />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => deleteAnnotationGroup(grp.id)}
+                          className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400"
+                          title="删除分组（保留组内标注）"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Group Members */}
+                    {!grp.collapsed && (
+                      <div className="pb-1 space-y-0.5">
+                        {visibleFilteredMembers.length === 0 ? (
+                          <div className="pl-6 py-1 text-[10px] text-slate-600">
+                            拖拽标注到此处归入该分组
+                          </div>
+                        ) : (
+                          visibleFilteredMembers.map((ann) =>
+                            renderAnnotationRow(ann, true)
+                          )
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Ungrouped annotations drop zone */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverAnnGroupId('ungrouped');
+                }}
+                onDragLeave={() => {
+                  if (dragOverAnnGroupId === 'ungrouped')
+                    setDragOverAnnGroupId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOverAnnGroupId(null);
+                  const draggedId = e.dataTransfer.getData('text/plain');
+                  if (draggedId) setAnnotationGroup(draggedId, null);
+                }}
+                className={`space-y-0.5 rounded transition ${
+                  dragOverAnnGroupId === 'ungrouped'
+                    ? 'bg-slate-800/50 ring-1 ring-slate-600 p-1'
+                    : ''
+                }`}
+              >
+                {annGroups.length > 0 && ungroupedFiltered.length > 0 && (
+                  <div className="px-1 pt-1 text-[10px] text-slate-500">
+                    未分组 ({ungroupedFiltered.length})
+                  </div>
+                )}
+                {ungroupedFiltered.map((ann) =>
+                  renderAnnotationRow(ann, false)
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Tip footer */}
+        <div className="p-2.5 border-t border-slate-800 text-[10px] text-slate-500 leading-relaxed">
+          提示：可拖拽标注归入分组，点击分组眼睛图标一键显隐整组。标注仅在标注模式下显示。
+        </div>
+      </aside>
+    );
+  }
 
   return (
     <aside className="w-64 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 overflow-hidden z-10">

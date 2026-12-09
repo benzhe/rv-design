@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { create } from 'zustand';
 import {
+  AnnotateTool,
+  Annotation,
+  AnnotationDragTarget,
   AppMode,
   AxisKey,
   CameraViewPreset,
@@ -8,6 +11,7 @@ import {
   DesignTool,
   FastenerAnnotation,
   Hinge90,
+  MeasureAnnotation,
   MeasureTarget,
   Part,
   PartGroup,
@@ -15,8 +19,10 @@ import {
   PROFILE_SECTION_SIZE,
   ProfileSection,
   ProjectData,
+  ScreenshotAction,
   SeatConfig,
   SlideRailConfig,
+  TextAnnotation,
   TransformGizmoMode,
   VanBounds,
   VanFaceKey,
@@ -122,6 +128,13 @@ export interface DesignStore {
   hingeAngles: Record<string, number>;
   isDraggingAssembly: boolean;
 
+  // Annotate mode state (isolated to annotate mode)
+  annotateTool: AnnotateTool;
+  selectedAnnotationId: string | null;
+  annotationDragTarget: AnnotationDragTarget;
+  pendingAnnotateMeasureTarget: MeasureTarget | null;
+  screenshotRequest: { action: ScreenshotAction; tick: number } | null;
+
   toast: { message: string; tone: 'info' | 'warn' | 'success'; id: number } | null;
 
   // Actions
@@ -195,6 +208,28 @@ export interface DesignStore {
   setHingeAngle: (hingeId: string, angle: number) => void;
   resetAssembly: () => void;
 
+  // Annotate mode actions
+  setAnnotateTool: (tool: AnnotateTool) => void;
+  selectAnnotation: (id: string | null, dragTarget?: AnnotationDragTarget) => void;
+  setAnnotationDragTarget: (target: AnnotationDragTarget) => void;
+  selectAnnotateMeasureTarget: (target: MeasureTarget) => void;
+  addTextAnnotation: (anchorMm: Vec3, labelPosMm?: Vec3, name?: string) => string;
+  updateAnnotation: (
+    id: string,
+    patch: Partial<MeasureAnnotation> | Partial<TextAnnotation>,
+    pushHistory?: boolean
+  ) => void;
+  deleteAnnotation: (id: string) => void;
+  setAllAnnotationsVisible: (visible: boolean) => void;
+  addAnnotationGroup: (name?: string) => string;
+  renameAnnotationGroup: (groupId: string, name: string) => void;
+  toggleAnnotationGroupCollapsed: (groupId: string) => void;
+  toggleAnnotationGroupVisibility: (groupId: string) => void;
+  deleteAnnotationGroup: (groupId: string) => void;
+  setAnnotationGroup: (annotationId: string, groupId: string | null) => void;
+  requestScreenshot: (action: ScreenshotAction) => void;
+  clearScreenshotRequest: () => void;
+
   // History
   undo: () => void;
   redo: () => void;
@@ -257,6 +292,12 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     hingeAngles: {},
     isDraggingAssembly: false,
 
+    annotateTool: 'select',
+    selectedAnnotationId: null,
+    annotationDragTarget: 'line',
+    pendingAnnotateMeasureTarget: null,
+    screenshotRequest: null,
+
     toast: null,
 
     showToast: (message, tone = 'info') => {
@@ -281,16 +322,39 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           mode: 'assembly',
           activeTool: 'select',
           pendingFirstPartId: null,
+          pendingMeasureTarget: null,
           profileDrawStartMm: null,
           hingeAngles: angles,
           isDraggingAssembly: false,
+          annotateTool: 'select',
+          selectedAnnotationId: null,
+          pendingAnnotateMeasureTarget: null,
         });
         get().showToast('已进入装配模式：可拖动带有 90° 合页的铝型材调整旋转角度', 'info');
+      } else if (mode === 'annotate') {
+        set({
+          mode: 'annotate',
+          activeTool: 'select',
+          pendingFirstPartId: null,
+          pendingMeasureTarget: null,
+          measurePair: null,
+          profileDrawStartMm: null,
+          selectedPartId: null,
+          selectedHingeId: null,
+          hingeAngles: {},
+          isDraggingAssembly: false,
+          annotateTool: 'select',
+          pendingAnnotateMeasureTarget: null,
+        });
+        get().showToast('已进入标注模式：可添加/移动测量与文本标注，并一键截图', 'info');
       } else {
         set({
           mode: 'design',
           hingeAngles: {},
           isDraggingAssembly: false,
+          annotateTool: 'select',
+          selectedAnnotationId: null,
+          pendingAnnotateMeasureTarget: null,
         });
         get().showToast('已返回搭建模式（已还原设计位姿）', 'info');
       }
@@ -933,6 +997,14 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         draft.hinges = draft.hinges.filter(
           (h) => !removedIds.has(h.partAId) && !removedIds.has(h.partBId)
         );
+        if (draft.annotations) {
+          draft.annotations = draft.annotations.filter((a) => {
+            if (a.kind !== 'measure') return true;
+            if (a.targetA.kind === 'part' && removedIds.has(a.targetA.partId)) return false;
+            if (a.targetB.kind === 'part' && removedIds.has(a.targetB.partId)) return false;
+            return true;
+          });
+        }
         draft.fasteners = draft.fasteners.filter(
           (f) =>
             !removedIds.has(f.partAId) &&
@@ -1293,6 +1365,250 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       get().showToast('已复位所有合页旋转角度', 'info');
     },
 
+    setAnnotateTool: (tool) => {
+      set({
+        annotateTool: tool,
+        pendingAnnotateMeasureTarget: null,
+      });
+      if (tool === 'add-measure') {
+        get().showToast('测量标注：请依次点击两个构件或车厢六面', 'info');
+      } else if (tool === 'add-text') {
+        get().showToast('文本标注：点击任意构件表面或空间位置放置标注点', 'info');
+      }
+    },
+
+    selectAnnotation: (id, dragTarget) => {
+      if (!id) {
+        set({ selectedAnnotationId: null });
+        return;
+      }
+      const ann = (get().project.annotations ?? []).find((a) => a.id === id);
+      const nextTarget: AnnotationDragTarget =
+        dragTarget ??
+        (ann?.kind === 'text' ? 'label' : 'line');
+      set({
+        selectedAnnotationId: id,
+        annotationDragTarget: nextTarget,
+      });
+    },
+
+    setAnnotationDragTarget: (target) => set({ annotationDragTarget: target }),
+
+    selectAnnotateMeasureTarget: (target) => {
+      const { pendingAnnotateMeasureTarget, project } = get();
+      const targetName = getMeasureTargetName(target, project.parts);
+
+      if (!pendingAnnotateMeasureTarget) {
+        set({ pendingAnnotateMeasureTarget: target });
+        get().showToast(`测量标注：已选「${targetName}」，请点击第二个构件或车厢面`, 'info');
+        return;
+      }
+
+      if (isSameMeasureTarget(pendingAnnotateMeasureTarget, target)) {
+        get().showToast('请选择不同的第二个目标', 'warn');
+        return;
+      }
+
+      const partsById = new Map<string, Part>();
+      for (const p of project.parts) partsById.set(p.id, p);
+      const res = computeShortestDistanceMm(
+        pendingAnnotateMeasureTarget,
+        target,
+        partsById,
+        project.van
+      );
+      if (!res) {
+        set({ pendingAnnotateMeasureTarget: null });
+        return;
+      }
+
+      const firstName = getMeasureTargetName(pendingAnnotateMeasureTarget, project.parts);
+      const existingCount = (project.annotations ?? []).filter((a) => a.kind === 'measure').length;
+      const id = uid('ann_m');
+      const annotation: MeasureAnnotation = {
+        id,
+        kind: 'measure',
+        name: `测量标注 #${existingCount + 1}`,
+        targetA: pendingAnnotateMeasureTarget,
+        targetB: target,
+        lineOffsetMm: [0, 0, 0],
+        labelOffsetMm: [0, 0, 0],
+        showDelta: false,
+        customPrefix: '',
+        color: '#e879f9',
+        visible: true,
+      };
+
+      pushAndMutate((draft) => {
+        if (!draft.annotations) draft.annotations = [];
+        draft.annotations.push(annotation);
+      });
+
+      set({
+        pendingAnnotateMeasureTarget: null,
+        selectedAnnotationId: id,
+        annotationDragTarget: 'line',
+        annotateTool: 'select',
+      });
+      get().showToast(
+        `已创建测量标注「${firstName} ↔ ${targetName}」：${res.distanceMm} mm`,
+        'success'
+      );
+    },
+
+    addTextAnnotation: (anchorMm, labelPosMm, name) => {
+      const existingCount = (get().project.annotations ?? []).filter((a) => a.kind === 'text').length;
+      const id = uid('ann_t');
+      const roundedAnchor: Vec3 = [
+        Math.round(anchorMm[0] * 10) / 10,
+        Math.round(anchorMm[1] * 10) / 10,
+        Math.round(anchorMm[2] * 10) / 10,
+      ];
+      const defaultLabelPos: Vec3 = labelPosMm
+        ? [
+            Math.round(labelPosMm[0] * 10) / 10,
+            Math.round(labelPosMm[1] * 10) / 10,
+            Math.round(labelPosMm[2] * 10) / 10,
+          ]
+        : [roundedAnchor[0], roundedAnchor[1] + 180, roundedAnchor[2]];
+
+      const annotation: TextAnnotation = {
+        id,
+        kind: 'text',
+        name: name?.trim() || `文本标注 #${existingCount + 1}`,
+        anchorMm: roundedAnchor,
+        labelPosMm: defaultLabelPos,
+        showLeader: true,
+        fontSize: 'md',
+        color: '#38bdf8',
+        visible: true,
+      };
+
+      pushAndMutate((draft) => {
+        if (!draft.annotations) draft.annotations = [];
+        draft.annotations.push(annotation);
+      });
+
+      set({
+        selectedAnnotationId: id,
+        annotationDragTarget: 'label',
+        annotateTool: 'select',
+      });
+      get().showToast(`已创建 ${annotation.name}`, 'success');
+      return id;
+    },
+
+    updateAnnotation: (id, patch, pushHistory = true) => {
+      const mutate = (draft: ProjectData) => {
+        const list = draft.annotations;
+        if (!list) return;
+        const idx = list.findIndex((a) => a.id === id);
+        if (idx === -1) return;
+        list[idx] = { ...list[idx], ...patch } as Annotation;
+      };
+      if (pushHistory) {
+        pushAndMutate(mutate);
+      } else {
+        const next = cloneProject(get().project);
+        mutate(next);
+        saveToStorage(next);
+        set({ project: next });
+      }
+    },
+
+    deleteAnnotation: (id) => {
+      pushAndMutate((draft) => {
+        if (!draft.annotations) return;
+        draft.annotations = draft.annotations.filter((a) => a.id !== id);
+      });
+      if (get().selectedAnnotationId === id) {
+        set({ selectedAnnotationId: null });
+      }
+      get().showToast('已删除标注', 'info');
+    },
+
+    setAllAnnotationsVisible: (visible) => {
+      pushAndMutate((draft) => {
+        if (!draft.annotations) return;
+        for (const a of draft.annotations) {
+          a.visible = visible;
+        }
+      });
+      get().showToast(visible ? '已显示全部标注' : '已隐藏全部标注', 'info');
+    },
+
+    addAnnotationGroup: (name) => {
+      const id = uid('ag');
+      const count = (get().project.annotationGroups?.length ?? 0) + 1;
+      const groupName = name?.trim() || `标注分组 ${count}`;
+      pushAndMutate((draft) => {
+        if (!draft.annotationGroups) draft.annotationGroups = [];
+        draft.annotationGroups.push({ id, name: groupName, collapsed: false });
+      });
+      get().showToast(`已创建标注分组「${groupName}」`, 'success');
+      return id;
+    },
+
+    renameAnnotationGroup: (groupId, name) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      pushAndMutate((draft) => {
+        const g = (draft.annotationGroups || []).find((x) => x.id === groupId);
+        if (g) g.name = trimmed;
+      });
+    },
+
+    toggleAnnotationGroupCollapsed: (groupId) => {
+      const next = cloneProject(get().project);
+      const g = (next.annotationGroups || []).find((x) => x.id === groupId);
+      if (g) g.collapsed = !g.collapsed;
+      saveToStorage(next);
+      set({ project: next });
+    },
+
+    toggleAnnotationGroupVisibility: (groupId) => {
+      pushAndMutate((draft) => {
+        const members = (draft.annotations || []).filter(
+          (a) => a.groupId === groupId
+        );
+        if (members.length === 0) return;
+        const anyVisible = members.some((a) => a.visible);
+        for (const a of members) {
+          a.visible = !anyVisible;
+        }
+      });
+    },
+
+    deleteAnnotationGroup: (groupId) => {
+      pushAndMutate((draft) => {
+        draft.annotationGroups = (draft.annotationGroups || []).filter(
+          (g) => g.id !== groupId
+        );
+        for (const a of draft.annotations || []) {
+          if (a.groupId === groupId) a.groupId = null;
+        }
+      });
+      get().showToast('已删除标注分组（组内标注已移回未分组）', 'info');
+    },
+
+    setAnnotationGroup: (annotationId, groupId) => {
+      pushAndMutate((draft) => {
+        const a = (draft.annotations || []).find((x) => x.id === annotationId);
+        if (a) a.groupId = groupId;
+      });
+    },
+
+    requestScreenshot: (action) => {
+      set({
+        screenshotRequest: {
+          action,
+          tick: Date.now(),
+        },
+      });
+    },
+
+    clearScreenshotRequest: () => set({ screenshotRequest: null }),
+
     undo: () => {
       const { past, project, future } = get();
       if (past.length === 0) return;
@@ -1330,6 +1646,9 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         selectedPartId: null,
         selectedHingeId: null,
         hingeAngles: {},
+        annotateTool: 'select',
+        selectedAnnotationId: null,
+        pendingAnnotateMeasureTarget: null,
       });
       get().showToast(`已加载项目「${safe.name}」`, 'success');
     },

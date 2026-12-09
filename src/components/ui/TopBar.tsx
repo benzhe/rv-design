@@ -7,6 +7,7 @@ import {
   FilePlus2,
   FolderOpen,
   Layers,
+  MessageSquareText,
   Play,
   Redo2,
   RotateCcw,
@@ -167,6 +168,17 @@ export const TopBar: React.FC<TopBarProps> = ({ aiOpen, onToggleAi }) => {
         >
           <Play className="w-3.5 h-3.5" />
           装配模式
+        </button>
+        <button
+          onClick={() => setMode('annotate')}
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition ${
+            mode === 'annotate'
+              ? 'bg-fuchsia-600 text-white shadow'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <MessageSquareText className="w-3.5 h-3.5" />
+          标注模式
         </button>
       </div>
 

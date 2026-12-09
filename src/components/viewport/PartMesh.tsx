@@ -4,10 +4,12 @@ import { Edges, RoundedBox } from '@react-three/drei';
 import { ThreeEvent } from '@react-three/fiber';
 import {
   AppMode,
+  M_TO_MM,
   MM_TO_M,
   Part,
   SEAT_BACKREST_THICKNESS_MM,
   SEAT_CUSHION_THICKNESS_MM,
+  Vec3,
 } from '../../types/design';
 import { degToRad, getPanelPlanarAxes } from '../../engine/kinematics';
 import { BathroomMesh } from './BathroomMesh';
@@ -23,6 +25,7 @@ interface PartMeshProps {
   hasParentHinge: boolean;
   onDesignClick: (partId: string) => void;
   onAssemblyPointerDown: (partId: string, e: ThreeEvent<PointerEvent>) => void;
+  onAnnotateClick?: (partId: string, hitPointMm: Vec3) => void;
   meshRef?: (obj: THREE.Object3D | null) => void;
 }
 
@@ -37,6 +40,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
   hasParentHinge,
   onDesignClick,
   onAssemblyPointerDown,
+  onAnnotateClick,
   meshRef,
 }) => {
   const [hovered, setHovered] = useState(false);
@@ -98,6 +102,12 @@ export const PartMesh: React.FC<PartMeshProps> = ({
     e.stopPropagation();
     if (mode === 'design') {
       onDesignClick(part.id);
+    } else if (mode === 'annotate' && onAnnotateClick) {
+      onAnnotateClick(part.id, [
+        e.point.x * M_TO_MM,
+        e.point.y * M_TO_MM,
+        e.point.z * M_TO_MM,
+      ]);
     }
   };
 

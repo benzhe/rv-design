@@ -1,5 +1,16 @@
 import React, { useMemo } from 'react';
-import { Magnet, Move, RotateCw, RotateCcw, Ruler, X } from 'lucide-react';
+import {
+  Camera,
+  Copy,
+  Magnet,
+  MousePointer2,
+  Move,
+  RotateCw,
+  RotateCcw,
+  Ruler,
+  Type,
+  X,
+} from 'lucide-react';
 import { useDesignStore } from '../../store/useDesignStore';
 import {
   Part,
@@ -24,6 +35,10 @@ const VAN_FACE_KEYS: VanFaceKey[] = [
 export const ViewportOverlays: React.FC = () => {
   const mode = useDesignStore((s) => s.mode);
   const activeTool = useDesignStore((s) => s.activeTool);
+  const annotateTool = useDesignStore((s) => s.annotateTool);
+  const pendingAnnotateMeasureTarget = useDesignStore(
+    (s) => s.pendingAnnotateMeasureTarget
+  );
   const pendingFirstPartId = useDesignStore((s) => s.pendingFirstPartId);
   const pendingMeasureTarget = useDesignStore((s) => s.pendingMeasureTarget);
   const measurePair = useDesignStore((s) => s.measurePair);
@@ -45,10 +60,18 @@ export const ViewportOverlays: React.FC = () => {
   const setSnapMm = useDesignStore((s) => s.setSnapMm);
   const setEnablePartSnap = useDesignStore((s) => s.setEnablePartSnap);
   const resetAssembly = useDesignStore((s) => s.resetAssembly);
+  const setAnnotateTool = useDesignStore((s) => s.setAnnotateTool);
+  const selectAnnotateMeasureTarget = useDesignStore(
+    (s) => s.selectAnnotateMeasureTarget
+  );
+  const requestScreenshot = useDesignStore((s) => s.requestScreenshot);
 
   const pendingPartName = parts.find((p) => p.id === pendingFirstPartId)?.name;
   const pendingMeasureName = pendingMeasureTarget
     ? getMeasureTargetName(pendingMeasureTarget, parts)
+    : null;
+  const pendingAnnotateMeasureName = pendingAnnotateMeasureTarget
+    ? getMeasureTargetName(pendingAnnotateMeasureTarget, parts)
     : null;
 
   const measureInfo = useMemo(() => {
@@ -139,7 +162,7 @@ export const ViewportOverlays: React.FC = () => {
               ))}
             </div>
           </div>
-        ) : (
+        ) : mode === 'assembly' ? (
           <div className="pointer-events-auto flex items-center gap-2.5 bg-amber-950/90 backdrop-blur border border-amber-500/50 rounded-lg px-3 py-1.5 shadow-lg">
             <span className="text-xs font-semibold text-amber-200">
               装配模式
@@ -155,6 +178,129 @@ export const ViewportOverlays: React.FC = () => {
             >
               <RotateCcw className="w-3 h-3" />
               一键复位
+            </button>
+          </div>
+        ) : (
+          <div className="pointer-events-auto flex items-center gap-2 bg-slate-900/92 backdrop-blur border border-fuchsia-500/45 rounded-lg px-2.5 py-1.5 shadow-lg">
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setAnnotateTool('select')}
+                className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] transition ${
+                  annotateTool === 'select'
+                    ? 'bg-fuchsia-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800'
+                }`}
+                title="选择并移动标注线条或文本标签"
+              >
+                <MousePointer2 className="w-3 h-3" />
+                选择/移动
+              </button>
+              <button
+                onClick={() => setAnnotateTool('add-measure')}
+                className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] transition ${
+                  annotateTool === 'add-measure'
+                    ? 'bg-fuchsia-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800'
+                }`}
+                title="新增测量标注（与量尺测距一致）"
+              >
+                <Ruler className="w-3 h-3" />
+                测量标注
+              </button>
+              <button
+                onClick={() => setAnnotateTool('add-text')}
+                className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] transition ${
+                  annotateTool === 'add-text'
+                    ? 'bg-sky-600 text-white'
+                    : 'text-slate-300 hover:bg-slate-800'
+                }`}
+                title="新增文本标注"
+              >
+                <Type className="w-3 h-3" />
+                文本标注
+              </button>
+            </div>
+
+            <span className="text-slate-700">|</span>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => requestScreenshot('download')}
+                className="flex items-center gap-1 px-2 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-[11px] text-emerald-200 transition"
+                title="截图并下载 PNG（自动隐藏地面网格与坐标轴）"
+              >
+                <Camera className="w-3 h-3" />
+                下载截图
+              </button>
+              <button
+                onClick={() => requestScreenshot('clipboard')}
+                className="flex items-center gap-1 px-2 py-1 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-[11px] text-slate-200 transition"
+                title="截图并复制到剪贴板（自动隐藏地面网格与坐标轴）"
+              >
+                <Copy className="w-3 h-3" />
+                复制截图
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Annotate Mode active tool banners */}
+        {mode === 'annotate' && annotateTool === 'add-measure' && (
+          <div className="pointer-events-auto flex flex-col items-center gap-1.5">
+            <div className="flex items-center gap-2 bg-fuchsia-600/95 text-white px-3 py-1 rounded-full text-xs font-medium shadow-lg">
+              <Ruler className="w-3.5 h-3.5" />
+              <span>
+                {pendingAnnotateMeasureName
+                  ? `测量标注：已选「${pendingAnnotateMeasureName}」，请点击第二个构件或车厢面`
+                  : '测量标注：请依次点击两个构件或车厢六面'}
+              </span>
+              <button
+                onClick={() => setAnnotateTool('select')}
+                className="p-0.5 rounded-full hover:bg-white/20"
+                title="退出测量标注 (Esc)"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1 bg-slate-900/92 backdrop-blur border border-fuchsia-500/40 rounded-lg px-2 py-1 shadow-lg">
+              <span className="text-[10px] text-fuchsia-300/80 mr-1">
+                快捷选车厢面:
+              </span>
+              {VAN_FACE_KEYS.map((face) => {
+                const active =
+                  pendingAnnotateMeasureTarget?.kind === 'van-face' &&
+                  pendingAnnotateMeasureTarget.face === face;
+                return (
+                  <button
+                    key={face}
+                    onClick={() =>
+                      selectAnnotateMeasureTarget({ kind: 'van-face', face })
+                    }
+                    className={`px-1.5 py-0.5 rounded text-[10px] border transition ${
+                      active
+                        ? 'bg-fuchsia-600 border-fuchsia-300 text-white'
+                        : 'bg-slate-950/70 border-slate-700 text-slate-300 hover:border-fuchsia-400/60 hover:text-fuchsia-200'
+                    }`}
+                  >
+                    {VAN_FACE_LABELS[face]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {mode === 'annotate' && annotateTool === 'add-text' && (
+          <div className="pointer-events-auto flex items-center gap-2 bg-sky-600/95 text-white px-3 py-1 rounded-full text-xs font-medium shadow-lg">
+            <Type className="w-3.5 h-3.5" />
+            <span>文本标注：点击任意构件表面或地面放置标注点</span>
+            <button
+              onClick={() => setAnnotateTool('select')}
+              className="p-0.5 rounded-full hover:bg-white/20"
+              title="退出文本标注 (Esc)"
+            >
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
@@ -275,7 +421,7 @@ export const ViewportOverlays: React.FC = () => {
                 ? '请点击一块「板材」以将滑轨嵌入安装到该板材上'
                 : activeTool === 'add-hinge'
                 ? pendingPartName
-                  ? `已选铝型材 A「${pendingPartName}」，请点击铝型材 B（将自动对齐）`
+                  ? `已选铝型材 A「${pendingPartName}」，请点击铝型材 B`
                   : '点击第一根「铝型材」以添加 90° 合页连接件'
                 : activeTool === 'add-fastener-van'
                 ? '点击任意构件将其标注为「固定到车体」'

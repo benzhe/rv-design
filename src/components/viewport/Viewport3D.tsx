@@ -31,6 +31,29 @@ import { FastenerBadges } from './FastenerBadges';
 import { ProfileDrawTool } from './ProfileDrawTool';
 import { ProfileEndHandles } from './ProfileEndHandles';
 import { PanelFaceHandles } from './PanelFaceHandles';
+import { AnnotationLayer } from './AnnotationLayer';
+import { getVisibleAnnotationBadges } from '../../engine/annotations';
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
 
 type AssemblyDragState = {
   hingeId: string;
@@ -73,7 +96,7 @@ const CameraRig: React.FC<{
 };
 
 const SceneContent: React.FC = () => {
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
   const orbitRef = useRef<OrbitControlsImpl | null>(null);
   const partRefs = useRef<Map<string, THREE.Object3D>>(new Map());
   const [selectedObject, setSelectedObject] = useState<THREE.Object3D | null>(
@@ -81,12 +104,19 @@ const SceneContent: React.FC = () => {
   );
   const [gizmoDragging, setGizmoDragging] = useState(false);
   const [endCapDragging, setEndCapDragging] = useState(false);
+  const [annotationDragging, setAnnotationDragging] = useState(false);
+  const [isCapturing, setIsCapturing] = useState(false);
   const [activeSnapGuides, setActiveSnapGuides] = useState<SnapGuide[]>([]);
   const assemblyDragRef = useRef<AssemblyDragState | null>(null);
 
   const project = useDesignStore((s) => s.project);
   const mode = useDesignStore((s) => s.mode);
   const activeTool = useDesignStore((s) => s.activeTool);
+  const annotateTool = useDesignStore((s) => s.annotateTool);
+  const pendingAnnotateMeasureTarget = useDesignStore(
+    (s) => s.pendingAnnotateMeasureTarget
+  );
+  const screenshotRequest = useDesignStore((s) => s.screenshotRequest);
   const gizmoMode = useDesignStore((s) => s.gizmoMode);
   const snapMm = useDesignStore((s) => s.snapMm);
   const enablePartSnap = useDesignStore((s) => s.enablePartSnap);
@@ -104,6 +134,13 @@ const SceneContent: React.FC = () => {
   const selectHinge = useDesignStore((s) => s.selectHinge);
   const handlePartClickInDesign = useDesignStore(
     (s) => s.handlePartClickInDesign
+  );
+  const selectAnnotateMeasureTarget = useDesignStore(
+    (s) => s.selectAnnotateMeasureTarget
+  );
+  const addTextAnnotation = useDesignStore((s) => s.addTextAnnotation);
+  const clearScreenshotRequest = useDesignStore(
+    (s) => s.clearScreenshotRequest
   );
   const updatePart = useDesignStore((s) => s.updatePart);
   const commitHistorySnapshot = useDesignStore((s) => s.commitHistorySnapshot);
@@ -293,6 +330,170 @@ const SceneContent: React.FC = () => {
     );
   }, [measurePair, partsById, project.van]);
 
+  // Screenshot capture in Annotate mode:
+  // Hides ground Grid, Orientation Gizmo, and edit handles; composites WebGL + crisp 2D annotation labels.
+  useEffect(() => {
+    if (!screenshotRequest) return;
+    let cancelled = false;
+    setIsCapturing(true);
+
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(async () => {
+        if (cancelled) return;
+        try {
+          gl.render(scene, camera);
+          const webglCanvas = gl.domElement;
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = webglCanvas.width;
+          outCanvas.height = webglCanvas.height;
+          const ctx = outCanvas.getContext('2d');
+          if (!ctx) throw new Error('无法创建 2D 画布');
+
+          ctx.drawImage(webglCanvas, 0, 0);
+
+          const dpr =
+            webglCanvas.width / Math.max(1, webglCanvas.clientWidth);
+
+          if (mode === 'annotate') {
+            const badges = getVisibleAnnotationBadges(
+              project.annotations ?? [],
+              partsById,
+              project.van
+            );
+            const proj = new THREE.Vector3();
+
+            for (const badge of badges) {
+              proj.set(
+                badge.positionMm[0] * MM_TO_M,
+                badge.positionMm[1] * MM_TO_M,
+                badge.positionMm[2] * MM_TO_M
+              );
+              proj.project(camera);
+              if (proj.z < -1 || proj.z > 1) continue;
+
+              const px = (proj.x * 0.5 + 0.5) * outCanvas.width;
+              const py = (-proj.y * 0.5 + 0.5) * outCanvas.height;
+
+              const baseFontPx =
+                badge.fontSize === 'lg'
+                  ? 14
+                  : badge.fontSize === 'md'
+                  ? 12
+                  : 11;
+              const fontPx = baseFontPx * dpr;
+              const lineHeight = fontPx * 1.38;
+              const padX = (badge.fontSize === 'lg' ? 12 : 9) * dpr;
+              const padY = (badge.fontSize === 'lg' ? 7 : 5) * dpr;
+              const radius = 6 * dpr;
+
+              ctx.font = badge.isMeasure
+                ? `600 ${fontPx}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`
+                : `500 ${fontPx}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+
+              const maxLineW = Math.max(
+                ...badge.lines.map((l) => ctx.measureText(l).width),
+                20 * dpr
+              );
+              const boxW = maxLineW + padX * 2;
+              const boxH = badge.lines.length * lineHeight + padY * 2;
+              const bx = px - boxW / 2;
+              const by = py - boxH / 2;
+
+              ctx.save();
+              ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+              ctx.shadowBlur = 10 * dpr;
+              ctx.shadowOffsetY = 3 * dpr;
+              drawRoundedRect(ctx, bx, by, boxW, boxH, radius);
+              ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+              ctx.fill();
+              ctx.restore();
+
+              drawRoundedRect(ctx, bx, by, boxW, boxH, radius);
+              ctx.strokeStyle = badge.color;
+              ctx.lineWidth = 1.5 * dpr;
+              ctx.stroke();
+
+              ctx.fillStyle = '#f8fafc';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              badge.lines.forEach((line, idx) => {
+                const ly = by + padY + lineHeight * (idx + 0.5);
+                if (badge.isMeasure && idx > 0) {
+                  ctx.font = `400 ${10 * dpr}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+                  ctx.fillStyle = 'rgba(248, 250, 252, 0.82)';
+                } else {
+                  ctx.fillStyle = '#f8fafc';
+                }
+                ctx.fillText(line, px, ly);
+              });
+            }
+          }
+
+          const blob = await new Promise<Blob | null>((resolve) =>
+            outCanvas.toBlob((b) => resolve(b), 'image/png')
+          );
+          if (!blob) throw new Error('生成 PNG 图片失败');
+
+          if (screenshotRequest.action === 'clipboard') {
+            if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+              await navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': blob }),
+              ]);
+              showToast('截图已复制到剪贴板', 'success');
+            } else {
+              throw new Error('当前浏览器不支持直接复制图片到剪贴板，请使用下载 PNG');
+            }
+          } else {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const safeName = (project.name || 'van-design').replace(
+              /[\\/:*?"<>|]/g,
+              '_'
+            );
+            const now = new Date();
+            const ts = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
+              now.getDate()
+            ).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(
+              now.getMinutes()
+            ).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+            a.href = url;
+            a.download = `${safeName}_标注_${ts}.png`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`已下载截图：${safeName}_标注_${ts}.png`, 'success');
+          }
+        } catch (err) {
+          showToast(
+            err instanceof Error ? err.message : '截图失败，请重试',
+            'warn'
+          );
+        } finally {
+          if (!cancelled) {
+            setIsCapturing(false);
+            clearScreenshotRequest();
+          }
+        }
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [
+    screenshotRequest,
+    gl,
+    scene,
+    camera,
+    mode,
+    project,
+    partsById,
+    showToast,
+    clearScreenshotRequest,
+  ]);
+
   // Sync selected Object3D whenever selection or parts list changes (ensures TransformControls
   // mounts immediately after duplicating or creating a new part!)
   useEffect(() => {
@@ -328,7 +529,12 @@ const SceneContent: React.FC = () => {
       <OrbitControls
         ref={orbitRef}
         makeDefault
-        enabled={!gizmoDragging && !endCapDragging && !isDraggingAssembly}
+        enabled={
+          !gizmoDragging &&
+          !endCapDragging &&
+          !annotationDragging &&
+          !isDraggingAssembly
+        }
         target={[0, 0.55, 0]}
         minDistance={0.5}
         maxDistance={12}
@@ -337,19 +543,40 @@ const SceneContent: React.FC = () => {
 
       <CameraRig orbitRef={orbitRef} />
 
-      {/* Floor reference grid (1 cell = 100mm, 1 section = 500mm) */}
-      <Grid
-        position={[0, 0, 0]}
-        args={[8, 8]}
-        cellSize={0.1}
-        cellThickness={0.5}
-        cellColor="#1e293b"
-        sectionSize={0.5}
-        sectionThickness={1}
-        sectionColor="#334155"
-        fadeDistance={10}
-        infiniteGrid
-      />
+      {/* Floor reference grid (hidden during screenshot) */}
+      {!isCapturing && (
+        <Grid
+          position={[0, 0, 0]}
+          args={[8, 8]}
+          cellSize={0.1}
+          cellThickness={0.5}
+          cellColor="#1e293b"
+          sectionSize={0.5}
+          sectionThickness={1}
+          sectionColor="#334155"
+          fadeDistance={10}
+          infiniteGrid
+        />
+      )}
+
+      {/* Invisible floor hit-plane when placing text annotations in empty space */}
+      {mode === 'annotate' && annotateTool === 'add-text' && (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.001, 0]}
+          onClick={(e) => {
+            e.stopPropagation();
+            addTextAnnotation([
+              e.point.x * M_TO_MM,
+              e.point.y * M_TO_MM,
+              e.point.z * M_TO_MM,
+            ]);
+          }}
+        >
+          <planeGeometry args={[12, 12]} />
+          <meshBasicMaterial visible={false} />
+        </mesh>
+      )}
 
       {/* Van interior reference boundary */}
       <VanReferenceBox van={project.van} />
@@ -374,7 +601,10 @@ const SceneContent: React.FC = () => {
             isPendingFirst={
               pendingFirstPartId === part.id ||
               (pendingMeasureTarget?.kind === 'part' &&
-                pendingMeasureTarget.partId === part.id)
+                pendingMeasureTarget.partId === part.id) ||
+              (mode === 'annotate' &&
+                pendingAnnotateMeasureTarget?.kind === 'part' &&
+                pendingAnnotateMeasureTarget.partId === part.id)
             }
             isFixedToVan={Boolean(group?.isFixedToVan)}
             hasParentHinge={Boolean(group?.parentHingeId)}
@@ -383,6 +613,13 @@ const SceneContent: React.FC = () => {
               handlePartClickInDesign(pid);
             }}
             onAssemblyPointerDown={handleAssemblyPointerDown}
+            onAnnotateClick={(pid, hitPointMm) => {
+              if (annotateTool === 'add-measure') {
+                selectAnnotateMeasureTarget({ kind: 'part', partId: pid });
+              } else if (annotateTool === 'add-text') {
+                addTextAnnotation(hitPointMm);
+              }
+            }}
             meshRef={(obj) => {
               if (obj) {
                 partRefs.current.set(part.id, obj);
@@ -722,28 +959,47 @@ const SceneContent: React.FC = () => {
       {/* Interactive 2-click Aluminum Profile Drawing Tool */}
       <ProfileDrawTool />
 
-      {/* Orientation Gizmo */}
-      <GizmoHelper alignment="bottom-right" margin={[72, 72]}>
-        <GizmoViewport
-          axisColors={['#f43f5e', '#22c55e', '#38bdf8']}
-          labelColor="#f8fafc"
+      {/* Annotate Mode Layer (strictly isolated to annotate mode) */}
+      {mode === 'annotate' && (
+        <AnnotationLayer
+          partsById={partsById}
+          van={project.van}
+          isCapturing={isCapturing}
+          onDraggingChange={setAnnotationDragging}
         />
-      </GizmoHelper>
+      )}
+
+      {/* Orientation Gizmo (hidden during screenshot) */}
+      {!isCapturing && (
+        <GizmoHelper alignment="bottom-right" margin={[72, 72]}>
+          <GizmoViewport
+            axisColors={['#f43f5e', '#22c55e', '#38bdf8']}
+            labelColor="#f8fafc"
+          />
+        </GizmoHelper>
+      )}
     </>
   );
 };
 
 export const Viewport3D: React.FC = () => {
   const selectPart = useDesignStore((s) => s.selectPart);
+  const selectAnnotation = useDesignStore((s) => s.selectAnnotation);
 
   return (
     <div className="relative w-full h-full">
       <Canvas
         shadows
         dpr={[1, 2]}
+        gl={{ preserveDrawingBuffer: true, antialias: true }}
         camera={{ position: [2.4, 2.0, 2.7], fov: 42, near: 0.05, far: 50 }}
         onPointerMissed={() => {
-          selectPart(null);
+          const st = useDesignStore.getState();
+          if (st.mode === 'annotate') {
+            if (st.annotateTool === 'select') selectAnnotation(null);
+          } else {
+            selectPart(null);
+          }
         }}
       >
         <SceneContent />

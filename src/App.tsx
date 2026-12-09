@@ -68,7 +68,7 @@ export const App: React.FC = () => {
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        if (store.mode === 'design') {
+        if (store.mode === 'design' || store.mode === 'annotate') {
           if (e.shiftKey) store.redo();
           else store.undo();
         }
@@ -76,15 +76,30 @@ export const App: React.FC = () => {
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
-        if (store.mode === 'design') store.redo();
+        if (store.mode === 'design' || store.mode === 'annotate') store.redo();
         return;
       }
 
       if (e.key === 'Escape') {
-        if (store.activeTool === 'add-profile' && store.profileDrawStartMm) {
+        if (store.mode === 'annotate') {
+          if (store.annotateTool !== 'select') {
+            store.setAnnotateTool('select');
+          } else {
+            store.selectAnnotation(null);
+          }
+        } else if (store.activeTool === 'add-profile' && store.profileDrawStartMm) {
           store.setProfileDrawStartMm(null);
         } else {
           store.setActiveTool('select');
+        }
+        return;
+      }
+
+      if (store.mode === 'annotate') {
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          if (store.selectedAnnotationId) {
+            store.deleteAnnotation(store.selectedAnnotationId);
+          }
         }
         return;
       }

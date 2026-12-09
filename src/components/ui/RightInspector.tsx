@@ -1,19 +1,33 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Anchor,
+  Camera,
   Copy,
+  Eye,
+  EyeOff,
   Link2,
+  Move,
   RefreshCw,
   RotateCcw,
+  Ruler,
   Trash2,
+  Type,
 } from 'lucide-react';
 import { useDesignStore } from '../../store/useDesignStore';
 import {
+  AnnotationFontSize,
   AxisKey,
+  Part,
   ProfileSection,
   Vec3,
 } from '../../types/design';
 import { buildKinematicGraph } from '../../engine/kinematics';
+import {
+  ANNOTATION_COLOR_PRESETS,
+  resolveMeasureAnnotation,
+  round1Vec3,
+} from '../../engine/annotations';
+import { getMeasureTargetName } from '../../engine/measure';
 
 const COLOR_PRESETS: { hex: string; label: string }[] = [
   { hex: '#d6a976', label: '浅橡木' },
@@ -97,7 +111,14 @@ export const RightInspector: React.FC = () => {
   const mode = useDesignStore((s) => s.mode);
   const selectedPartId = useDesignStore((s) => s.selectedPartId);
   const selectedHingeId = useDesignStore((s) => s.selectedHingeId);
+  const selectedAnnotationId = useDesignStore((s) => s.selectedAnnotationId);
   const hingeAngles = useDesignStore((s) => s.hingeAngles);
+
+  const setAnnotateTool = useDesignStore((s) => s.setAnnotateTool);
+  const updateAnnotation = useDesignStore((s) => s.updateAnnotation);
+  const deleteAnnotation = useDesignStore((s) => s.deleteAnnotation);
+  const setAnnotationGroup = useDesignStore((s) => s.setAnnotationGroup);
+  const requestScreenshot = useDesignStore((s) => s.requestScreenshot);
 
   const updatePart = useDesignStore((s) => s.updatePart);
   const updateSeatConfig = useDesignStore((s) => s.updateSeatConfig);
@@ -127,6 +148,410 @@ export const RightInspector: React.FC = () => {
 
   const partNameById = (id?: string) =>
     project.parts.find((p) => p.id === id)?.name ?? '未知构件';
+
+  // === Annotate Mode Inspector ===
+  if (mode === 'annotate') {
+    const selectedAnn = (project.annotations ?? []).find(
+      (a) => a.id === selectedAnnotationId
+    );
+
+    if (!selectedAnn) {
+      return (
+        <aside className="w-72 bg-slate-900/95 border-l border-slate-800 p-3.5 overflow-y-auto shrink-0 space-y-4 z-10">
+          <div className="flex items-center gap-2 text-xs font-semibold text-fuchsia-300 border-b border-slate-800 pb-2">
+            <Ruler className="w-4 h-4" />
+            <span>标注模式属性</span>
+          </div>
+
+          <div className="text-xs text-slate-400 leading-relaxed space-y-2 bg-slate-950/60 border border-slate-800 rounded-lg p-3">
+            <p>在左侧列表或 3D 视口中点击任意标注即可编辑其内容、颜色及线条/标签位置。</p>
+            <p className="text-[11px] text-slate-500">
+              所有标注仅在标注模式下显示，不会干扰搭建与装配视图。
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              快捷创建
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                onClick={() => setAnnotateTool('add-measure')}
+                className="flex items-center justify-center gap-1.5 py-2 rounded bg-fuchsia-600/20 hover:bg-fuchsia-600/35 border border-fuchsia-500/45 text-xs text-fuchsia-200 transition"
+              >
+                <Ruler className="w-3.5 h-3.5" />
+                测量标注
+              </button>
+              <button
+                onClick={() => setAnnotateTool('add-text')}
+                className="flex items-center justify-center gap-1.5 py-2 rounded bg-sky-600/20 hover:bg-sky-600/35 border border-sky-500/45 text-xs text-sky-200 transition"
+              >
+                <Type className="w-3.5 h-3.5" />
+                文本标注
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-slate-800">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              导出截图（自动隐藏网格与坐标轴）
+            </span>
+            <div className="grid grid-cols-1 gap-1.5">
+              <button
+                onClick={() => requestScreenshot('download')}
+                className="flex items-center justify-center gap-1.5 py-2 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/45 text-xs text-emerald-200 transition"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                截图并下载 PNG
+              </button>
+              <button
+                onClick={() => requestScreenshot('clipboard')}
+                className="flex items-center justify-center gap-1.5 py-2 rounded bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                截图并复制到剪贴板
+              </button>
+            </div>
+          </div>
+        </aside>
+      );
+    }
+
+    const partsById = new Map<string, Part>();
+    for (const p of project.parts) partsById.set(p.id, p);
+    const resolvedMeasure =
+      selectedAnn.kind === 'measure'
+        ? resolveMeasureAnnotation(selectedAnn, partsById, project.van)
+        : null;
+
+    return (
+      <aside className="w-72 bg-slate-900/95 border-l border-slate-800 p-3.5 overflow-y-auto shrink-0 space-y-4 z-10">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-fuchsia-300">
+            {selectedAnn.kind === 'measure' ? (
+              <Ruler className="w-4 h-4" />
+            ) : (
+              <Type className="w-4 h-4 text-sky-300" />
+            )}
+            <span>
+              {selectedAnn.kind === 'measure' ? '测量标注' : '文本标注'}
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() =>
+                updateAnnotation(selectedAnn.id, {
+                  visible: !selectedAnn.visible,
+                })
+              }
+              className="p-1 rounded text-slate-300 hover:bg-slate-800"
+              title={selectedAnn.visible ? '隐藏标注' : '显示标注'}
+            >
+              {selectedAnn.visible ? (
+                <Eye className="w-3.5 h-3.5" />
+              ) : (
+                <EyeOff className="w-3.5 h-3.5 text-slate-500" />
+              )}
+            </button>
+            <button
+              onClick={() => deleteAnnotation(selectedAnn.id)}
+              className="p-1 rounded text-rose-400 hover:bg-rose-500/15"
+              title="删除标注"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Name */}
+        <div>
+          <span className="text-[10px] text-slate-400">标注名称</span>
+          <input
+            type="text"
+            value={selectedAnn.name}
+            onChange={(e) =>
+              updateAnnotation(selectedAnn.id, { name: e.target.value })
+            }
+            className="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100 outline-none focus:border-fuchsia-500"
+          />
+        </div>
+
+        {/* Annotation Group selector */}
+        {(project.annotationGroups?.length ?? 0) > 0 && (
+          <div>
+            <span className="text-[10px] text-slate-400">所属分组</span>
+            <select
+              value={selectedAnn.groupId ?? ''}
+              onChange={(e) =>
+                setAnnotationGroup(selectedAnn.id, e.target.value || null)
+              }
+              className="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100 outline-none focus:border-fuchsia-500"
+            >
+              <option value="">未分组</option>
+              {(project.annotationGroups ?? []).map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Direct-drag hint */}
+        <div className="bg-slate-950/70 border border-slate-800 rounded-lg px-2.5 py-2 flex items-start gap-1.5 text-[11px] text-slate-400 leading-relaxed">
+          <Move className="w-3.5 h-3.5 text-fuchsia-300 shrink-0 mt-0.5" />
+          <span>
+            {selectedAnn.kind === 'measure'
+              ? '按住文本标签可沿测量轴线滑动；按住线条中点圆球可平移测量线。'
+              : '按住文本框可直接拖动位置；按住引线起点圆球可移动锚点。'}
+          </span>
+        </div>
+
+        {/* Color Presets */}
+        <div>
+          <span className="text-[10px] text-slate-400">标注颜色</span>
+          <div className="mt-1.5 flex items-center gap-2">
+            {ANNOTATION_COLOR_PRESETS.map((hex) => (
+              <button
+                key={hex}
+                onClick={() => updateAnnotation(selectedAnn.id, { color: hex })}
+                className={`w-6 h-6 rounded-full border-2 transition ${
+                  selectedAnn.color === hex
+                    ? 'border-white scale-110'
+                    : 'border-slate-700 hover:scale-105'
+                }`}
+                style={{ backgroundColor: hex }}
+                title={hex}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Measure-specific Controls */}
+        {selectedAnn.kind === 'measure' && (
+          <>
+            <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-500">目标 A</span>
+                <span className="text-slate-200 truncate max-w-[165px]">
+                  {getMeasureTargetName(selectedAnn.targetA, project.parts)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">目标 B</span>
+                <span className="text-slate-200 truncate max-w-[165px]">
+                  {getMeasureTargetName(selectedAnn.targetB, project.parts)}
+                </span>
+              </div>
+              {resolvedMeasure && (
+                <>
+                  <div className="flex justify-between pt-1 border-t border-slate-800">
+                    <span className="text-slate-500">最短距离</span>
+                    <span className="font-mono font-bold text-fuchsia-300">
+                      {resolvedMeasure.measure.distanceMm} mm
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-400 text-right">
+                    ΔX {resolvedMeasure.measure.deltaMm[0]} · ΔY{' '}
+                    {resolvedMeasure.measure.deltaMm[1]} · ΔZ{' '}
+                    {resolvedMeasure.measure.deltaMm[2]}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div>
+                <span className="text-[10px] text-slate-400">
+                  标签前缀说明（可选）
+                </span>
+                <input
+                  type="text"
+                  placeholder="例如：净高 / 过道宽"
+                  value={selectedAnn.customPrefix ?? ''}
+                  onChange={(e) =>
+                    updateAnnotation(selectedAnn.id, {
+                      customPrefix: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100 outline-none focus:border-fuchsia-500"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(selectedAnn.showDelta)}
+                  onChange={(e) =>
+                    updateAnnotation(selectedAnn.id, {
+                      showDelta: e.target.checked,
+                    })
+                  }
+                  className="accent-fuchsia-500"
+                />
+                <span>标签中显示 ΔX / ΔY / ΔZ 分量</span>
+              </label>
+            </div>
+
+            {/* Line offset */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-slate-400">
+                  测量线偏移 (CAD 引出线, mm)
+                </span>
+                <button
+                  onClick={() =>
+                    updateAnnotation(selectedAnn.id, {
+                      lineOffsetMm: [0, 0, 0],
+                    })
+                  }
+                  className="text-[10px] text-slate-400 hover:text-fuchsia-300 flex items-center gap-0.5"
+                >
+                  <RotateCcw className="w-2.5 h-2.5" />
+                  复位
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['X', 'Y', 'Z'] as const).map((lbl, idx) => (
+                  <NumInput
+                    key={lbl}
+                    label={lbl}
+                    value={selectedAnn.lineOffsetMm[idx]}
+                    step={10}
+                    onChange={(v) => {
+                      const next = [...selectedAnn.lineOffsetMm] as Vec3;
+                      next[idx] = v;
+                      updateAnnotation(selectedAnn.id, { lineOffsetMm: next });
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Label axial offset (constrained to dimension line axis) */}
+            {resolvedMeasure && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-slate-400">
+                    标签轴向偏移 (沿测量线, mm)
+                  </span>
+                  <button
+                    onClick={() =>
+                      updateAnnotation(selectedAnn.id, {
+                        labelOffsetMm: [0, 0, 0],
+                      })
+                    }
+                    className="text-[10px] text-slate-400 hover:text-fuchsia-300 flex items-center gap-0.5"
+                  >
+                    <RotateCcw className="w-2.5 h-2.5" />
+                    居中
+                  </button>
+                </div>
+                <NumInput
+                  label="轴向偏移"
+                  value={resolvedMeasure.axialOffsetMm}
+                  step={10}
+                  onChange={(v) => {
+                    const d = resolvedMeasure.axisDir;
+                    updateAnnotation(selectedAnn.id, {
+                      labelOffsetMm: round1Vec3([d[0] * v, d[1] * v, d[2] * v]),
+                    });
+                  }}
+                />
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Text-specific Controls */}
+        {selectedAnn.kind === 'text' && (
+          <>
+            <div>
+              <span className="text-[10px] text-slate-400">字体大小</span>
+              <div className="mt-1 grid grid-cols-3 gap-1">
+                {(
+                  [
+                    ['sm', '小'],
+                    ['md', '中'],
+                    ['lg', '大'],
+                  ] as Array<[AnnotationFontSize, string]>
+                ).map(([sz, lbl]) => (
+                  <button
+                    key={sz}
+                    onClick={() =>
+                      updateAnnotation(selectedAnn.id, { fontSize: sz })
+                    }
+                    className={`py-1 rounded text-xs border transition ${
+                      selectedAnn.fontSize === sz
+                        ? 'bg-sky-600/25 border-sky-400 text-sky-100'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={selectedAnn.showLeader}
+                onChange={(e) =>
+                  updateAnnotation(selectedAnn.id, {
+                    showLeader: e.target.checked,
+                  })
+                }
+                className="accent-sky-500"
+              />
+              <span>显示引线与锚点</span>
+            </label>
+
+            <div className="space-y-1.5">
+              <span className="text-[10px] text-slate-400">文本框位置 (mm)</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['X', 'Y', 'Z'] as const).map((lbl, idx) => (
+                  <NumInput
+                    key={lbl}
+                    label={lbl}
+                    value={selectedAnn.labelPosMm[idx]}
+                    step={10}
+                    onChange={(v) => {
+                      const next = [...selectedAnn.labelPosMm] as Vec3;
+                      next[idx] = v;
+                      updateAnnotation(selectedAnn.id, { labelPosMm: next });
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {selectedAnn.showLeader && (
+              <div className="space-y-1.5">
+                <span className="text-[10px] text-slate-400">引线锚点位置 (mm)</span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['X', 'Y', 'Z'] as const).map((lbl, idx) => (
+                    <NumInput
+                      key={lbl}
+                      label={lbl}
+                      value={selectedAnn.anchorMm[idx]}
+                      step={10}
+                      onChange={(v) => {
+                        const next = [...selectedAnn.anchorMm] as Vec3;
+                        next[idx] = v;
+                        updateAnnotation(selectedAnn.id, { anchorMm: next });
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </aside>
+    );
+  }
 
   // === Hinge Inspector ===
   if (selectedHinge) {
