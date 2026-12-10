@@ -28,7 +28,11 @@ import {
   VanFaceKey,
   Vec3,
 } from '../types/design';
-import { createEmptyProject, createSampleProject } from '../data/presets';
+import {
+  createEmptyProject,
+  createSampleProject,
+  DEFAULT_VAN_BOUNDS,
+} from '../data/presets';
 import {
   applyRigidDeltaToPart,
   buildKinematicGraph,
@@ -56,6 +60,10 @@ const MAX_HISTORY = 40;
 function normalizeProjectHinges(project: ProjectData): ProjectData {
   return {
     ...project,
+    van: {
+      ...DEFAULT_VAN_BOUNDS,
+      ...project.van,
+    },
     groups: Array.isArray(project.groups) ? project.groups : [],
     hinges: (project.hinges || []).map((h) => ({
       ...h,

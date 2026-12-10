@@ -1454,6 +1454,46 @@ export const RightInspector: React.FC = () => {
             onChange={(v) => updateVanBounds({ length: Math.max(1200, v) })}
           />
         </div>
+
+        <div className="pt-1 border-t border-slate-800/80 space-y-1.5">
+          <span className="block text-[11px] font-medium text-sky-300/90">
+            后轮毂包 (mm)
+          </span>
+          <div className="grid grid-cols-2 gap-1.5">
+            <NumInput
+              label="后端到尾门距离"
+              step={10}
+              value={project.van.wheelArchRearDistance}
+              onChange={(v) =>
+                updateVanBounds({ wheelArchRearDistance: Math.max(0, v) })
+              }
+            />
+            <NumInput
+              label="轮毂包长度"
+              step={10}
+              value={project.van.wheelArchLength}
+              onChange={(v) =>
+                updateVanBounds({ wheelArchLength: Math.max(0, v) })
+              }
+            />
+            <NumInput
+              label="轮毂包高度"
+              step={10}
+              value={project.van.wheelArchHeight}
+              onChange={(v) =>
+                updateVanBounds({ wheelArchHeight: Math.max(0, v) })
+              }
+            />
+            <NumInput
+              label="轮毂包宽度(进深)"
+              step={10}
+              value={project.van.wheelArchWidth}
+              onChange={(v) =>
+                updateVanBounds({ wheelArchWidth: Math.max(0, v) })
+              }
+            />
+          </div>
+        </div>
         <p className="text-[11px] text-slate-500 leading-relaxed">
           点击场景中任意构件或旋转连接件即可在右侧查看并编辑其参数与固定件标注。
         </p>

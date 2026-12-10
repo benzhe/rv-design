@@ -162,6 +162,14 @@ export interface VanBounds {
   height: number;
   /** Length (Z) in mm */
   length: number;
+  /** Rear wheel arch: distance from rear edge to tailgate/rear wall (mm) */
+  wheelArchRearDistance: number;
+  /** Rear wheel arch: length along Z (mm) */
+  wheelArchLength: number;
+  /** Rear wheel arch: height along Y from floor (mm) */
+  wheelArchHeight: number;
+  /** Rear wheel arch: width / depth protruding inward from side walls along X (mm) */
+  wheelArchWidth: number;
 }
 
 export interface AnnotationGroup {

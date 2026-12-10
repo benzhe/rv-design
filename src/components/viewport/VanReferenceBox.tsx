@@ -8,6 +8,7 @@ import {
   VanFaceKey,
 } from '../../types/design';
 import { useDesignStore } from '../../store/useDesignStore';
+import { DEFAULT_VAN_BOUNDS } from '../../data/presets';
 
 interface VanReferenceBoxProps {
   van: VanBounds;
@@ -38,6 +39,33 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
   const w = van.width * MM_TO_M;
   const h = van.height * MM_TO_M;
   const l = van.length * MM_TO_M;
+
+  const waRearDist =
+    Math.max(
+      0,
+      van.wheelArchRearDistance ?? DEFAULT_VAN_BOUNDS.wheelArchRearDistance
+    ) * MM_TO_M;
+  const waLen =
+    Math.min(
+      l,
+      Math.max(0, van.wheelArchLength ?? DEFAULT_VAN_BOUNDS.wheelArchLength) *
+        MM_TO_M
+    );
+  const waH =
+    Math.min(
+      h,
+      Math.max(0, van.wheelArchHeight ?? DEFAULT_VAN_BOUNDS.wheelArchHeight) *
+        MM_TO_M
+    );
+  const waW =
+    Math.min(
+      w / 2,
+      Math.max(0, van.wheelArchWidth ?? DEFAULT_VAN_BOUNDS.wheelArchWidth) *
+        MM_TO_M
+    );
+  const hasWheelArch = waLen > 0 && waH > 0 && waW > 0;
+  const waZ = l / 2 - waRearDist - waLen / 2;
+  const waY = -h / 2 + waH / 2;
 
   const activePending = isAnnotateMeasuring
     ? pendingAnnotateMeasureTarget
@@ -92,6 +120,25 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
           depthWrite={false}
         />
       </mesh>
+
+      {/* Left & Right Rear Wheel Arches */}
+      {hasWheelArch &&
+        ([-1, 1] as const).map((side) => (
+          <mesh
+            key={side}
+            position={[side * (w / 2 - waW / 2), waY, waZ]}
+            raycast={() => null}
+          >
+            <boxGeometry args={[waW, waH, waLen]} />
+            <meshBasicMaterial
+              color="#0ea5e9"
+              transparent
+              opacity={0.14}
+              depthWrite={false}
+            />
+            <Edges color="#38bdf8" threshold={15} transparent opacity={0.55} />
+          </mesh>
+        ))}
 
       {/* Front direction indicator */}
       <Html

@@ -6,6 +6,10 @@ export const DEFAULT_VAN_BOUNDS = {
   width: 1750,
   height: 1900,
   length: 3000,
+  wheelArchRearDistance: 350,
+  wheelArchLength: 850,
+  wheelArchHeight: 300,
+  wheelArchWidth: 220,
 };
 
 export function createEmptyProject(name = '未命名房车设计'): ProjectData {
