@@ -52,6 +52,7 @@ export const ViewportOverlays: React.FC = () => {
   const van = useDesignStore((s) => s.project.van);
 
   const setActiveTool = useDesignStore((s) => s.setActiveTool);
+  const addSocket86OnVanWall = useDesignStore((s) => s.addSocket86OnVanWall);
   const selectMeasureVanFace = useDesignStore((s) => s.selectMeasureVanFace);
   const clearMeasure = useDesignStore((s) => s.clearMeasure);
   const setNewProfileSection = useDesignStore((s) => s.setNewProfileSection);
@@ -419,16 +420,52 @@ export const ViewportOverlays: React.FC = () => {
             <span>
               {activeTool === 'add-slide-rail'
                 ? '请点击一块「板材」以将滑轨嵌入安装到该板材上'
+                : activeTool === 'add-socket-86'
+                ? '请点击一块「板材」或车厢「左/右侧车壁」以安装组合插座面板'
+                : activeTool === 'add-sink'
+                ? '请点击一块「水平面板」以开孔安装水槽'
+                : activeTool === 'add-drawer'
+                ? pendingPartName
+                  ? `已选第一个支撑件「${pendingPartName}」，请点击第二个同类型支撑件`
+                  : '请点击第一块「板材」或第一根「横向铝型材」以安装抽屉'
+                : activeTool === 'add-cabinet-door'
+                ? pendingPartName
+                  ? `已选第一块板材「${pendingPartName}」，请点击第二块板材`
+                  : '请点击第一块「板材」以在其与另一块板材中间安装柜门'
                 : activeTool === 'add-hinge'
                 ? pendingPartName
                   ? `已选铝型材 A「${pendingPartName}」，请点击铝型材 B`
                   : '点击第一根「铝型材」以添加 90° 合页连接件'
+                : activeTool === 'add-hinge-180'
+                ? pendingPartName
+                  ? `已选铝型材 A「${pendingPartName}」，请点击与其并行的铝型材 B`
+                  : '点击第一根「铝型材」以添加 180° 旋转连接件（仅支持并行铝型材）'
+                : activeTool === 'add-profile-pivot'
+                ? '点击一根「铝型材」以添加截面旋转加工件'
                 : activeTool === 'add-fastener-van'
                 ? '点击任意构件将其标注为「固定到车体」'
                 : pendingPartName
                 ? `已选「${pendingPartName}」，请点击第二个构件进行刚性绑定`
                 : '点击第一个构件以添加「构件间固定」标注'}
             </span>
+            {activeTool === 'add-socket-86' && (
+              <div className="flex items-center gap-1 ml-1">
+                <button
+                  type="button"
+                  onClick={() => addSocket86OnVanWall('van-left')}
+                  className="px-2 py-0.5 rounded bg-slate-900/90 text-sky-200 hover:bg-slate-800 text-[10px] border border-sky-400/50 transition"
+                >
+                  左侧车壁
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addSocket86OnVanWall('van-right')}
+                  className="px-2 py-0.5 rounded bg-slate-900/90 text-sky-200 hover:bg-slate-800 text-[10px] border border-sky-400/50 transition"
+                >
+                  右侧车壁
+                </button>
+              </div>
+            )}
             <button
               onClick={() => setActiveTool('select')}
               className="p-0.5 rounded-full hover:bg-black/15"

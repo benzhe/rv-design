@@ -8,16 +8,21 @@ import {
   ChevronRight,
   Columns3,
   Copy,
+  DoorClosed,
+  Droplets,
   Eye,
   EyeOff,
   Folder,
   FolderPlus,
+  Inbox,
   Link2,
   Lock,
   MousePointer2,
   Package,
   Pencil,
+  Plug,
   RefreshCw,
+  RotateCw,
   Ruler,
   SlidersHorizontal,
   Sofa,
@@ -36,16 +41,20 @@ export const LeftSidebar: React.FC = () => {
   const activeTool = useDesignStore((s) => s.activeTool);
   const selectedPartId = useDesignStore((s) => s.selectedPartId);
   const selectedHingeId = useDesignStore((s) => s.selectedHingeId);
+  const selectedProfilePivotId = useDesignStore((s) => s.selectedProfilePivotId);
   const hingeAngles = useDesignStore((s) => s.hingeAngles);
+  const profilePivotAngles = useDesignStore((s) => s.profilePivotAngles);
 
   const setActiveTool = useDesignStore((s) => s.setActiveTool);
   const addPart = useDesignStore((s) => s.addPart);
   const selectPart = useDesignStore((s) => s.selectPart);
   const handlePartClickInDesign = useDesignStore((s) => s.handlePartClickInDesign);
   const selectHinge = useDesignStore((s) => s.selectHinge);
+  const selectProfilePivot = useDesignStore((s) => s.selectProfilePivot);
   const updatePart = useDesignStore((s) => s.updatePart);
   const deletePart = useDesignStore((s) => s.deletePart);
   const deleteHinge = useDesignStore((s) => s.deleteHinge);
+  const deleteProfilePivot = useDesignStore((s) => s.deleteProfilePivot);
 
   const addGroup = useDesignStore((s) => s.addGroup);
   const renameGroup = useDesignStore((s) => s.renameGroup);
@@ -114,6 +123,10 @@ export const LeftSidebar: React.FC = () => {
     if (p.type === 'seat-double') return <Sofa className="w-3 h-3 text-purple-300 shrink-0" />;
     if (p.type === 'bathroom') return <Bath className="w-3 h-3 text-cyan-300 shrink-0" />;
     if (p.type === 'slide-rail') return <SlidersHorizontal className="w-3 h-3 text-slate-300 shrink-0" />;
+    if (p.type === 'drawer') return <Inbox className="w-3 h-3 text-amber-200 shrink-0" />;
+    if (p.type === 'cabinet-door') return <DoorClosed className="w-3 h-3 text-orange-300 shrink-0" />;
+    if (p.type === 'socket-86') return <Plug className="w-3 h-3 text-slate-200 shrink-0" />;
+    if (p.type === 'sink') return <Droplets className="w-3 h-3 text-cyan-200 shrink-0" />;
     if (p.type === 'overhead-bag') return <Package className="w-3 h-3 text-emerald-300 shrink-0" />;
     return <Armchair className="w-3 h-3 text-teal-300 shrink-0" />;
   };
@@ -775,6 +788,54 @@ export const LeftSidebar: React.FC = () => {
                 <Package className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                 <span className="text-[10px]">吊顶包</span>
               </button>
+              <button
+                onClick={() => setActiveTool('add-drawer')}
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded border transition ${
+                  activeTool === 'add-drawer'
+                    ? 'bg-amber-600/25 border-amber-400 text-amber-100'
+                    : 'bg-slate-950/70 hover:bg-slate-800 border-slate-800 hover:border-amber-400/50 text-slate-200'
+                }`}
+                title="抽屉（依次点击两块板材或两根横向平行铝型材，将抽屉安装在中间）"
+              >
+                <Inbox className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                <span className="text-[10px]">抽屉</span>
+              </button>
+              <button
+                onClick={() => setActiveTool('add-cabinet-door')}
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded border transition ${
+                  activeTool === 'add-cabinet-door'
+                    ? 'bg-orange-600/25 border-orange-400 text-orange-100'
+                    : 'bg-slate-950/70 hover:bg-slate-800 border-slate-800 hover:border-orange-400/50 text-slate-200'
+                }`}
+                title="柜门（依次点击两块板材，将柜门安装在两板中间，支持上下左右铰链）"
+              >
+                <DoorClosed className="w-3.5 h-3.5 text-orange-300 shrink-0" />
+                <span className="text-[10px]">柜门</span>
+              </button>
+              <button
+                onClick={() => setActiveTool('add-socket-86')}
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded border transition ${
+                  activeTool === 'add-socket-86'
+                    ? 'bg-slate-600/35 border-slate-300 text-white'
+                    : 'bg-slate-950/70 hover:bg-slate-800 border-slate-800 hover:border-slate-400 text-slate-200'
+                }`}
+                title="组合插座面板（支持配置国标5孔插口与圆孔取电口数量，点击板材或车厢左/右侧车壁安装）"
+              >
+                <Plug className="w-3.5 h-3.5 text-slate-200 shrink-0" />
+                <span className="text-[10px]">插座</span>
+              </button>
+              <button
+                onClick={() => setActiveTool('add-sink')}
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded border transition ${
+                  activeTool === 'add-sink'
+                    ? 'bg-cyan-600/30 border-cyan-400 text-cyan-100'
+                    : 'bg-slate-950/70 hover:bg-slate-800 border-slate-800 hover:border-cyan-400/50 text-slate-200'
+                }`}
+                title="水槽（必须安装在水平面板上，自动在面板上开洞）"
+              >
+                <Droplets className="w-3.5 h-3.5 text-cyan-200 shrink-0" />
+                <span className="text-[10px]">水槽</span>
+              </button>
             </div>
 
             {/* Connector & Fastener tools */}
@@ -790,6 +851,32 @@ export const LeftSidebar: React.FC = () => {
               >
                 <RefreshCw className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span className="truncate">90° 合页连接件 (铝型材)</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTool('add-hinge-180')}
+                className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-xs border transition ${
+                  activeTool === 'add-hinge-180'
+                    ? 'bg-teal-600/25 border-teal-400 text-teal-200'
+                    : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800'
+                }`}
+                title="在两根并行铝型材之间添加 180° 旋转连接件（可选两条连接边之一为旋转中心）"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                <span className="truncate">180° 旋转连接件 (并行铝型材)</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTool('add-profile-pivot')}
+                className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-xs border transition ${
+                  activeTool === 'add-profile-pivot'
+                    ? 'bg-purple-600/25 border-purple-400 text-purple-200'
+                    : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800'
+                }`}
+                title="为单根铝型材添加截面旋转加工件（可绕截面四角或中心自由旋转 -180°~180°）"
+              >
+                <RotateCw className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                <span className="truncate">截面旋转加工件 (铝型材)</span>
               </button>
 
               <div className="grid grid-cols-2 gap-1.5">
@@ -836,39 +923,64 @@ export const LeftSidebar: React.FC = () => {
 
       {/* Outliner */}
       <div className="flex-1 overflow-y-auto p-3 space-y-4">
-        {/* Hinges section */}
+        {/* Hinges section (90° & 180°) */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              90° 合页连接件 ({project.hinges.length})
+              旋转连接件 ({project.hinges.length})
             </span>
           </div>
           {project.hinges.length === 0 ? (
-            <div className="text-[11px] text-slate-600 py-1">暂无合页连接件</div>
+            <div className="text-[11px] text-slate-600 py-1">暂无旋转连接件</div>
           ) : (
             <div className="space-y-1">
               {project.hinges.map((h) => {
                 const isSelected = selectedHingeId === h.id;
+                const is180 = h.maxAngle === 180;
                 const ang =
                   mode === 'assembly'
                     ? hingeAngles[h.id] ?? h.designAngle
                     : h.designAngle;
+                const isHingeVisible = Boolean(
+                  partsById.get(h.partAId)?.visible &&
+                    partsById.get(h.partBId)?.visible
+                );
                 return (
                   <div
                     key={h.id}
                     onClick={() => selectHinge(h.id)}
                     className={`group flex items-center justify-between px-2 py-1.5 rounded text-xs cursor-pointer transition ${
                       isSelected
-                        ? 'bg-amber-500/20 text-amber-200 border border-amber-500/50'
+                        ? is180
+                          ? 'bg-teal-500/20 text-teal-200 border border-teal-500/50'
+                          : 'bg-amber-500/20 text-amber-200 border border-amber-500/50'
                         : 'hover:bg-slate-800/70 text-slate-300 border border-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <RefreshCw className="w-3 h-3 text-amber-400 shrink-0" />
-                      <span className="truncate">{h.name}</span>
+                      <RefreshCw
+                        className={`w-3 h-3 shrink-0 ${
+                          !isHingeVisible
+                            ? 'text-slate-600'
+                            : is180
+                            ? 'text-teal-400'
+                            : 'text-amber-400'
+                        }`}
+                      />
+                      <span
+                        className={`truncate ${
+                          !isHingeVisible ? 'line-through text-slate-500' : ''
+                        }`}
+                      >
+                        {h.name}
+                      </span>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-[10px] font-mono text-amber-300/90">
+                      <span
+                        className={`text-[10px] font-mono ${
+                          is180 ? 'text-teal-300/90' : 'text-amber-300/90'
+                        }`}
+                      >
                         {ang.toFixed(0)}°
                       </span>
                       {mode === 'design' && (
@@ -879,6 +991,72 @@ export const LeftSidebar: React.FC = () => {
                           }}
                           className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400"
                           title="删除连接件"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Profile Pivots section */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              截面旋转加工件 ({(project.profilePivots ?? []).length})
+            </span>
+          </div>
+          {(project.profilePivots ?? []).length === 0 ? (
+            <div className="text-[11px] text-slate-600 py-1">暂无截面旋转加工件</div>
+          ) : (
+            <div className="space-y-1">
+              {(project.profilePivots ?? []).map((pv) => {
+                const isSelected = selectedProfilePivotId === pv.id;
+                const ang =
+                  mode === 'assembly'
+                    ? profilePivotAngles[pv.id] ?? pv.designAngle
+                    : pv.designAngle;
+                const isPivotVisible = Boolean(partsById.get(pv.partId)?.visible);
+                return (
+                  <div
+                    key={pv.id}
+                    onClick={() => selectProfilePivot(pv.id)}
+                    className={`group flex items-center justify-between px-2 py-1.5 rounded text-xs cursor-pointer transition ${
+                      isSelected
+                        ? 'bg-purple-500/20 text-purple-200 border border-purple-500/50'
+                        : 'hover:bg-slate-800/70 text-slate-300 border border-transparent'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <RotateCw
+                        className={`w-3 h-3 shrink-0 ${
+                          isPivotVisible ? 'text-purple-400' : 'text-slate-600'
+                        }`}
+                      />
+                      <span
+                        className={`truncate ${
+                          !isPivotVisible ? 'line-through text-slate-500' : ''
+                        }`}
+                      >
+                        {pv.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[10px] font-mono text-purple-300/90">
+                        {ang.toFixed(0)}°
+                      </span>
+                      {mode === 'design' && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteProfilePivot(pv.id);
+                          }}
+                          className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400"
+                          title="删除截面旋转加工件"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>

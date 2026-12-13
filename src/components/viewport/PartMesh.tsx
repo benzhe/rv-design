@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
 import { ThreeEvent } from '@react-three/fiber';
@@ -9,10 +9,17 @@ import {
   Part,
   SEAT_BACKREST_THICKNESS_MM,
   SEAT_CUSHION_THICKNESS_MM,
+  SinkConfig,
   Vec3,
 } from '../../types/design';
-import { degToRad, getPanelPlanarAxes } from '../../engine/kinematics';
+import {
+  degToRad,
+  detectPanelThicknessAxis,
+  getDrawerLocalAxes,
+  getPanelPlanarAxes,
+} from '../../engine/kinematics';
 import { BathroomMesh } from './BathroomMesh';
+import { SocketPanelMesh } from './SocketPanelMesh';
 
 interface PartMeshProps {
   part: Part;
@@ -23,6 +30,10 @@ interface PartMeshProps {
   isPendingFirst: boolean;
   isFixedToVan: boolean;
   hasParentHinge: boolean;
+  drawerPullMm?: number;
+  cabinetDoorAngleDeg?: number;
+  drawerHostPanel?: Part;
+  hostedSinks?: SinkConfig[];
   onDesignClick: (partId: string) => void;
   onAssemblyPointerDown: (partId: string, e: ThreeEvent<PointerEvent>) => void;
   onAnnotateClick?: (partId: string, hitPointMm: Vec3) => void;
@@ -38,6 +49,10 @@ export const PartMesh: React.FC<PartMeshProps> = ({
   isPendingFirst,
   isFixedToVan,
   hasParentHinge,
+  drawerPullMm = 0,
+  cabinetDoorAngleDeg = 0,
+  drawerHostPanel,
+  hostedSinks,
   onDesignClick,
   onAssemblyPointerDown,
   onAnnotateClick,
@@ -45,11 +60,127 @@ export const PartMesh: React.FC<PartMeshProps> = ({
 }) => {
   const [hovered, setHovered] = useState(false);
 
-  if (!part.visible) return null;
-
   const sx = Math.max(part.size[0], 1) * MM_TO_M;
   const sy = Math.max(part.size[1], 1) * MM_TO_M;
   const sz = Math.max(part.size[2], 1) * MM_TO_M;
+
+  const cutoutPanelGeometry = useMemo(() => {
+    if (part.type !== 'panel' || !hostedSinks || hostedSinks.length === 0) {
+      return null;
+    }
+    const tAxis = detectPanelThicknessAxis(part);
+    const [uAxis, vAxis] = getPanelPlanarAxes(tAxis);
+    const dims = [sx, sy, sz];
+    const spanU = dims[uAxis];
+    const spanV = dims[vAxis];
+    const thick = dims[tAxis];
+
+    const uCoords = new Set<number>([-spanU / 2, spanU / 2]);
+    const vCoords = new Set<number>([-spanV / 2, spanV / 2]);
+    const holes: Array<{ u0: number; u1: number; v0: number; v1: number }> = [];
+
+    for (const s of hostedSinks) {
+      const cu = s.offsetU * MM_TO_M;
+      const cv = s.offsetV * MM_TO_M;
+      const hw = Math.min(spanU / 2 - 0.002, (s.cutoutWidth * MM_TO_M) / 2);
+      const hl = Math.min(spanV / 2 - 0.002, (s.cutoutLength * MM_TO_M) / 2);
+      if (hw > 0.005 && hl > 0.005) {
+        const u0 = Math.max(-spanU / 2, cu - hw);
+        const u1 = Math.min(spanU / 2, cu + hw);
+        const v0 = Math.max(-spanV / 2, cv - hl);
+        const v1 = Math.min(spanV / 2, cv + hl);
+        if (u1 - u0 > 0.002 && v1 - v0 > 0.002) {
+          uCoords.add(u0);
+          uCoords.add(u1);
+          vCoords.add(v0);
+          vCoords.add(v1);
+          holes.push({ u0, u1, v0, v1 });
+        }
+      }
+    }
+
+    const sortedU = Array.from(uCoords).sort((a, b) => a - b);
+    const sortedV = Array.from(vCoords).sort((a, b) => a - b);
+    const positions: number[] = [];
+
+    const toVec3 = (u: number, v: number, t: number): [number, number, number] => {
+      const out: [number, number, number] = [0, 0, 0];
+      out[uAxis] = u;
+      out[vAxis] = v;
+      out[tAxis] = t;
+      return out;
+    };
+
+    const pushQuad = (
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number],
+      d: [number, number, number]
+    ) => {
+      positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    };
+
+    const numU = sortedU.length - 1;
+    const numV = sortedV.length - 1;
+    const solidGrid: boolean[][] = Array.from({ length: numU }, (_, i) => {
+      const um = (sortedU[i] + sortedU[i + 1]) / 2;
+      return Array.from({ length: numV }, (_, j) => {
+        if (sortedU[i + 1] - sortedU[i] < 1e-5 || sortedV[j + 1] - sortedV[j] < 1e-5) {
+          return false;
+        }
+        const vm = (sortedV[j] + sortedV[j + 1]) / 2;
+        return !holes.some(
+          (h) => um > h.u0 && um < h.u1 && vm > h.v0 && vm < h.v1
+        );
+      });
+    });
+
+    const isSolid = (i: number, j: number) =>
+      i >= 0 && i < numU && j >= 0 && j < numV && solidGrid[i][j];
+
+    const ht = thick / 2;
+    for (let i = 0; i < numU; i++) {
+      const u0 = sortedU[i];
+      const u1 = sortedU[i + 1];
+      for (let j = 0; j < numV; j++) {
+        if (!solidGrid[i][j]) continue;
+        const v0 = sortedV[j];
+        const v1 = sortedV[j + 1];
+
+        const p000 = toVec3(u0, v0, -ht);
+        const p100 = toVec3(u1, v0, -ht);
+        const p110 = toVec3(u1, v1, -ht);
+        const p010 = toVec3(u0, v1, -ht);
+        const p001 = toVec3(u0, v0, ht);
+        const p101 = toVec3(u1, v0, ht);
+        const p111 = toVec3(u1, v1, ht);
+        const p011 = toVec3(u0, v1, ht);
+
+        pushQuad(p001, p101, p111, p011); // +t (top)
+        pushQuad(p100, p000, p010, p110); // -t (bottom)
+        if (!isSolid(i, j + 1)) pushQuad(p010, p011, p111, p110); // +v
+        if (!isSolid(i, j - 1)) pushQuad(p000, p100, p101, p001); // -v
+        if (!isSolid(i + 1, j)) pushQuad(p100, p110, p111, p101); // +u
+        if (!isSolid(i - 1, j)) pushQuad(p010, p000, p001, p011); // -u
+      }
+    }
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(positions, 3)
+    );
+    geom.computeVertexNormals();
+    return geom;
+  }, [part, hostedSinks, sx, sy, sz]);
+
+  useEffect(() => {
+    return () => {
+      cutoutPanelGeometry?.dispose();
+    };
+  }, [cutoutPanelGeometry]);
+
+  if (!part.visible) return null;
 
   const posM: [number, number, number] = [
     positionMm[0] * MM_TO_M,
@@ -60,24 +191,24 @@ export const PartMesh: React.FC<PartMeshProps> = ({
   const eulerRot: [number, number, number] | undefined = quaternion
     ? undefined
     : [
-        degToRad(part.rotation[0]),
-        degToRad(part.rotation[1]),
-        degToRad(part.rotation[2]),
-      ];
+      degToRad(part.rotation[0]),
+      degToRad(part.rotation[1]),
+      degToRad(part.rotation[2]),
+    ];
 
   const quatObj = quaternion ? new THREE.Quaternion(...quaternion) : undefined;
 
   const edgeColor = isPendingFirst
     ? '#f59e0b'
     : isSelected
-    ? '#38bdf8'
-    : hovered
-    ? mode === 'assembly'
-      ? hasParentHinge && !isFixedToVan
-        ? '#fbbf24'
-        : '#64748b'
-      : '#93c5fd'
-    : '#1e293b';
+      ? '#38bdf8'
+      : hovered
+        ? mode === 'assembly'
+          ? hasParentHinge && !isFixedToVan
+            ? '#fbbf24'
+            : '#64748b'
+          : '#93c5fd'
+        : '#1e293b';
 
   const edgeOpacity = isPendingFirst || isSelected ? 1 : hovered ? 0.9 : 0.35;
 
@@ -121,18 +252,18 @@ export const PartMesh: React.FC<PartMeshProps> = ({
   const emissive = isPendingFirst
     ? '#b45309'
     : isSelected
-    ? '#0369a1'
-    : hovered && mode === 'assembly' && hasParentHinge && !isFixedToVan
-    ? '#78350f'
-    : '#000000';
+      ? '#0369a1'
+      : hovered && mode === 'assembly' && hasParentHinge && !isFixedToVan
+        ? '#78350f'
+        : '#000000';
 
   const emissiveIntensity = isPendingFirst
     ? 0.35
     : isSelected
-    ? 0.22
-    : hovered
-    ? 0.14
-    : 0;
+      ? 0.22
+      : hovered
+        ? 0.14
+        : 0;
 
   return (
     <group
@@ -141,7 +272,640 @@ export const PartMesh: React.FC<PartMeshProps> = ({
       rotation={eulerRot}
       quaternion={quatObj}
     >
-      {part.type === 'slide-rail' ? (
+      {part.type === 'sink' ? (
+        (() => {
+          const cfg = part.sinkConfig;
+          const tAxis = cfg?.thicknessAxis ?? 1;
+          const [uAxis, vAxis] = getPanelPlanarAxes(tAxis);
+          const dims = [sx, sy, sz];
+          const W = dims[uAxis];
+          const L = dims[vAxis];
+          const H = dims[tAxis];
+          const cw = Math.min(W - 0.008, (cfg?.cutoutWidth ?? 380) * MM_TO_M);
+          const cl = Math.min(L - 0.008, (cfg?.cutoutLength ?? 320) * MM_TO_M);
+
+          const makeSize = (uVal: number, vVal: number, tVal: number): [number, number, number] => {
+            const out: [number, number, number] = [0.01, 0.01, 0.01];
+            out[uAxis] = Math.max(0.002, uVal);
+            out[vAxis] = Math.max(0.002, vVal);
+            out[tAxis] = Math.max(0.002, tVal);
+            return out;
+          };
+          const makePos = (uVal: number, vVal: number, tVal: number): [number, number, number] => {
+            const out: [number, number, number] = [0, 0, 0];
+            out[uAxis] = uVal;
+            out[vAxis] = vVal;
+            out[tAxis] = tVal;
+            return out;
+          };
+
+          const rimThick = 0.004;
+          const wallThick = 0.003;
+          const rimU = Math.max(0.004, (W - cw) / 2);
+          const rimV = Math.max(0.004, (L - cl) / 2);
+          const rimT = H / 2 - rimThick / 2;
+          const basinH = Math.max(0.01, H - rimThick);
+          const basinCenterT = -rimThick / 2;
+
+          const faucetSide = cfg?.faucetSide ?? 'top';
+          const showFaucet = cfg?.showFaucet ?? true;
+
+          // Two corner holes on the chosen faucetSide
+          const holeOffsetU = Math.max(0.02, cw / 2 - 0.028);
+          const holeOffsetV = Math.max(0.02, cl / 2 - 0.028);
+          const rimCenterU = cw / 2 + rimU / 2;
+          const rimCenterV = cl / 2 + rimV / 2;
+
+          const holePositions: Array<[number, number, number]> =
+            faucetSide === 'top'
+              ? [
+                makePos(-holeOffsetU, -rimCenterV, rimT + rimThick / 2 + 0.0006),
+                makePos(holeOffsetU, -rimCenterV, rimT + rimThick / 2 + 0.0006),
+              ]
+              : faucetSide === 'bottom'
+                ? [
+                  makePos(-holeOffsetU, rimCenterV, rimT + rimThick / 2 + 0.0006),
+                  makePos(holeOffsetU, rimCenterV, rimT + rimThick / 2 + 0.0006),
+                ]
+                : faucetSide === 'left'
+                  ? [
+                    makePos(-rimCenterU, -holeOffsetV, rimT + rimThick / 2 + 0.0006),
+                    makePos(-rimCenterU, holeOffsetV, rimT + rimThick / 2 + 0.0006),
+                  ]
+                  : [
+                    makePos(rimCenterU, -holeOffsetV, rimT + rimThick / 2 + 0.0006),
+                    makePos(rimCenterU, holeOffsetV, rimT + rimThick / 2 + 0.0006),
+                  ];
+
+          // Faucet spout direction pointing toward basin center from holePositions[0]
+          const spoutDirU =
+            faucetSide === 'left' ? 1 : faucetSide === 'right' ? -1 : 0;
+          const spoutDirV =
+            faucetSide === 'top' ? 1 : faucetSide === 'bottom' ? -1 : 0;
+          const baseHole = holePositions[0];
+          const faucetReach = 0.095;
+          const faucetHeight = 0.14;
+
+          return (
+            <group>
+              {/* Top rim flanges (4 strips around cutout) */}
+              {([-1, 1] as const).map((s) => (
+                <mesh
+                  key={`rim-u-${s}`}
+                  position={makePos(s * (cw / 2 + rimU / 2), 0, rimT)}
+                  castShadow
+                  receiveShadow
+                  onPointerOver={handlePointerOver}
+                  onPointerOut={handlePointerOut}
+                  onClick={handleClick}
+                  onPointerDown={handlePointerDown}
+                >
+                  <boxGeometry args={makeSize(rimU, L, rimThick)} />
+                  <meshStandardMaterial
+                    color={part.color}
+                    roughness={0.32}
+                    metalness={0.78}
+                    emissive={emissive}
+                    emissiveIntensity={emissiveIntensity}
+                  />
+                  <Edges color={edgeColor} threshold={15} transparent opacity={Math.max(0.45, edgeOpacity)} />
+                </mesh>
+              ))}
+              {([-1, 1] as const).map((s) => (
+                <mesh
+                  key={`rim-v-${s}`}
+                  position={makePos(0, s * (cl / 2 + rimV / 2), rimT)}
+                  castShadow
+                  receiveShadow
+                  onPointerOver={handlePointerOver}
+                  onPointerOut={handlePointerOut}
+                  onClick={handleClick}
+                  onPointerDown={handlePointerDown}
+                >
+                  <boxGeometry args={makeSize(cw, rimV, rimThick)} />
+                  <meshStandardMaterial
+                    color={part.color}
+                    roughness={0.32}
+                    metalness={0.78}
+                    emissive={emissive}
+                    emissiveIntensity={emissiveIntensity}
+                  />
+                  <Edges color={edgeColor} threshold={15} transparent opacity={Math.max(0.45, edgeOpacity)} />
+                </mesh>
+              ))}
+
+              {/* Basin walls (4 sides) */}
+              {([-1, 1] as const).map((s) => (
+                <mesh
+                  key={`basin-u-${s}`}
+                  position={makePos(s * (cw / 2 - wallThick / 2), 0, basinCenterT)}
+                  castShadow
+                  receiveShadow
+                  onPointerOver={handlePointerOver}
+                  onPointerOut={handlePointerOut}
+                  onClick={handleClick}
+                  onPointerDown={handlePointerDown}
+                >
+                  <boxGeometry args={makeSize(wallThick, cl, basinH)} />
+                  <meshStandardMaterial
+                    color="#94a3b8"
+                    roughness={0.35}
+                    metalness={0.75}
+                    emissive={emissive}
+                    emissiveIntensity={emissiveIntensity}
+                  />
+                </mesh>
+              ))}
+              {([-1, 1] as const).map((s) => (
+                <mesh
+                  key={`basin-v-${s}`}
+                  position={makePos(0, s * (cl / 2 - wallThick / 2), basinCenterT)}
+                  castShadow
+                  receiveShadow
+                  onPointerOver={handlePointerOver}
+                  onPointerOut={handlePointerOut}
+                  onClick={handleClick}
+                  onPointerDown={handlePointerDown}
+                >
+                  <boxGeometry args={makeSize(cw - wallThick * 2, wallThick, basinH)} />
+                  <meshStandardMaterial
+                    color="#94a3b8"
+                    roughness={0.35}
+                    metalness={0.75}
+                    emissive={emissive}
+                    emissiveIntensity={emissiveIntensity}
+                  />
+                </mesh>
+              ))}
+
+              {/* Basin bottom + drain strainer */}
+              <mesh
+                position={makePos(0, 0, -H / 2 + wallThick / 2)}
+                castShadow
+                receiveShadow
+                onPointerOver={handlePointerOver}
+                onPointerOut={handlePointerOut}
+                onClick={handleClick}
+                onPointerDown={handlePointerDown}
+              >
+                <boxGeometry args={makeSize(cw, cl, wallThick)} />
+                <meshStandardMaterial
+                  color="#94a3b8"
+                  roughness={0.38}
+                  metalness={0.72}
+                  emissive={emissive}
+                  emissiveIntensity={emissiveIntensity}
+                />
+                <Edges color={edgeColor} threshold={15} transparent opacity={0.4} />
+              </mesh>
+              <mesh
+                position={makePos(0, 0, -H / 2 + wallThick + 0.001)}
+                raycast={() => null}
+              >
+                <cylinderGeometry args={[0.026, 0.026, 0.002, 20]} />
+                <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.5} />
+              </mesh>
+
+              {/* Two corner faucet holes on faucetSide */}
+              {holePositions.map((hPos, idx) => (
+                <mesh key={`fhole-${idx}`} position={hPos} raycast={() => null}>
+                  <cylinderGeometry args={[0.01, 0.01, 0.002, 16]} />
+                  <meshStandardMaterial color="#0f172a" roughness={0.85} />
+                </mesh>
+              ))}
+
+              {/* Optional 3D faucet */}
+              {showFaucet && (
+                <group>
+                  {/* Vertical stem */}
+                  <mesh
+                    position={[
+                      baseHole[0] + (tAxis === 0 ? faucetHeight / 2 : 0),
+                      baseHole[1] + (tAxis === 1 ? faucetHeight / 2 : 0),
+                      baseHole[2] + (tAxis === 2 ? faucetHeight / 2 : 0),
+                    ]}
+                    castShadow
+                    raycast={() => null}
+                  >
+                    <cylinderGeometry args={[0.01, 0.012, faucetHeight, 16]} />
+                    <meshStandardMaterial color="#e2e8f0" roughness={0.22} metalness={0.88} />
+                  </mesh>
+                  {/* Horizontal spout arm toward basin */}
+                  <mesh
+                    position={[
+                      baseHole[0] +
+                      (tAxis === 0 ? faucetHeight : 0) +
+                      (uAxis === 0 ? spoutDirU * (faucetReach / 2) : 0) +
+                      (vAxis === 0 ? spoutDirV * (faucetReach / 2) : 0),
+                      baseHole[1] +
+                      (tAxis === 1 ? faucetHeight : 0) +
+                      (uAxis === 1 ? spoutDirU * (faucetReach / 2) : 0) +
+                      (vAxis === 1 ? spoutDirV * (faucetReach / 2) : 0),
+                      baseHole[2] +
+                      (tAxis === 2 ? faucetHeight : 0) +
+                      (uAxis === 2 ? spoutDirU * (faucetReach / 2) : 0) +
+                      (vAxis === 2 ? spoutDirV * (faucetReach / 2) : 0),
+                    ]}
+                    castShadow
+                    raycast={() => null}
+                  >
+                    <boxGeometry
+                      args={makeSize(
+                        spoutDirU !== 0 ? faucetReach : 0.016,
+                        spoutDirV !== 0 ? faucetReach : 0.016,
+                        0.016
+                      )}
+                    />
+                    <meshStandardMaterial color="#e2e8f0" roughness={0.22} metalness={0.88} />
+                  </mesh>
+                  {/* Spout nozzle downward */}
+                  <mesh
+                    position={[
+                      baseHole[0] +
+                      (tAxis === 0 ? faucetHeight - 0.016 : 0) +
+                      (uAxis === 0 ? spoutDirU * faucetReach : 0) +
+                      (vAxis === 0 ? spoutDirV * faucetReach : 0),
+                      baseHole[1] +
+                      (tAxis === 1 ? faucetHeight - 0.016 : 0) +
+                      (uAxis === 1 ? spoutDirU * faucetReach : 0) +
+                      (vAxis === 1 ? spoutDirV * faucetReach : 0),
+                      baseHole[2] +
+                      (tAxis === 2 ? faucetHeight - 0.016 : 0) +
+                      (uAxis === 2 ? spoutDirU * faucetReach : 0) +
+                      (vAxis === 2 ? spoutDirV * faucetReach : 0),
+                    ]}
+                    castShadow
+                    raycast={() => null}
+                  >
+                    <cylinderGeometry args={[0.008, 0.008, 0.028, 12]} />
+                    <meshStandardMaterial color="#cbd5e1" roughness={0.25} metalness={0.85} />
+                  </mesh>
+                </group>
+              )}
+            </group>
+          );
+        })()
+      ) : part.type === 'socket-86' ? (
+        <SocketPanelMesh
+          part={part}
+          sx={sx}
+          sy={sy}
+          sz={sz}
+          emissive={emissive}
+          emissiveIntensity={emissiveIntensity}
+          edgeColor={edgeColor}
+          edgeOpacity={edgeOpacity}
+          onPointerOver={handlePointerOver}
+          onPointerOut={handlePointerOut}
+          onClick={handleClick}
+          onPointerDown={handlePointerDown}
+        />
+      ) : part.type === 'cabinet-door' ? (
+        (() => {
+          const cfg = part.cabinetDoorConfig;
+          const axes = drawerHostPanel
+            ? getDrawerLocalAxes(drawerHostPanel)
+            : { tAxis: 0 as const, pullAxis: 2 as const, vertAxis: 1 as const };
+          const { tAxis, pullAxis, vertAxis } = axes;
+          const dims = [sx, sy, sz];
+          const W = dims[tAxis];
+          const T = dims[pullAxis];
+          const H = dims[vertAxis];
+
+          const hingeSide = cfg?.hingeSide ?? 'left';
+          const faceSign = cfg?.faceSign ?? 1;
+
+          const makeSize = (wVal: number, tVal: number, hVal: number): [number, number, number] => {
+            const out: [number, number, number] = [0.01, 0.01, 0.01];
+            out[tAxis] = Math.max(0.002, wVal);
+            out[pullAxis] = Math.max(0.002, tVal);
+            out[vertAxis] = Math.max(0.002, hVal);
+            return out;
+          };
+          const makePos = (tVal: number, pVal: number, vVal: number): [number, number, number] => {
+            const out: [number, number, number] = [0, 0, 0];
+            out[tAxis] = tVal;
+            out[pullAxis] = pVal;
+            out[vertAxis] = vVal;
+            return out;
+          };
+
+          // Hinge pivot at outer edge (faceSign * T / 2) on the selected hingeSide
+          let pivotT = 0;
+          let pivotV = 0;
+          const pivotP = faceSign * (T / 2);
+          if (hingeSide === 'left') pivotT = -W / 2;
+          else if (hingeSide === 'right') pivotT = W / 2;
+          else if (hingeSide === 'top') pivotV = H / 2;
+          else pivotV = -H / 2;
+
+          // Compute exact rotation quaternion around hinge axis so door swings outward toward faceSign
+          const freeDir = new THREE.Vector3(...makePos(-pivotT, 0, -pivotV));
+          if (freeDir.lengthSq() < 1e-8) freeDir.set(1, 0, 0);
+          freeDir.normalize();
+          const outDir = new THREE.Vector3(...makePos(0, faceSign, 0)).normalize();
+          const rotAxis = new THREE.Vector3().crossVectors(freeDir, outDir).normalize();
+          const hingeQuat = new THREE.Quaternion().setFromAxisAngle(
+            rotAxis,
+            degToRad(cabinetDoorAngleDeg)
+          );
+
+          const doorSize = makeSize(W, T, H);
+          const isHorizHinge = hingeSide === 'top' || hingeSide === 'bottom';
+          const hingeSpan = isHorizHinge ? Math.min(0.045, W * 0.18) : Math.min(0.045, H * 0.18);
+          const hingeSize = isHorizHinge
+            ? makeSize(hingeSpan, 0.008, 0.008)
+            : makeSize(0.008, 0.008, hingeSpan);
+          const hingeOffsets = isHorizHinge
+            ? [
+              makePos(-W * 0.28, faceSign * (T / 2 + 0.002), pivotV),
+              makePos(W * 0.28, faceSign * (T / 2 + 0.002), pivotV),
+            ]
+            : [
+              makePos(pivotT, faceSign * (T / 2 + 0.002), -H * 0.28),
+              makePos(pivotT, faceSign * (T / 2 + 0.002), H * 0.28),
+            ];
+
+          // Handle on opposite side from hinge
+          const handleLen = isHorizHinge ? Math.min(0.14, W * 0.35) : Math.min(0.14, H * 0.35);
+          const handleSize = isHorizHinge
+            ? makeSize(handleLen, 0.01, 0.012)
+            : makeSize(0.012, 0.01, handleLen);
+          const handlePos =
+            hingeSide === 'left'
+              ? makePos(W / 2 - 0.025, faceSign * (T / 2 + 0.006), 0)
+              : hingeSide === 'right'
+                ? makePos(-W / 2 + 0.025, faceSign * (T / 2 + 0.006), 0)
+                : hingeSide === 'top'
+                  ? makePos(0, faceSign * (T / 2 + 0.006), -H / 2 + 0.025)
+                  : makePos(0, faceSign * (T / 2 + 0.006), H / 2 - 0.025);
+
+          return (
+            <group
+              position={makePos(pivotT, pivotP, pivotV)}
+              quaternion={hingeQuat}
+            >
+              <group position={makePos(-pivotT, -pivotP, -pivotV)}>
+                <mesh
+                  castShadow
+                  receiveShadow
+                  onPointerOver={handlePointerOver}
+                  onPointerOut={handlePointerOut}
+                  onClick={handleClick}
+                  onPointerDown={handlePointerDown}
+                >
+                  <boxGeometry args={doorSize} />
+                  <meshStandardMaterial
+                    color={part.color}
+                    roughness={0.62}
+                    metalness={0.06}
+                    emissive={emissive}
+                    emissiveIntensity={emissiveIntensity}
+                  />
+                  <Edges color={edgeColor} threshold={15} transparent opacity={Math.max(0.45, edgeOpacity)} />
+                </mesh>
+
+                {/* Two metallic hinge barrels on the hinge side */}
+                {hingeOffsets.map((hPos, idx) => (
+                  <mesh key={`hinge-${idx}`} position={hPos} raycast={() => null}>
+                    <boxGeometry args={hingeSize} />
+                    <meshStandardMaterial
+                      color="#f59e0b"
+                      roughness={0.3}
+                      metalness={0.8}
+                    />
+                  </mesh>
+                ))}
+
+                {/* Door handle on opposite side */}
+                <mesh position={handlePos} raycast={() => null}>
+                  <boxGeometry args={handleSize} />
+                  <meshStandardMaterial
+                    color="#38bdf8"
+                    roughness={0.35}
+                    metalness={0.75}
+                  />
+                </mesh>
+              </group>
+            </group>
+          );
+        })()
+      ) : part.type === 'drawer' ? (
+        (() => {
+          const cfg = part.drawerConfig;
+          const axes = drawerHostPanel
+            ? getDrawerLocalAxes(drawerHostPanel)
+            : { tAxis: 0 as const, pullAxis: 2 as const, vertAxis: 1 as const };
+          const { tAxis, pullAxis, vertAxis } = axes;
+          const dims = [sx, sy, sz];
+          const W = dims[tAxis];
+          const D = dims[pullAxis];
+          const H = dims[vertAxis];
+
+          const railThick = Math.min(0.014, W * 0.09);
+          const railH = Math.min(0.045, H * 0.72);
+          const railY = -H / 2 + railH / 2 + Math.min(0.006, H * 0.08);
+          const innerW = Math.max(0.012, W - 2 * railThick);
+          const bottomThick = Math.min(0.012, H * 0.35);
+          const wallThick = Math.min(0.015, innerW * 0.14, D * 0.14);
+          const wallH = Math.max(0.004, H - bottomThick);
+          const hasWalls = cfg?.hasWalls ?? true;
+          const pullSign = cfg?.pullSign ?? 1;
+          const pullOffsetM = pullSign * drawerPullMm * MM_TO_M;
+
+          const makeSize = (wVal: number, dVal: number, hVal: number): [number, number, number] => {
+            const out: [number, number, number] = [0.01, 0.01, 0.01];
+            out[tAxis] = Math.max(0.002, wVal);
+            out[pullAxis] = Math.max(0.002, dVal);
+            out[vertAxis] = Math.max(0.002, hVal);
+            return out;
+          };
+          const makePos = (tVal: number, pVal: number, vVal: number): [number, number, number] => {
+            const out: [number, number, number] = [0, 0, 0];
+            out[tAxis] = tVal;
+            out[pullAxis] = pVal;
+            out[vertAxis] = vVal;
+            return out;
+          };
+
+          const outerRailSize = makeSize(railThick * 0.55, D, railH);
+          const innerRailSize = makeSize(railThick * 0.5, D * 0.96, railH * 0.58);
+          const bottomLen = hasWalls ? Math.max(0.004, D - wallThick) : D;
+          const bottomPosPull = hasWalls ? -pullSign * (wallThick / 2) : 0;
+          const bottomSize = makeSize(innerW, bottomLen, bottomThick);
+          const sideWallSize = makeSize(wallThick, Math.max(0.004, D - wallThick), wallH);
+          const backWallSize = makeSize(Math.max(0.004, innerW - 2 * wallThick), wallThick, wallH);
+          // Front drawer door extends across full width W (covering both side rails) and full height H
+          const frontDoorSize = makeSize(W, wallThick, H);
+          const handleSize = makeSize(Math.min(W * 0.45, 0.14), 0.01, Math.min(H * 0.25, 0.016));
+
+          const pullGroupPos = makePos(0, pullOffsetM, 0);
+
+          return (
+            <group>
+              {/* Fixed outer slide rail tracks on both host panels */}
+              {([-1, 1] as const).map((side) => (
+                <mesh
+                  key={`outer-${side}`}
+                  position={makePos(side * (W / 2 - (railThick * 0.55) / 2), 0, railY)}
+                  castShadow
+                  receiveShadow
+                  onPointerOver={handlePointerOver}
+                  onPointerOut={handlePointerOut}
+                  onClick={handleClick}
+                  onPointerDown={handlePointerDown}
+                >
+                  <boxGeometry args={outerRailSize} />
+                  <meshStandardMaterial
+                    color="#64748b"
+                    roughness={0.32}
+                    metalness={0.78}
+                    emissive={emissive}
+                    emissiveIntensity={emissiveIntensity}
+                  />
+                  <Edges color={edgeColor} threshold={15} transparent opacity={Math.max(0.45, edgeOpacity)} />
+                </mesh>
+              ))}
+
+              {/* Sliding drawer assembly (inner rails + bottom board + optional walls) */}
+              <group position={pullGroupPos}>
+                {/* Inner rail runners */}
+                {([-1, 1] as const).map((side) => (
+                  <mesh
+                    key={`inner-${side}`}
+                    position={makePos(side * (innerW / 2 + (railThick * 0.5) / 2), 0, railY)}
+                    raycast={() => null}
+                  >
+                    <boxGeometry args={innerRailSize} />
+                    <meshStandardMaterial
+                      color="#94a3b8"
+                      roughness={0.28}
+                      metalness={0.82}
+                    />
+                  </mesh>
+                ))}
+
+                {/* Bottom board (always rendered) */}
+                <mesh
+                  position={makePos(0, bottomPosPull, -H / 2 + bottomThick / 2)}
+                  castShadow
+                  receiveShadow
+                  onPointerOver={handlePointerOver}
+                  onPointerOut={handlePointerOut}
+                  onClick={handleClick}
+                  onPointerDown={handlePointerDown}
+                >
+                  <boxGeometry args={bottomSize} />
+                  <meshStandardMaterial
+                    color={part.color}
+                    roughness={0.72}
+                    metalness={0.05}
+                    emissive={emissive}
+                    emissiveIntensity={emissiveIntensity}
+                  />
+                  <Edges color={edgeColor} threshold={15} transparent opacity={Math.max(0.45, edgeOpacity)} />
+                </mesh>
+
+                {/* Optional drawer walls (left, right, back + extended front door + pull handle) */}
+                {hasWalls && (
+                  <>
+                    {([-1, 1] as const).map((side) => (
+                      <mesh
+                        key={`wall-side-${side}`}
+                        position={makePos(
+                          side * (innerW / 2 - wallThick / 2),
+                          -pullSign * (wallThick / 2),
+                          -H / 2 + bottomThick + wallH / 2
+                        )}
+                        castShadow
+                        receiveShadow
+                        onPointerOver={handlePointerOver}
+                        onPointerOut={handlePointerOut}
+                        onClick={handleClick}
+                        onPointerDown={handlePointerDown}
+                      >
+                        <boxGeometry args={sideWallSize} />
+                        <meshStandardMaterial
+                          color={part.color}
+                          roughness={0.68}
+                          metalness={0.05}
+                          emissive={emissive}
+                          emissiveIntensity={emissiveIntensity}
+                        />
+                        <Edges color={edgeColor} threshold={15} transparent opacity={Math.max(0.45, edgeOpacity)} />
+                      </mesh>
+                    ))}
+                    {/* Back wall */}
+                    <mesh
+                      position={makePos(
+                        0,
+                        -pullSign * (D / 2 - wallThick / 2),
+                        -H / 2 + bottomThick + wallH / 2
+                      )}
+                      castShadow
+                      receiveShadow
+                      onPointerOver={handlePointerOver}
+                      onPointerOut={handlePointerOut}
+                      onClick={handleClick}
+                      onPointerDown={handlePointerDown}
+                    >
+                      <boxGeometry args={backWallSize} />
+                      <meshStandardMaterial
+                        color={part.color}
+                        roughness={0.68}
+                        metalness={0.05}
+                        emissive={emissive}
+                        emissiveIntensity={emissiveIntensity}
+                      />
+                      <Edges color={edgeColor} threshold={15} transparent opacity={Math.max(0.45, edgeOpacity)} />
+                    </mesh>
+                    {/* Extended front drawer door covering both side rails */}
+                    <mesh
+                      position={makePos(
+                        0,
+                        pullSign * (D / 2 - wallThick / 2),
+                        0
+                      )}
+                      castShadow
+                      receiveShadow
+                      onPointerOver={handlePointerOver}
+                      onPointerOut={handlePointerOut}
+                      onClick={handleClick}
+                      onPointerDown={handlePointerDown}
+                    >
+                      <boxGeometry args={frontDoorSize} />
+                      <meshStandardMaterial
+                        color={part.color}
+                        roughness={0.65}
+                        metalness={0.05}
+                        emissive={emissive}
+                        emissiveIntensity={emissiveIntensity}
+                      />
+                      <Edges color={edgeColor} threshold={15} transparent opacity={Math.max(0.45, edgeOpacity)} />
+                    </mesh>
+                    {/* Front pull handle indicator */}
+                    <mesh
+                      position={makePos(
+                        0,
+                        pullSign * (D / 2 + 0.005),
+                        H * 0.15
+                      )}
+                      raycast={() => null}
+                    >
+                      <boxGeometry args={handleSize} />
+                      <meshStandardMaterial
+                        color="#38bdf8"
+                        roughness={0.35}
+                        metalness={0.7}
+                      />
+                    </mesh>
+                  </>
+                )}
+              </group>
+            </group>
+          );
+        })()
+      ) : part.type === 'slide-rail' ? (
         (() => {
           const cfg = part.slideRailConfig;
           const tAxis = cfg?.thicknessAxis ?? 1;
@@ -525,8 +1289,9 @@ export const PartMesh: React.FC<PartMeshProps> = ({
           })()}
         </group>
       ) : (
-        /* Panel (板材) */
+        /* Panel (板材，支持水槽开洞) */
         <mesh
+          geometry={cutoutPanelGeometry ?? undefined}
           castShadow
           receiveShadow
           onPointerOver={handlePointerOver}
@@ -534,13 +1299,14 @@ export const PartMesh: React.FC<PartMeshProps> = ({
           onClick={handleClick}
           onPointerDown={handlePointerDown}
         >
-          <boxGeometry args={[sx, sy, sz]} />
+          {!cutoutPanelGeometry && <boxGeometry args={[sx, sy, sz]} />}
           <meshStandardMaterial
             color={part.color}
             roughness={0.68}
             metalness={0.05}
             emissive={emissive}
             emissiveIntensity={emissiveIntensity}
+            side={THREE.DoubleSide}
           />
           <Edges
             color={edgeColor}

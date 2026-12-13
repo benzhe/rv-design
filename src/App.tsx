@@ -114,6 +114,8 @@ export const App: React.FC = () => {
             store.deletePart(store.selectedPartId);
           } else if (store.selectedHingeId) {
             store.deleteHinge(store.selectedHingeId);
+          } else if (store.selectedProfilePivotId) {
+            store.deleteProfilePivot(store.selectedProfilePivotId);
           }
         }
       }

@@ -8,6 +8,10 @@ export type PartType =
   | 'seat-double'
   | 'bathroom'
   | 'slide-rail'
+  | 'drawer'
+  | 'cabinet-door'
+  | 'socket-86'
+  | 'sink'
   | 'overhead-bag';
 
 export interface SlideRailConfig {
@@ -27,6 +31,98 @@ export interface SlideRailConfig {
   offsetU: number;
   /** Center offset along planar axis 1 of host panel (mm) */
   offsetV: number;
+}
+
+export interface DrawerConfig {
+  /** First host panel ID */
+  panelAId: string;
+  /** Second host panel ID */
+  panelBId: string;
+  /** Whether the drawer has side/front/back walls (true) or only slide rails + bottom board (false) */
+  hasWalls: boolean;
+  /** Total drawer height in mm (including bottom board) */
+  height: number;
+  /** Drawer depth along pull axis in mm */
+  depth: number;
+  /** Pull direction sign (+1 or -1) along the computed pull axis */
+  pullSign: 1 | -1;
+  /** Center offset along pull axis relative to two-panel overlap center (mm) */
+  offsetPull: number;
+  /** Center offset along vertical axis relative to two-panel overlap center (mm) */
+  offsetVertical: number;
+  /** Maximum pull-out travel distance in assembly mode (mm) */
+  pullTravel: number;
+}
+
+export type CabinetDoorHingeSide = 'left' | 'right' | 'top' | 'bottom';
+
+export type SinkFaucetSide = 'top' | 'bottom' | 'left' | 'right';
+
+export interface SinkConfig {
+  /** Host horizontal panel ID */
+  hostPanelId: string;
+  /** Host panel's local thickness axis (0=X, 1=Y, 2=Z) */
+  thicknessAxis: 0 | 1 | 2;
+  /** Outer flange width along host planar U axis (mm) */
+  outerWidth: number;
+  /** Outer flange length along host planar V axis (mm) */
+  outerLength: number;
+  /** Cutout width along host planar U axis (mm) */
+  cutoutWidth: number;
+  /** Cutout length along host planar V axis (mm) */
+  cutoutLength: number;
+  /** Total sink height in mm */
+  height: number;
+  /** Side where the two corner faucet holes are located (top-down view) */
+  faucetSide: SinkFaucetSide;
+  /** Whether to render the 3D faucet */
+  showFaucet: boolean;
+  /** Center offset along planar U axis of host panel (mm) */
+  offsetU: number;
+  /** Center offset along planar V axis of host panel (mm) */
+  offsetV: number;
+}
+
+export interface Socket86Config {
+  /** Mount host kind (defaults to 'panel' for backward compatibility) */
+  hostKind?: 'panel' | 'van-left' | 'van-right';
+  /** Host panel ID that this socket is mounted on (empty for van walls) */
+  hostPanelId: string;
+  /** Host panel's local thickness axis (0=X, 1=Y, 2=Z) */
+  thicknessAxis: 0 | 1 | 2;
+  /** Side of the host panel (+1 or -1 along thicknessAxis) */
+  faceSign: 1 | -1;
+  /** Whether the socket faceplate direction is flipped (inward vs outward) */
+  flipped?: boolean;
+  /** 国标插口数量（5孔插口） */
+  gbCount?: number;
+  /** 取电口数量（圆孔插口） */
+  dcCount?: number;
+  /** Center offset along planar axis 0 of host (mm) */
+  offsetU: number;
+  /** Center offset along planar axis 1 of host (mm) */
+  offsetV: number;
+}
+
+export interface CabinetDoorConfig {
+  /** First host panel ID */
+  panelAId: string;
+  /** Second host panel ID */
+  panelBId: string;
+  /** Which side of the door has hinges */
+  hingeSide: CabinetDoorHingeSide;
+  /** Door height in mm */
+  height: number;
+  /** Door thickness in mm */
+  thickness: number;
+  /** Which edge along cabinet depth the door sits at (+1 or -1) */
+  faceSign: 1 | -1;
+  /** Center offset along vertical axis relative to two-panel overlap center (mm) */
+  offsetVertical: number;
+  /** Additional offset along depth axis (mm) */
+  offsetDepth: number;
+  /** Maximum opening angle in assembly mode (deg) */
+  maxOpenAngle: number;
 }
 
 export interface SeatConfig {
@@ -74,7 +170,13 @@ export type DesignTool =
   | 'add-profile'
   | 'add-cushion'
   | 'add-slide-rail'
+  | 'add-drawer'
+  | 'add-cabinet-door'
+  | 'add-socket-86'
+  | 'add-sink'
   | 'add-hinge'
+  | 'add-hinge-180'
+  | 'add-profile-pivot'
   | 'add-fastener-van'
   | 'add-fastener-link';
 
@@ -98,6 +200,14 @@ export interface Part {
   seatConfig?: SeatConfig;
   /** Embedded slide rail config (only for type === 'slide-rail') */
   slideRailConfig?: SlideRailConfig;
+  /** Drawer config between two panels (only for type === 'drawer') */
+  drawerConfig?: DrawerConfig;
+  /** Cabinet door config between two panels (only for type === 'cabinet-door') */
+  cabinetDoorConfig?: CabinetDoorConfig;
+  /** Standard 86-type socket config (only for type === 'socket-86') */
+  socket86Config?: Socket86Config;
+  /** Sink config mounted on a horizontal panel (only for type === 'sink') */
+  sinkConfig?: SinkConfig;
   /** Bathroom curtain state config (only for type === 'bathroom') */
   bathroomConfig?: BathroomConfig;
   /** Optional outliner group ID */
@@ -111,6 +221,8 @@ export interface Part {
 export interface Hinge90 {
   id: string;
   name: string;
+  /** Connector variant: '90' (default) or '180' (parallel profiles 180° edge hinge) */
+  hingeKind?: '90' | '180';
   /** Aluminum profile A */
   partAId: string;
   /** Aluminum profile B */
@@ -121,12 +233,42 @@ export interface Hinge90 {
   pivotLocalA: Vec3;
   /** Rotation axis in world/design orientation ('x' | 'y' | 'z') */
   axis: AxisKey;
-  /** Direction of the 0° -> 90° rotation along `axis` (+1 or -1) */
+  /** Direction of the 0° -> maxAngle rotation along `axis` (+1 or -1) */
   direction: 1 | -1;
-  /** Fixed 90-degree hinge range: 0° to 90° */
+  /** Optional exact rotation axis in partA's local coordinates (used by 180° parallel connectors) */
+  axisLocalA?: Vec3;
+  /** For 180° parallel connectors: which of the two connecting edges is the rotation center (1 or -1) */
+  edgeSide?: 1 | -1;
+  /** Hinge angle range: 0° to 90° (or 0° to 180° for 180° connector) */
   minAngle: 0;
-  maxAngle: 90;
+  maxAngle: 90 | 180;
   /** Default angle in design mode (deg): 0° for parallel profiles, 90° for perpendicular profiles */
+  designAngle: number;
+}
+
+export type ProfilePivotAnchor =
+  | 'center'
+  | 'posY-posZ'
+  | 'posY-negZ'
+  | 'negY-posZ'
+  | 'negY-negZ';
+
+export const PROFILE_PIVOT_ANCHOR_LABELS: Record<ProfilePivotAnchor, string> = {
+  center: '截面中心',
+  'posY-posZ': '+Y / +Z 角',
+  'posY-negZ': '+Y / -Z 角',
+  'negY-posZ': '-Y / +Z 角',
+  'negY-negZ': '-Y / -Z 角',
+};
+
+export interface ProfilePivot {
+  id: string;
+  name: string;
+  /** Target aluminum profile ID (Part.type === 'profile') */
+  partId: string;
+  /** Cross-section rotation axis anchor: center or one of the 4 corners */
+  anchor: ProfilePivotAnchor;
+  /** Current design-mode rotation angle in degrees (-180 ~ 180) */
   designAngle: number;
 }
 
@@ -156,6 +298,8 @@ export const VAN_FACE_LABELS: Record<VanFaceKey, string> = {
 
 export interface VanBounds {
   visible: boolean;
+  /** Whether rear wheel arches are visible */
+  wheelArchVisible: boolean;
   /** Width (X) in mm */
   width: number;
   /** Height (Y) in mm */
@@ -164,8 +308,10 @@ export interface VanBounds {
   length: number;
   /** Rear wheel arch: distance from rear edge to tailgate/rear wall (mm) */
   wheelArchRearDistance: number;
-  /** Rear wheel arch: length along Z (mm) */
+  /** Rear wheel arch: length along Z at floor (mm) */
   wheelArchLength: number;
+  /** Rear wheel arch: top length along Z (mm) */
+  wheelArchTopLength: number;
   /** Rear wheel arch: height along Y from floor (mm) */
   wheelArchHeight: number;
   /** Rear wheel arch: width / depth protruding inward from side walls along X (mm) */
@@ -221,6 +367,7 @@ export interface ProjectData {
   groups?: PartGroup[];
   parts: Part[];
   hinges: Hinge90[];
+  profilePivots?: ProfilePivot[];
   fasteners: FastenerAnnotation[];
   annotationGroups?: AnnotationGroup[];
   annotations?: Annotation[];

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { Edges, Html } from '@react-three/drei';
 import {
@@ -27,6 +27,7 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
   const selectAnnotateMeasureTarget = useDesignStore(
     (s) => s.selectAnnotateMeasureTarget
   );
+  const addSocket86OnVanWall = useDesignStore((s) => s.addSocket86OnVanWall);
 
   const [hoveredFace, setHoveredFace] = useState<VanFaceKey | null>(null);
 
@@ -34,7 +35,7 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
   const isAnnotateMeasuring =
     mode === 'annotate' && annotateTool === 'add-measure';
   const isMeasuring = isDesignMeasuring || isAnnotateMeasuring;
-  if (!van.visible && !isMeasuring) return null;
+  const isAddingSocket = mode === 'design' && activeTool === 'add-socket-86';
 
   const w = van.width * MM_TO_M;
   const h = van.height * MM_TO_M;
@@ -51,6 +52,14 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
       Math.max(0, van.wheelArchLength ?? DEFAULT_VAN_BOUNDS.wheelArchLength) *
         MM_TO_M
     );
+  const waTopLen =
+    Math.min(
+      l,
+      Math.max(
+        0,
+        van.wheelArchTopLength ?? DEFAULT_VAN_BOUNDS.wheelArchTopLength
+      ) * MM_TO_M
+    );
   const waH =
     Math.min(
       h,
@@ -63,9 +72,65 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
       Math.max(0, van.wheelArchWidth ?? DEFAULT_VAN_BOUNDS.wheelArchWidth) *
         MM_TO_M
     );
-  const hasWheelArch = waLen > 0 && waH > 0 && waW > 0;
+  const hasWheelArch = (waLen > 0 || waTopLen > 0) && waH > 0 && waW > 0;
   const waZ = l / 2 - waRearDist - waLen / 2;
-  const waY = -h / 2 + waH / 2;
+
+  const wheelArchGeometry = useMemo(() => {
+    if (!hasWheelArch) return null;
+    const hx = waW / 2;
+    const zb = waLen / 2;
+    const zt = waTopLen / 2;
+
+    const b00: [number, number, number] = [-hx, 0, -zb];
+    const b10: [number, number, number] = [hx, 0, -zb];
+    const b11: [number, number, number] = [hx, 0, zb];
+    const b01: [number, number, number] = [-hx, 0, zb];
+
+    const t00: [number, number, number] = [-hx, waH, -zt];
+    const t10: [number, number, number] = [hx, waH, -zt];
+    const t11: [number, number, number] = [hx, waH, zt];
+    const t01: [number, number, number] = [-hx, waH, zt];
+
+    const positions: number[] = [];
+    const pushQuad = (
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number],
+      d: [number, number, number]
+    ) => {
+      positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    };
+
+    // Left cap (-X), Right cap (+X)
+    pushQuad(b01, t01, t00, b00);
+    pushQuad(b10, t10, t11, b11);
+    // Top (+Y), Bottom (-Y)
+    pushQuad(t00, t01, t11, t10);
+    pushQuad(b01, b00, b10, b11);
+    // Front slope (-Z), Rear slope (+Z)
+    pushQuad(b00, t00, t10, b10);
+    pushQuad(b11, t11, t01, b01);
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(positions, 3)
+    );
+    geom.computeVertexNormals();
+    return geom;
+  }, [hasWheelArch, waLen, waTopLen, waH, waW]);
+
+  useEffect(() => {
+    return () => {
+      wheelArchGeometry?.dispose();
+    };
+  }, [wheelArchGeometry]);
+
+  const showFrame = van.visible;
+  const showWheelArch = van.wheelArchVisible ?? true;
+  if (!showFrame && !showWheelArch && !isMeasuring && !isAddingSocket) {
+    return null;
+  }
 
   const activePending = isAnnotateMeasuring
     ? pendingAnnotateMeasureTarget
@@ -94,62 +159,71 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
 
   return (
     <group position={[0, h / 2, 0]}>
-      {/* Semi-transparent cabin boundary wireframe */}
-      <mesh raycast={() => null}>
-        <boxGeometry args={[w, h, l]} />
-        <meshBasicMaterial
-          color="#38bdf8"
-          transparent
-          opacity={0.03}
-          depthWrite={false}
-        />
-        <Edges color="#38bdf8" threshold={15} transparent opacity={0.45} />
-      </mesh>
+      {showFrame && (
+        <>
+          {/* Semi-transparent cabin boundary wireframe */}
+          <mesh raycast={() => null}>
+            <boxGeometry args={[w, h, l]} />
+            <meshBasicMaterial
+              color="#38bdf8"
+              transparent
+              opacity={0.03}
+              depthWrite={false}
+            />
+            <Edges color="#38bdf8" threshold={15} transparent opacity={0.45} />
+          </mesh>
 
-      {/* Floor subtle highlight */}
-      <mesh
-        position={[0, -h / 2 + 0.001, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        raycast={() => null}
-      >
-        <planeGeometry args={[w, l]} />
-        <meshBasicMaterial
-          color="#0ea5e9"
-          transparent
-          opacity={0.06}
-          depthWrite={false}
-        />
-      </mesh>
-
-      {/* Left & Right Rear Wheel Arches */}
-      {hasWheelArch &&
-        ([-1, 1] as const).map((side) => (
+          {/* Floor subtle highlight */}
           <mesh
-            key={side}
-            position={[side * (w / 2 - waW / 2), waY, waZ]}
+            position={[0, -h / 2 + 0.001, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
             raycast={() => null}
           >
-            <boxGeometry args={[waW, waH, waLen]} />
+            <planeGeometry args={[w, l]} />
             <meshBasicMaterial
               color="#0ea5e9"
               transparent
-              opacity={0.14}
+              opacity={0.06}
               depthWrite={false}
             />
-            <Edges color="#38bdf8" threshold={15} transparent opacity={0.55} />
+          </mesh>
+        </>
+      )}
+
+      {/* Left & Right Rear Wheel Arches (opaque solid trapezoidal prism) */}
+      {showWheelArch &&
+        wheelArchGeometry &&
+        ([-1, 1] as const).map((side) => (
+          <mesh
+            key={side}
+            geometry={wheelArchGeometry}
+            position={[side * (w / 2 - waW / 2), -h / 2, waZ]}
+            castShadow
+            receiveShadow
+            raycast={() => null}
+          >
+            <meshStandardMaterial
+              color="#334155"
+              roughness={0.75}
+              metalness={0.18}
+              side={THREE.DoubleSide}
+            />
+            <Edges color="#64748b" threshold={15} />
           </mesh>
         ))}
 
       {/* Front direction indicator */}
-      <Html
-        position={[0, -h / 2 + 0.02, -l / 2 - 0.14]}
-        center
-        style={{ pointerEvents: 'none' }}
-      >
-        <div className="px-2 py-0.5 rounded bg-sky-950/80 border border-sky-500/40 text-[10px] text-sky-300 whitespace-nowrap tracking-wide">
-          ▲ 车头方向 ({van.length} × {van.width} × {van.height} mm)
-        </div>
-      </Html>
+      {showFrame && (
+        <Html
+          position={[0, -h / 2 + 0.02, -l / 2 - 0.14]}
+          center
+          style={{ pointerEvents: 'none' }}
+        >
+          <div className="px-2 py-0.5 rounded bg-sky-950/80 border border-sky-500/40 text-[10px] text-sky-300 whitespace-nowrap tracking-wide">
+            ▲ 车头方向 ({van.length} × {van.width} × {van.height} mm)
+          </div>
+        </Html>
+      )}
 
       {/* Clickable 6 van-face targets when Ruler tool is active */}
       {isMeasuring &&
@@ -200,6 +274,50 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
             </group>
           );
         })}
+
+      {/* Clickable Left & Right van walls when add-socket-86 tool is active */}
+      {isAddingSocket &&
+        faces
+          .filter((f) => f.key === 'left' || f.key === 'right')
+          .map((f) => {
+            const hovered = hoveredFace === f.key;
+            const side = f.key === 'left' ? 'van-left' : 'van-right';
+            return (
+              <group key={`sock-${f.key}`}>
+                {hovered && (
+                  <mesh
+                    position={f.pos}
+                    rotation={f.rot}
+                    raycast={() => null}
+                  >
+                    <planeGeometry args={f.planeSize} />
+                    <meshBasicMaterial
+                      color="#38bdf8"
+                      transparent
+                      opacity={0.12}
+                      side={THREE.DoubleSide}
+                      depthWrite={false}
+                    />
+                  </mesh>
+                )}
+                <Html position={f.pos} center style={{ pointerEvents: 'auto' }}>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setHoveredFace(f.key)}
+                    onMouseLeave={() => setHoveredFace(null)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setHoveredFace(null);
+                      addSocket86OnVanWall(side);
+                    }}
+                    className="px-2.5 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap border shadow-md transition bg-slate-900/90 border-sky-400/70 text-sky-200 hover:bg-sky-600 hover:text-white"
+                  >
+                    🔌 安装到{VAN_FACE_LABELS[f.key]}
+                  </button>
+                </Html>
+              </group>
+            );
+          })}
     </group>
   );
 };

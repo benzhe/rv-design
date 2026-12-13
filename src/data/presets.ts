@@ -3,11 +3,13 @@ import v6Layout from '../../samples/v6.json';
 
 export const DEFAULT_VAN_BOUNDS = {
   visible: true,
+  wheelArchVisible: true,
   width: 1750,
   height: 1900,
   length: 3000,
   wheelArchRearDistance: 350,
   wheelArchLength: 850,
+  wheelArchTopLength: 600,
   wheelArchHeight: 300,
   wheelArchWidth: 220,
 };

@@ -1,10 +1,17 @@
 import * as THREE from 'three';
 import {
   AxisKey,
+  CabinetDoorConfig,
+  DrawerConfig,
   FastenerAnnotation,
   Hinge90,
   Part,
+  ProfilePivot,
+  ProfilePivotAnchor,
+  SinkConfig,
   SlideRailConfig,
+  Socket86Config,
+  VanBounds,
   Vec3,
 } from '../types/design';
 
@@ -187,6 +194,665 @@ export function projectWorldPosToSlideRailOffsets(
 }
 
 /**
+ * Normalizes socket outlet counts (ensuring at least 1 port total) and computes
+ * exact panel dimensions (mm) matching the modular RV socket panel series:
+ * - 1 GB + 1 DC -> 108 × 55 mm
+ * - 2 GB + 1 DC -> 160 × 55 mm
+ * - 1 GB + 3 DC -> 204 × 55 mm
+ */
+export function getSocketPanelSpec(cfg?: Partial<Socket86Config>): {
+  gbCount: number;
+  dcCount: number;
+  panelLength: number;
+  panelHeight: number;
+  panelThick: number;
+  cutoutLength: number;
+  cutoutHeight: number;
+} {
+  let gbCount = Math.max(0, Math.min(6, Math.round(cfg?.gbCount ?? 2)));
+  let dcCount = Math.max(0, Math.min(6, Math.round(cfg?.dcCount ?? 1)));
+  if (gbCount + dcCount === 0) {
+    gbCount = 1;
+  }
+  const rawLength = 8 + gbCount * 52 + dcCount * 48;
+  const panelLength = Math.max(68, rawLength);
+  const panelHeight = 55;
+  const panelThick = 10;
+  const cutoutLength = Math.max(40, panelLength - 26);
+  const cutoutHeight = 40;
+  return {
+    gbCount,
+    dcCount,
+    panelLength,
+    panelHeight,
+    panelThick,
+    cutoutLength,
+    cutoutHeight,
+  };
+}
+
+/**
+ * Computes the clamped Socket86Config and exact world position, rotation, and size (mm)
+ * for a modular RV socket panel mounted on a host panel.
+ */
+export function computeMountedSocket86Pose(
+  hostPanel: Part,
+  cfg: Socket86Config
+): { config: Socket86Config; position: Vec3; rotation: Vec3; size: Vec3 } {
+  const tAxis = cfg.thicknessAxis;
+  const [uAxis, vAxis] = getPanelPlanarAxes(tAxis);
+
+  const hostSpanU = Math.max(20, hostPanel.size[uAxis]);
+  const hostSpanV = Math.max(20, hostPanel.size[vAxis]);
+  const hostThick = Math.max(6, hostPanel.size[tAxis]);
+
+  const spec = getSocketPanelSpec(cfg);
+  const socketLength = spec.panelLength;
+  const socketHeight = spec.panelHeight;
+  const socketThick = spec.panelThick;
+
+  const maxOffU = Math.max(0, (hostSpanU - socketLength) / 2);
+  const maxOffV = Math.max(0, (hostSpanV - socketHeight) / 2);
+
+  const offsetU = round1(clamp(cfg.offsetU, -maxOffU, maxOffU));
+  const offsetV = round1(clamp(cfg.offsetV, -maxOffV, maxOffV));
+  const offsetT = cfg.faceSign * (hostThick / 2 + socketThick / 2 - 1);
+
+  const localPos = new THREE.Vector3(0, 0, 0);
+  localPos.setComponent(uAxis, offsetU);
+  localPos.setComponent(vAxis, offsetV);
+  localPos.setComponent(tAxis, offsetT);
+
+  const worldPos = localPos.applyMatrix4(getPartDesignMatrixMm(hostPanel));
+
+  const size: Vec3 = [socketLength, socketHeight, socketThick];
+  size[uAxis] = socketLength;
+  size[vAxis] = socketHeight;
+  size[tAxis] = socketThick;
+
+  return {
+    config: {
+      ...cfg,
+      gbCount: spec.gbCount,
+      dcCount: spec.dcCount,
+      offsetU,
+      offsetV,
+    },
+    position: [round1(worldPos.x), round1(worldPos.y), round1(worldPos.z)],
+    rotation: [...hostPanel.rotation] as Vec3,
+    size,
+  };
+}
+
+export function projectWorldPosToSocket86Offsets(
+  hostPanel: Part,
+  cfg: Socket86Config,
+  worldPosMm: Vec3
+): { offsetU: number; offsetV: number } {
+  const [uAxis, vAxis] = getPanelPlanarAxes(cfg.thicknessAxis);
+  const invHostMat = getPartDesignMatrixMm(hostPanel).invert();
+  const local = new THREE.Vector3(...worldPosMm).applyMatrix4(invHostMat);
+  return {
+    offsetU: round1(local.getComponent(uAxis)),
+    offsetV: round1(local.getComponent(vAxis)),
+  };
+}
+
+/**
+ * Computes the clamped Socket86Config and exact world position, rotation, and size (mm)
+ * for a modular RV socket panel mounted on the left or right van side wall.
+ */
+export function computeMountedSocket86OnVanWall(
+  van: VanBounds,
+  cfg: Socket86Config
+): { config: Socket86Config; position: Vec3; rotation: Vec3; size: Vec3 } {
+  const isLeft = cfg.hostKind === 'van-left';
+  const spec = getSocketPanelSpec(cfg);
+  const socketLength = spec.panelLength;
+  const socketHeight = spec.panelHeight;
+  const socketThick = spec.panelThick;
+
+  const maxOffU = Math.max(0, (van.length - socketLength) / 2);
+  const maxOffV = Math.max(0, (van.height - socketHeight) / 2);
+
+  const offsetU = round1(clamp(cfg.offsetU, -maxOffU, maxOffU));
+  const offsetV = round1(clamp(cfg.offsetV, -maxOffV, maxOffV));
+
+  const xPos = isLeft
+    ? -van.width / 2 + socketThick / 2 - 1
+    : van.width / 2 - socketThick / 2 + 1;
+
+  return {
+    config: {
+      ...cfg,
+      hostKind: isLeft ? 'van-left' : 'van-right',
+      hostPanelId: '',
+      thicknessAxis: 0,
+      faceSign: isLeft ? 1 : -1,
+      gbCount: spec.gbCount,
+      dcCount: spec.dcCount,
+      offsetU,
+      offsetV,
+    },
+    position: [
+      round1(xPos),
+      round1(van.height / 2 + offsetV),
+      round1(offsetU),
+    ],
+    rotation: [0, 0, 0],
+    size: [socketThick, socketHeight, socketLength],
+  };
+}
+
+export function projectWorldPosToSocket86VanOffsets(
+  van: VanBounds,
+  worldPosMm: Vec3
+): { offsetU: number; offsetV: number } {
+  return {
+    offsetU: round1(worldPosMm[2]),
+    offsetV: round1(worldPosMm[1] - van.height / 2),
+  };
+}
+
+/**
+ * Checks whether a panel is horizontal (its thickness normal points along world Y).
+ */
+export function isHorizontalPanel(panel: Part): boolean {
+  if (panel.type !== 'panel') return false;
+  const tAxis = detectPanelThicknessAxis(panel);
+  const rotMat = new THREE.Matrix4().extractRotation(
+    getPartDesignMatrixMm(panel)
+  );
+  const normal = new THREE.Vector3()
+    .setComponent(tAxis, 1)
+    .applyMatrix4(rotMat)
+    .normalize();
+  return Math.abs(normal.y) > 0.96;
+}
+
+/**
+ * Computes the clamped SinkConfig and exact world position, rotation, and size (mm)
+ * for a drop-in sink mounted on a horizontal panel.
+ */
+export function computeMountedSinkPose(
+  hostPanel: Part,
+  cfg: SinkConfig
+): { config: SinkConfig; position: Vec3; rotation: Vec3; size: Vec3 } {
+  const tAxis = cfg.thicknessAxis;
+  const [uAxis, vAxis] = getPanelPlanarAxes(tAxis);
+
+  const hostSpanU = Math.max(80, hostPanel.size[uAxis]);
+  const hostSpanV = Math.max(80, hostPanel.size[vAxis]);
+  const hostThick = Math.max(6, hostPanel.size[tAxis]);
+
+  const outerWidth = round1(clamp(cfg.outerWidth, 80, hostSpanU));
+  const outerLength = round1(clamp(cfg.outerLength, 80, hostSpanV));
+  const cutoutWidth = round1(
+    clamp(cfg.cutoutWidth, 40, Math.max(40, outerWidth - 16))
+  );
+  const cutoutLength = round1(
+    clamp(cfg.cutoutLength, 40, Math.max(40, outerLength - 16))
+  );
+  const height = round1(clamp(cfg.height, 40, 500));
+
+  const maxOffU = Math.max(0, (hostSpanU - outerWidth) / 2);
+  const maxOffV = Math.max(0, (hostSpanV - outerLength) / 2);
+  const offsetU = round1(clamp(cfg.offsetU, -maxOffU, maxOffU));
+  const offsetV = round1(clamp(cfg.offsetV, -maxOffV, maxOffV));
+
+  // Ensure the sink rim sits on the top face of the horizontal panel and the basin hangs downward
+  const rotMat = new THREE.Matrix4().extractRotation(
+    getPartDesignMatrixMm(hostPanel)
+  );
+  const normal = new THREE.Vector3()
+    .setComponent(tAxis, 1)
+    .applyMatrix4(rotMat)
+    .normalize();
+  const topSign = normal.y >= 0 ? 1 : -1;
+  const rimThick = 4;
+  const offsetT = topSign * (hostThick / 2 + rimThick - height / 2);
+
+  const localPos = new THREE.Vector3(0, 0, 0);
+  localPos.setComponent(uAxis, offsetU);
+  localPos.setComponent(vAxis, offsetV);
+  localPos.setComponent(tAxis, offsetT);
+
+  const worldPos = localPos.applyMatrix4(getPartDesignMatrixMm(hostPanel));
+
+  const size: Vec3 = [outerWidth, height, outerLength];
+  size[uAxis] = outerWidth;
+  size[vAxis] = outerLength;
+  size[tAxis] = height;
+
+  return {
+    config: {
+      ...cfg,
+      outerWidth,
+      outerLength,
+      cutoutWidth,
+      cutoutLength,
+      height,
+      offsetU,
+      offsetV,
+    },
+    position: [round1(worldPos.x), round1(worldPos.y), round1(worldPos.z)],
+    rotation: [...hostPanel.rotation] as Vec3,
+    size,
+  };
+}
+
+export function projectWorldPosToSinkOffsets(
+  hostPanel: Part,
+  cfg: SinkConfig,
+  worldPosMm: Vec3
+): { offsetU: number; offsetV: number } {
+  const [uAxis, vAxis] = getPanelPlanarAxes(cfg.thicknessAxis);
+  const invHostMat = getPartDesignMatrixMm(hostPanel).invert();
+  const local = new THREE.Vector3(...worldPosMm).applyMatrix4(invHostMat);
+  return {
+    offsetU: round1(local.getComponent(uAxis)),
+    offsetV: round1(local.getComponent(vAxis)),
+  };
+}
+
+export interface DrawerLocalAxes {
+  tAxis: 0 | 1 | 2;
+  pullAxis: 0 | 1 | 2;
+  vertAxis: 0 | 1 | 2;
+}
+
+/**
+ * Determines the drawer's local axes in hostA's coordinate frame:
+ * - For a panel: tAxis = thickness normal, vertAxis = most vertical planar axis, pullAxis = remaining planar axis
+ * - For a horizontal profile: pullAxis = 0 (profile length), vertAxis = most vertical cross-section axis, tAxis = remaining horizontal axis
+ */
+export function getDrawerLocalAxes(hostA: Part): DrawerLocalAxes {
+  if (hostA.type === 'profile') {
+    const rotMat = new THREE.Matrix4().extractRotation(
+      getPartDesignMatrixMm(hostA)
+    );
+    const dirY = new THREE.Vector3(0, 1, 0).applyMatrix4(rotMat);
+    const dirZ = new THREE.Vector3(0, 0, 1).applyMatrix4(rotMat);
+    const vertAxis: 1 | 2 = Math.abs(dirY.y) >= Math.abs(dirZ.y) ? 1 : 2;
+    const tAxis: 1 | 2 = vertAxis === 1 ? 2 : 1;
+    return { tAxis, pullAxis: 0, vertAxis };
+  }
+
+  const tAxis = detectPanelThicknessAxis(hostA);
+  const [uAxis, vAxis] = getPanelPlanarAxes(tAxis);
+  const rotMat = new THREE.Matrix4().extractRotation(
+    getPartDesignMatrixMm(hostA)
+  );
+  const dirU = new THREE.Vector3().setComponent(uAxis, 1).applyMatrix4(rotMat);
+  const dirV = new THREE.Vector3().setComponent(vAxis, 1).applyMatrix4(rotMat);
+  const vertAxis = Math.abs(dirV.y) >= Math.abs(dirU.y) ? vAxis : uAxis;
+  const pullAxis = vertAxis === vAxis ? uAxis : vAxis;
+  return { tAxis, pullAxis, vertAxis };
+}
+
+/**
+ * Checks whether two aluminum profiles are horizontal and parallel to each other.
+ */
+export function areProfilesHorizontalParallel(
+  profileA: Part,
+  profileB: Part
+): boolean {
+  if (profileA.type !== 'profile' || profileB.type !== 'profile') return false;
+  const rotA = new THREE.Matrix4().extractRotation(
+    getPartDesignMatrixMm(profileA)
+  );
+  const rotB = new THREE.Matrix4().extractRotation(
+    getPartDesignMatrixMm(profileB)
+  );
+  const dirA = new THREE.Vector3(1, 0, 0).applyMatrix4(rotA).normalize();
+  const dirB = new THREE.Vector3(1, 0, 0).applyMatrix4(rotB).normalize();
+  const isHorizontal = Math.abs(dirA.y) < 0.25 && Math.abs(dirB.y) < 0.25;
+  const isParallel = Math.abs(dirA.dot(dirB)) > 0.96;
+  return isHorizontal && isParallel;
+}
+
+function getPanelBOrientedExtentsInA(
+  panelA: Part,
+  panelB: Part
+): { localCenterB: THREE.Vector3; halfExtentsB: Vec3 } {
+  const matA = getPartDesignMatrixMm(panelA);
+  const invMatA = matA.clone().invert();
+  const matB = getPartDesignMatrixMm(panelB);
+
+  const localCenterB = new THREE.Vector3(...panelB.position).applyMatrix4(
+    invMatA
+  );
+  const relRot = new THREE.Matrix4().multiplyMatrices(
+    new THREE.Matrix4().extractRotation(invMatA),
+    new THREE.Matrix4().extractRotation(matB)
+  );
+  const e = relRot.elements;
+  const hx = panelB.size[0] / 2;
+  const hy = panelB.size[1] / 2;
+  const hz = panelB.size[2] / 2;
+
+  // Projected half-extents of B's OBB onto A's local X, Y, Z axes
+  const halfExtentsB: Vec3 = [
+    Math.abs(e[0]) * hx + Math.abs(e[4]) * hy + Math.abs(e[8]) * hz,
+    Math.abs(e[1]) * hx + Math.abs(e[5]) * hy + Math.abs(e[9]) * hz,
+    Math.abs(e[2]) * hx + Math.abs(e[6]) * hy + Math.abs(e[10]) * hz,
+  ];
+  return { localCenterB, halfExtentsB };
+}
+
+/**
+ * Computes the clamped DrawerConfig and exact world position, rotation, and size (mm)
+ * so the drawer fits cleanly between panelA and panelB.
+ */
+export function computeDrawerBetweenPanels(
+  panelA: Part,
+  panelB: Part,
+  cfg: DrawerConfig
+): {
+  config: DrawerConfig;
+  position: Vec3;
+  rotation: Vec3;
+  size: Vec3;
+  axes: DrawerLocalAxes;
+  innerGap: number;
+  maxDepth: number;
+  maxHeight: number;
+} {
+  const axes = getDrawerLocalAxes(panelA);
+  const { tAxis, pullAxis, vertAxis } = axes;
+  const { localCenterB, halfExtentsB } = getPanelBOrientedExtentsInA(
+    panelA,
+    panelB
+  );
+
+  const centerBT = localCenterB.getComponent(tAxis);
+  const halfAT = panelA.size[tAxis] / 2;
+  const halfBT = halfExtentsB[tAxis];
+
+  const innerA = centerBT >= 0 ? halfAT : -halfAT;
+  const innerB = centerBT >= 0 ? centerBT - halfBT : centerBT + halfBT;
+  const innerGap = round1(
+    centerBT >= 0 ? innerB - innerA : innerA - innerB
+  );
+  const midT = (innerA + innerB) / 2;
+  const drawerWidth = round1(Math.max(40, Math.abs(innerB - innerA)));
+
+  // Overlap along pullAxis
+  const halfAPull = panelA.size[pullAxis] / 2;
+  const centerBPull = localCenterB.getComponent(pullAxis);
+  const halfBPull = halfExtentsB[pullAxis];
+  const ovPullMin = Math.max(-halfAPull, centerBPull - halfBPull);
+  const ovPullMax = Math.min(halfAPull, centerBPull + halfBPull);
+  const overlapPullSpan =
+    ovPullMax > ovPullMin
+      ? ovPullMax - ovPullMin
+      : Math.min(panelA.size[pullAxis], halfBPull * 2);
+  const overlapPullCenter =
+    ovPullMax > ovPullMin ? (ovPullMin + ovPullMax) / 2 : centerBPull / 2;
+
+  // Overlap along vertAxis
+  const halfAVert = panelA.size[vertAxis] / 2;
+  const centerBVert = localCenterB.getComponent(vertAxis);
+  const halfBVert = halfExtentsB[vertAxis];
+  const ovVertMin = Math.max(-halfAVert, centerBVert - halfBVert);
+  const ovVertMax = Math.min(halfAVert, centerBVert + halfBVert);
+  const overlapVertSpan =
+    ovVertMax > ovVertMin
+      ? ovVertMax - ovVertMin
+      : Math.min(panelA.size[vertAxis], halfBVert * 2);
+  const overlapVertCenter =
+    ovVertMax > ovVertMin ? (ovVertMin + ovVertMax) / 2 : centerBVert / 2;
+
+  const isProfileHost =
+    panelA.type === 'profile' && panelB.type === 'profile';
+
+  const maxDepth = isProfileHost ? 2000 : Math.max(80, overlapPullSpan);
+  const maxHeight = isProfileHost ? 1000 : Math.max(40, overlapVertSpan);
+
+  const depth = round1(clamp(cfg.depth, 80, maxDepth));
+  const height = round1(clamp(cfg.height, 40, maxHeight));
+
+  const maxOffPull = isProfileHost
+    ? 2000
+    : Math.max(0, (overlapPullSpan - depth) / 2);
+  const maxOffVert = isProfileHost
+    ? 1000
+    : Math.max(0, (overlapVertSpan - height) / 2);
+
+  const offsetPull = round1(clamp(cfg.offsetPull, -maxOffPull, maxOffPull));
+  const offsetVertical = round1(
+    clamp(cfg.offsetVertical, -maxOffVert, maxOffVert)
+  );
+  const pullTravel = round1(clamp(cfg.pullTravel, 0, depth));
+
+  const localPos = new THREE.Vector3(0, 0, 0);
+  localPos.setComponent(tAxis, midT);
+  localPos.setComponent(pullAxis, overlapPullCenter + offsetPull);
+  localPos.setComponent(vertAxis, overlapVertCenter + offsetVertical);
+
+  const worldPos = localPos.applyMatrix4(getPartDesignMatrixMm(panelA));
+  const size: Vec3 = [40, 40, 40];
+  size[tAxis] = drawerWidth;
+  size[pullAxis] = depth;
+  size[vertAxis] = height;
+
+  return {
+    config: {
+      ...cfg,
+      height,
+      depth,
+      offsetPull,
+      offsetVertical,
+      pullTravel,
+    },
+    position: [round1(worldPos.x), round1(worldPos.y), round1(worldPos.z)],
+    rotation: [...panelA.rotation] as Vec3,
+    size,
+    axes,
+    innerGap,
+    maxDepth: round1(maxDepth),
+    maxHeight: round1(maxHeight),
+  };
+}
+
+/**
+ * Projects a candidate world position (mm) onto the two-panel drawer plane
+ * to compute clamped pull & vertical offsets during 3D gizmo dragging.
+ */
+export function projectWorldPosToDrawerOffsets(
+  panelA: Part,
+  panelB: Part,
+  worldPosMm: Vec3
+): { offsetPull: number; offsetVertical: number } {
+  const { pullAxis, vertAxis } = getDrawerLocalAxes(panelA);
+  const { localCenterB, halfExtentsB } = getPanelBOrientedExtentsInA(
+    panelA,
+    panelB
+  );
+
+  const halfAPull = panelA.size[pullAxis] / 2;
+  const centerBPull = localCenterB.getComponent(pullAxis);
+  const halfBPull = halfExtentsB[pullAxis];
+  const ovPullMin = Math.max(-halfAPull, centerBPull - halfBPull);
+  const ovPullMax = Math.min(halfAPull, centerBPull + halfBPull);
+  const overlapPullCenter =
+    ovPullMax > ovPullMin ? (ovPullMin + ovPullMax) / 2 : centerBPull / 2;
+
+  const halfAVert = panelA.size[vertAxis] / 2;
+  const centerBVert = localCenterB.getComponent(vertAxis);
+  const halfBVert = halfExtentsB[vertAxis];
+  const ovVertMin = Math.max(-halfAVert, centerBVert - halfBVert);
+  const ovVertMax = Math.min(halfAVert, centerBVert + halfBVert);
+  const overlapVertCenter =
+    ovVertMax > ovVertMin ? (ovVertMin + ovVertMax) / 2 : centerBVert / 2;
+
+  const invMatA = getPartDesignMatrixMm(panelA).invert();
+  const local = new THREE.Vector3(...worldPosMm).applyMatrix4(invMatA);
+
+  return {
+    offsetPull: round1(local.getComponent(pullAxis) - overlapPullCenter),
+    offsetVertical: round1(local.getComponent(vertAxis) - overlapVertCenter),
+  };
+}
+
+/**
+ * Computes the clamped CabinetDoorConfig and exact world position, rotation, and size (mm)
+ * so the cabinet door fits cleanly between panelA and panelB.
+ */
+export function computeCabinetDoorBetweenPanels(
+  panelA: Part,
+  panelB: Part,
+  cfg: CabinetDoorConfig
+): {
+  config: CabinetDoorConfig;
+  position: Vec3;
+  rotation: Vec3;
+  size: Vec3;
+  axes: DrawerLocalAxes;
+  innerGap: number;
+  maxHeight: number;
+} {
+  const axes = getDrawerLocalAxes(panelA);
+  const { tAxis, pullAxis, vertAxis } = axes;
+  const { localCenterB, halfExtentsB } = getPanelBOrientedExtentsInA(
+    panelA,
+    panelB
+  );
+
+  const centerBT = localCenterB.getComponent(tAxis);
+  const halfAT = panelA.size[tAxis] / 2;
+  const halfBT = halfExtentsB[tAxis];
+
+  const innerA = centerBT >= 0 ? halfAT : -halfAT;
+  const innerB = centerBT >= 0 ? centerBT - halfBT : centerBT + halfBT;
+  const innerGap = round1(
+    centerBT >= 0 ? innerB - innerA : innerA - innerB
+  );
+  const midT = (innerA + innerB) / 2;
+  const doorWidth = round1(Math.max(40, Math.abs(innerB - innerA)));
+
+  // Overlap along pullAxis (cabinet depth)
+  const halfAPull = panelA.size[pullAxis] / 2;
+  const centerBPull = localCenterB.getComponent(pullAxis);
+  const halfBPull = halfExtentsB[pullAxis];
+  const ovPullMin = Math.max(-halfAPull, centerBPull - halfBPull);
+  const ovPullMax = Math.min(halfAPull, centerBPull + halfBPull);
+  const overlapPullSpan =
+    ovPullMax > ovPullMin
+      ? ovPullMax - ovPullMin
+      : Math.min(panelA.size[pullAxis], halfBPull * 2);
+  const overlapPullCenter =
+    ovPullMax > ovPullMin ? (ovPullMin + ovPullMax) / 2 : centerBPull / 2;
+
+  // Overlap along vertAxis (cabinet height)
+  const halfAVert = panelA.size[vertAxis] / 2;
+  const centerBVert = localCenterB.getComponent(vertAxis);
+  const halfBVert = halfExtentsB[vertAxis];
+  const ovVertMin = Math.max(-halfAVert, centerBVert - halfBVert);
+  const ovVertMax = Math.min(halfAVert, centerBVert + halfBVert);
+  const overlapVertSpan =
+    ovVertMax > ovVertMin
+      ? ovVertMax - ovVertMin
+      : Math.min(panelA.size[vertAxis], halfBVert * 2);
+  const overlapVertCenter =
+    ovVertMax > ovVertMin ? (ovVertMin + ovVertMax) / 2 : centerBVert / 2;
+
+  const maxHeight = Math.max(40, overlapVertSpan);
+  const height = round1(clamp(cfg.height, 40, maxHeight));
+  const thickness = round1(clamp(cfg.thickness, 8, 40));
+
+  const maxOffVert = Math.max(0, (overlapVertSpan - height) / 2);
+  const offsetVertical = round1(
+    clamp(cfg.offsetVertical, -maxOffVert, maxOffVert)
+  );
+
+  const maxOffDepth = Math.max(0, overlapPullSpan - thickness);
+  const offsetDepth = round1(
+    clamp(cfg.offsetDepth, -maxOffDepth, maxOffDepth)
+  );
+  const maxOpenAngle = round1(clamp(cfg.maxOpenAngle, 10, 170));
+
+  const baseDepthPos =
+    overlapPullCenter + cfg.faceSign * (overlapPullSpan / 2 - thickness / 2);
+
+  const localPos = new THREE.Vector3(0, 0, 0);
+  localPos.setComponent(tAxis, midT);
+  localPos.setComponent(pullAxis, baseDepthPos + offsetDepth);
+  localPos.setComponent(vertAxis, overlapVertCenter + offsetVertical);
+
+  const worldPos = localPos.applyMatrix4(getPartDesignMatrixMm(panelA));
+  const size: Vec3 = [18, 18, 18];
+  size[tAxis] = doorWidth;
+  size[pullAxis] = thickness;
+  size[vertAxis] = height;
+
+  return {
+    config: {
+      ...cfg,
+      height,
+      thickness,
+      offsetVertical,
+      offsetDepth,
+      maxOpenAngle,
+    },
+    position: [round1(worldPos.x), round1(worldPos.y), round1(worldPos.z)],
+    rotation: [...panelA.rotation] as Vec3,
+    size,
+    axes,
+    innerGap,
+    maxHeight: round1(maxHeight),
+  };
+}
+
+/**
+ * Projects a candidate world position (mm) onto the two-panel cabinet door plane
+ * to compute vertical & depth offsets during 3D gizmo dragging.
+ */
+export function projectWorldPosToCabinetDoorOffsets(
+  panelA: Part,
+  panelB: Part,
+  cfg: CabinetDoorConfig,
+  worldPosMm: Vec3
+): { offsetVertical: number; offsetDepth: number } {
+  const { pullAxis, vertAxis } = getDrawerLocalAxes(panelA);
+  const { localCenterB, halfExtentsB } = getPanelBOrientedExtentsInA(
+    panelA,
+    panelB
+  );
+
+  const halfAPull = panelA.size[pullAxis] / 2;
+  const centerBPull = localCenterB.getComponent(pullAxis);
+  const halfBPull = halfExtentsB[pullAxis];
+  const ovPullMin = Math.max(-halfAPull, centerBPull - halfBPull);
+  const ovPullMax = Math.min(halfAPull, centerBPull + halfBPull);
+  const overlapPullSpan =
+    ovPullMax > ovPullMin
+      ? ovPullMax - ovPullMin
+      : Math.min(panelA.size[pullAxis], halfBPull * 2);
+  const overlapPullCenter =
+    ovPullMax > ovPullMin ? (ovPullMin + ovPullMax) / 2 : centerBPull / 2;
+
+  const halfAVert = panelA.size[vertAxis] / 2;
+  const centerBVert = localCenterB.getComponent(vertAxis);
+  const halfBVert = halfExtentsB[vertAxis];
+  const ovVertMin = Math.max(-halfAVert, centerBVert - halfBVert);
+  const ovVertMax = Math.min(halfAVert, centerBVert + halfBVert);
+  const overlapVertCenter =
+    ovVertMax > ovVertMin ? (ovVertMin + ovVertMax) / 2 : centerBVert / 2;
+
+  const baseDepthPos =
+    overlapPullCenter + cfg.faceSign * (overlapPullSpan / 2 - cfg.thickness / 2);
+
+  const invMatA = getPartDesignMatrixMm(panelA).invert();
+  const local = new THREE.Vector3(...worldPosMm).applyMatrix4(invMatA);
+
+  return {
+    offsetVertical: round1(local.getComponent(vertAxis) - overlapVertCenter),
+    offsetDepth: round1(local.getComponent(pullAxis) - baseDepthPos),
+  };
+}
+
+/**
  * Returns the set of all part IDs connected to `startPartId` via 90° hinges
  * and/or rigid 'link' fasteners (undirected BFS).
  */
@@ -235,6 +901,201 @@ export function getHingeDesignPivotMm(
   if (!partA) return new THREE.Vector3(0, 0, 0);
   const matA = getPartDesignMatrixMm(partA);
   return new THREE.Vector3(...hinge.pivotLocalA).applyMatrix4(matA);
+}
+
+/**
+ * Computes the world-space rotation axis unit vector of a Hinge90 (90° or 180°) in design mode.
+ * Uses exact `axisLocalA` transformed by partA when available (e.g. 180° parallel connector),
+ * otherwise falls back to cardinal `axis` + `direction`.
+ */
+export function getHingeDesignAxis(
+  hinge: Hinge90,
+  partsById: Map<string, Part>
+): THREE.Vector3 {
+  if (hinge.axisLocalA) {
+    const partA = partsById.get(hinge.partAId);
+    if (partA) {
+      const matA = getPartDesignMatrixMm(partA);
+      const normalMatA = new THREE.Matrix3().setFromMatrix4(matA);
+      const v = new THREE.Vector3(...hinge.axisLocalA)
+        .applyMatrix3(normalMatA)
+        .normalize();
+      if (v.lengthSq() > 1e-6) return v;
+    }
+  }
+  return getAxisVector(hinge.axis, hinge.direction ?? 1);
+}
+
+/**
+ * Computes the two end positions (mm) along the connecting edge of a 180° parallel connector
+ * in design mode, so the connector can be rendered at both ends of the aluminum profiles.
+ */
+export function getHinge180EndPointsDesignMm(
+  hinge: Hinge90,
+  partsById: Map<string, Part>
+): [THREE.Vector3, THREE.Vector3] | undefined {
+  if (hinge.maxAngle !== 180) return undefined;
+  const partA = partsById.get(hinge.partAId);
+  const partB = partsById.get(hinge.partBId);
+  if (!partA || !partB) return undefined;
+
+  const pivot = getHingeDesignPivotMm(hinge, partsById);
+  const u = getHingeDesignAxis(hinge, partsById).clone().normalize();
+  const cA = new THREE.Vector3(...partA.position);
+  const cB = new THREE.Vector3(...partB.position);
+
+  const halfAU = partA.size[0] / 2;
+  const halfBU = partB.size[0] / 2;
+  const cAU = cA.dot(u);
+  const cBU = cB.dot(u);
+
+  const ovMinU = Math.max(cAU - halfAU, cBU - halfBU);
+  const ovMaxU = Math.min(cAU + halfAU, cBU + halfBU);
+
+  const endMinU = ovMinU < ovMaxU ? ovMinU : cAU - halfAU;
+  const endMaxU = ovMinU < ovMaxU ? ovMaxU : cAU + halfAU;
+  const pU = pivot.dot(u);
+
+  const end1 = pivot.clone().addScaledVector(u, endMinU - pU);
+  const end2 = pivot.clone().addScaledVector(u, endMaxU - pU);
+  return [end1, end2];
+}
+
+export interface Hinge180ParallelAlignmentResult {
+  pivotLocalA: Vec3;
+  axis: AxisKey;
+  direction: 1 | -1;
+  axisLocalA: Vec3;
+  edgeSide: 1 | -1;
+  edgeLabels: { pos: string; neg: string };
+}
+
+function worldDirToEdgeLabel(v: THREE.Vector3): string {
+  const ax = Math.abs(v.x);
+  const ay = Math.abs(v.y);
+  const az = Math.abs(v.z);
+  if (ay >= ax && ay >= az) {
+    return v.y >= 0 ? '上侧连接边 (+Y)' : '下侧连接边 (-Y)';
+  }
+  if (ax >= ay && ax >= az) {
+    return v.x >= 0 ? '右侧连接边 (+X)' : '左侧连接边 (-X)';
+  }
+  return v.z >= 0 ? '后侧连接边 (+Z)' : '前侧连接边 (-Z)';
+}
+
+/**
+ * Computes a 180° parallel-profile hinge along one of the two long connecting edges
+ * (`edgeSide = 1` or `-1`) between two parallel aluminum profiles.
+ * Returns `null` if the two profiles are NOT parallel.
+ */
+export function computeHinge180ParallelAlignment(
+  partA: Part,
+  partB: Part,
+  edgeSide: 1 | -1 = 1
+): Hinge180ParallelAlignmentResult | null {
+  const matA = getPartDesignMatrixMm(partA);
+  const matB = getPartDesignMatrixMm(partB);
+
+  const rotA = new THREE.Matrix4().extractRotation(matA);
+  const rotB = new THREE.Matrix4().extractRotation(matB);
+
+  const dirA = new THREE.Vector3(1, 0, 0).applyMatrix4(rotA).normalize();
+  const dirB = new THREE.Vector3(1, 0, 0).applyMatrix4(rotB).normalize();
+
+  // Strictly require two parallel aluminum profiles
+  if (Math.abs(dirA.dot(dirB)) < 0.98) {
+    return null;
+  }
+
+  const u = dirA.clone().normalize();
+  const centerA = new THREE.Vector3(...partA.position);
+  const centerB = new THREE.Vector3(...partB.position);
+  const delta = centerB.clone().sub(centerA);
+
+  const lateral = delta.clone().addScaledVector(u, -delta.dot(u));
+  let v: THREE.Vector3;
+  if (lateral.length() > 1e-2) {
+    v = lateral.clone().normalize();
+  } else {
+    // Fallback if centers are collinear
+    const fallback =
+      Math.abs(u.y) < 0.8
+        ? new THREE.Vector3(0, 1, 0)
+        : new THREE.Vector3(1, 0, 0);
+    v = fallback.addScaledVector(u, -fallback.dot(u)).normalize();
+  }
+
+  const w = new THREE.Vector3().crossVectors(u, v).normalize();
+
+  // 1. Midpoint along length axis u (shared overlap of A and B)
+  const halfAU = partA.size[0] / 2;
+  const halfBU = partB.size[0] / 2;
+  const cAU = centerA.dot(u);
+  const cBU = centerB.dot(u);
+  const ovMinU = Math.max(cAU - halfAU, cBU - halfBU);
+  const ovMaxU = Math.min(cAU + halfAU, cBU + halfBU);
+  const pU =
+    ovMinU <= ovMaxU
+      ? (ovMinU + ovMaxU) / 2
+      : clamp(cBU, cAU - halfAU, cAU + halfAU);
+  const uOffset = pU - cAU;
+
+  // 2. Contacting face plane along separation axis v
+  const halfAV = getPartHalfExtentAlongWorldDir(partA, v);
+  const halfBV = getPartHalfExtentAlongWorldDir(partB, v);
+  const dV = delta.dot(v);
+  const vOffset = (dV + halfAV - halfBV) / 2;
+
+  // 3. Two connecting edges along w (+w edge for edgeSide=+1, -w edge for edgeSide=-1)
+  const halfAW = getPartHalfExtentAlongWorldDir(partA, w);
+  const halfBW = getPartHalfExtentAlongWorldDir(partB, w);
+  const cAW = centerA.dot(w);
+  const cBW = centerB.dot(w);
+  const aMinW = cAW - halfAW;
+  const aMaxW = cAW + halfAW;
+  const bMinW = cBW - halfBW;
+  const bMaxW = cBW + halfBW;
+  const ovMinW = Math.max(aMinW, bMinW);
+  const ovMaxW = Math.min(aMaxW, bMaxW);
+
+  let pW: number;
+  if (ovMinW <= ovMaxW) {
+    pW = edgeSide === 1 ? ovMaxW : ovMinW;
+  } else {
+    pW = edgeSide === 1 ? aMaxW : aMinW;
+  }
+  const wOffset = pW - cAW;
+
+  const pivotWorld = centerA
+    .clone()
+    .addScaledVector(u, uOffset)
+    .addScaledVector(v, vOffset)
+    .addScaledVector(w, wOffset);
+
+  const invA = matA.clone().invert();
+  const localPivot = pivotWorld.clone().applyMatrix4(invA);
+
+  // Rotation axis is along +u for edgeSide=+1 (folds +v toward +w -> -v),
+  // and along -u for edgeSide=-1 (folds +v toward -w -> -v).
+  const axisWorld = u.clone().multiplyScalar(edgeSide);
+  const { axis, direction } = vecToAxisAndDir(axisWorld);
+  const axisLocalA: Vec3 = [edgeSide, 0, 0];
+
+  return {
+    pivotLocalA: [
+      round1(localPivot.x),
+      round1(localPivot.y),
+      round1(localPivot.z),
+    ],
+    axis,
+    direction,
+    axisLocalA,
+    edgeSide,
+    edgeLabels: {
+      pos: worldDirToEdgeLabel(w),
+      neg: worldDirToEdgeLabel(w.clone().negate()),
+    },
+  };
 }
 
 export interface Hinge90AlignmentResult {
@@ -465,6 +1326,18 @@ export interface SolvedHingePose {
   hingeId: string;
   pivotWorldMm: THREE.Vector3;
   axisWorld: THREE.Vector3;
+  endPointsWorldMm?: [THREE.Vector3, THREE.Vector3];
+  currentAngle: number;
+  isLocked: boolean;
+}
+
+export interface SolvedProfilePivotPose {
+  pivotId: string;
+  pivotWorldMm: THREE.Vector3;
+  axisWorld: THREE.Vector3;
+  startWorldMm: THREE.Vector3;
+  endWorldMm: THREE.Vector3;
+  lengthMm: number;
   currentAngle: number;
   isLocked: boolean;
 }
@@ -473,7 +1346,76 @@ export interface SolvedAssembly {
   graph: KinematicGraph;
   partPoses: Map<string, SolvedPartPose>;
   hingePoses: Map<string, SolvedHingePose>;
+  profilePivotPoses: Map<string, SolvedProfilePivotPose>;
   groupDeltaMatrices: Map<string, THREE.Matrix4>;
+}
+
+/**
+ * Returns the local cross-section offset (mm) of a ProfilePivot anchor on an aluminum profile.
+ * Profile local X = length, Y = section height, Z = section depth.
+ */
+export function getProfilePivotLocalOffsetMm(
+  part: Part,
+  anchor: ProfilePivotAnchor
+): THREE.Vector3 {
+  const hy = part.size[1] / 2;
+  const hz = part.size[2] / 2;
+  switch (anchor) {
+    case 'posY-posZ':
+      return new THREE.Vector3(0, hy, hz);
+    case 'posY-negZ':
+      return new THREE.Vector3(0, hy, -hz);
+    case 'negY-posZ':
+      return new THREE.Vector3(0, -hy, hz);
+    case 'negY-negZ':
+      return new THREE.Vector3(0, -hy, -hz);
+    case 'center':
+    default:
+      return new THREE.Vector3(0, 0, 0);
+  }
+}
+
+/**
+ * Computes the world-space rotation axis midpoint, unit direction (profile local +X),
+ * and axis endpoints along the profile length (mm) for a ProfilePivot.
+ */
+export function getProfilePivotWorldPoseMm(
+  pivot: ProfilePivot,
+  part: Part,
+  deltaMatMm?: THREE.Matrix4
+): {
+  pivotWorldMm: THREE.Vector3;
+  axisWorld: THREE.Vector3;
+  startWorldMm: THREE.Vector3;
+  endWorldMm: THREE.Vector3;
+  lengthMm: number;
+} {
+  const designMat = getPartDesignMatrixMm(part);
+  const worldMat = deltaMatMm
+    ? new THREE.Matrix4().multiplyMatrices(deltaMatMm, designMat)
+    : designMat;
+
+  const localOffset = getProfilePivotLocalOffsetMm(part, pivot.anchor);
+  const halfLen = part.size[0] / 2;
+
+  const pivotWorldMm = localOffset.clone().applyMatrix4(worldMat);
+  const startWorldMm = new THREE.Vector3(-halfLen, localOffset.y, localOffset.z).applyMatrix4(
+    worldMat
+  );
+  const endWorldMm = new THREE.Vector3(halfLen, localOffset.y, localOffset.z).applyMatrix4(
+    worldMat
+  );
+
+  const normalMat = new THREE.Matrix3().setFromMatrix4(worldMat);
+  const axisWorld = new THREE.Vector3(1, 0, 0).applyMatrix3(normalMat).normalize();
+
+  return {
+    pivotWorldMm,
+    axisWorld,
+    startWorldMm,
+    endWorldMm,
+    lengthMm: part.size[0],
+  };
 }
 
 /**
@@ -524,7 +1466,7 @@ export function buildKinematicGraph(
     }
   }
 
-  // Embedded slide rails follow their host panel in assembly mode without needing a fastener link
+  // Embedded slide rails & between-panel drawers follow their host panel in assembly mode
   for (const p of parts) {
     if (
       p.type === 'slide-rail' &&
@@ -532,6 +1474,30 @@ export function buildKinematicGraph(
       partsById.has(p.slideRailConfig.hostPanelId)
     ) {
       union(p.id, p.slideRailConfig.hostPanelId);
+    } else if (
+      p.type === 'drawer' &&
+      p.drawerConfig &&
+      partsById.has(p.drawerConfig.panelAId)
+    ) {
+      union(p.id, p.drawerConfig.panelAId);
+    } else if (
+      p.type === 'cabinet-door' &&
+      p.cabinetDoorConfig &&
+      partsById.has(p.cabinetDoorConfig.panelAId)
+    ) {
+      union(p.id, p.cabinetDoorConfig.panelAId);
+    } else if (
+      p.type === 'socket-86' &&
+      p.socket86Config &&
+      partsById.has(p.socket86Config.hostPanelId)
+    ) {
+      union(p.id, p.socket86Config.hostPanelId);
+    } else if (
+      p.type === 'sink' &&
+      p.sinkConfig &&
+      partsById.has(p.sinkConfig.hostPanelId)
+    ) {
+      union(p.id, p.sinkConfig.hostPanelId);
     }
   }
 
@@ -549,6 +1515,16 @@ export function buildKinematicGraph(
   for (const f of fasteners) {
     if (f.kind === 'van' && partsById.has(f.partAId)) {
       const gid = partToGroupId.get(f.partAId);
+      if (gid) fixedGroupIds.add(gid);
+    }
+  }
+  for (const p of parts) {
+    if (
+      p.type === 'socket-86' &&
+      (p.socket86Config?.hostKind === 'van-left' ||
+        p.socket86Config?.hostKind === 'van-right')
+    ) {
+      const gid = partToGroupId.get(p.id);
       if (gid) fixedGroupIds.add(gid);
     }
   }
@@ -579,7 +1555,7 @@ export function buildKinematicGraph(
     const gA = partToGroupId.get(h.partAId)!;
     const gB = partToGroupId.get(h.partBId)!;
     const pivotDesignMm = getHingeDesignPivotMm(h, partsById);
-    const axisDesign = getAxisVector(h.axis, h.direction ?? 1);
+    const axisDesign = getHingeDesignAxis(h, partsById);
 
     const rotSide = h.rotatingPart === 'A' ? 'A' : 'B';
     const parentGroupId = rotSide === 'B' ? gA : gB;
@@ -658,29 +1634,48 @@ export function buildKinematicGraph(
 }
 
 /**
- * Solves forward kinematics for all parts and 90° hinges (0° ~ 90°) in assembly mode.
- * Only hinged subtrees rotate; all other groups remain stationary.
+ * Solves forward kinematics for all parts, 90° hinges (0° ~ 90°),
+ * and aluminum profile cross-section pivots (-180° ~ 180°) in assembly mode.
+ * Only hinged/pivoted subtrees rotate; all other groups remain stationary.
  */
 export function solveForwardKinematics(
   graph: KinematicGraph,
   parts: Part[],
-  hingeAngles: Record<string, number>
+  hingeAngles: Record<string, number>,
+  profilePivots: ProfilePivot[] = [],
+  profilePivotAngles: Record<string, number> = {}
 ): SolvedAssembly {
+  const partsById = new Map<string, Part>();
+  for (const p of parts) partsById.set(p.id, p);
+
+  // Index profile pivots by rigid group ID
+  const pivotsByGroupId = new Map<string, ProfilePivot[]>();
+  for (const pv of profilePivots) {
+    if (!partsById.has(pv.partId)) continue;
+    const gid = graph.partToGroupId.get(pv.partId);
+    if (!gid) continue;
+    const list = pivotsByGroupId.get(gid) ?? [];
+    list.push(pv);
+    pivotsByGroupId.set(gid, list);
+  }
+
   const groupDeltaMatrices = new Map<string, THREE.Matrix4>();
 
   for (const gid of graph.bfsOrder) {
     const group = graph.groupsById.get(gid)!;
+    let groupMat: THREE.Matrix4;
+
     if (group.parentGroupId && group.parentHingeId) {
       const parentMat =
         groupDeltaMatrices.get(group.parentGroupId) ?? new THREE.Matrix4();
       const oh = graph.orientedHingesById.get(group.parentHingeId);
       if (!oh || oh.isLocked) {
-        groupDeltaMatrices.set(gid, parentMat.clone());
+        groupMat = parentMat.clone();
       } else {
         const currentAngle = clamp(
           hingeAngles[oh.hinge.id] ?? oh.hinge.designAngle,
           0,
-          90
+          oh.hinge.maxAngle ?? 90
         );
         const deltaRad = degToRad(
           (currentAngle - oh.hinge.designAngle) * oh.sign
@@ -704,15 +1699,50 @@ export function solveForwardKinematics(
           .multiplyMatrices(tPos, rot)
           .multiply(tNeg);
 
-        const childMat = new THREE.Matrix4().multiplyMatrices(
+        groupMat = new THREE.Matrix4().multiplyMatrices(
           parentMat,
           localPivotRot
         );
-        groupDeltaMatrices.set(gid, childMat);
       }
     } else {
-      groupDeltaMatrices.set(gid, new THREE.Matrix4());
+      groupMat = new THREE.Matrix4();
     }
+
+    // Apply any unlocked ProfilePivot axial rotations belonging to this rigid group
+    const groupPivots = pivotsByGroupId.get(gid);
+    if (groupPivots && !group.isFixedToVan) {
+      for (const pv of groupPivots) {
+        const part = partsById.get(pv.partId);
+        if (!part) continue;
+        const currentAngle = clamp(
+          profilePivotAngles[pv.id] ?? pv.designAngle,
+          -180,
+          180
+        );
+        const deltaRad = degToRad(currentAngle - pv.designAngle);
+        if (Math.abs(deltaRad) < 1e-9) continue;
+
+        const { pivotWorldMm, axisWorld } = getProfilePivotWorldPoseMm(pv, part);
+        const tPos = new THREE.Matrix4().makeTranslation(
+          pivotWorldMm.x,
+          pivotWorldMm.y,
+          pivotWorldMm.z
+        );
+        const tNeg = new THREE.Matrix4().makeTranslation(
+          -pivotWorldMm.x,
+          -pivotWorldMm.y,
+          -pivotWorldMm.z
+        );
+        const rot = new THREE.Matrix4().makeRotationAxis(axisWorld, deltaRad);
+        const localSpinRot = new THREE.Matrix4()
+          .multiplyMatrices(tPos, rot)
+          .multiply(tNeg);
+
+        groupMat = new THREE.Matrix4().multiplyMatrices(groupMat, localSpinRot);
+      }
+    }
+
+    groupDeltaMatrices.set(gid, groupMat);
   }
 
   const partPoses = new Map<string, SolvedPartPose>();
@@ -747,14 +1777,48 @@ export function solveForwardKinematics(
     const currentAngle = clamp(
       hingeAngles[hid] ?? oh.hinge.designAngle,
       0,
-      90
+      oh.hinge.maxAngle ?? 90
     );
+    const endDesign = getHinge180EndPointsDesignMm(oh.hinge, partsById);
+    const endPointsWorldMm: [THREE.Vector3, THREE.Vector3] | undefined = endDesign
+      ? [
+          endDesign[0].clone().applyMatrix4(parentMat),
+          endDesign[1].clone().applyMatrix4(parentMat),
+        ]
+      : undefined;
     hingePoses.set(hid, {
       hingeId: hid,
       pivotWorldMm,
       axisWorld,
+      endPointsWorldMm,
       currentAngle,
       isLocked: oh.isLocked,
+    });
+  }
+
+  const profilePivotPoses = new Map<string, SolvedProfilePivotPose>();
+  for (const pv of profilePivots) {
+    const part = partsById.get(pv.partId);
+    if (!part) continue;
+    const gid = graph.partToGroupId.get(pv.partId);
+    const group = gid ? graph.groupsById.get(gid) : undefined;
+    const deltaMat =
+      (gid && groupDeltaMatrices.get(gid)) || new THREE.Matrix4();
+    const pose = getProfilePivotWorldPoseMm(pv, part, deltaMat);
+    const currentAngle = clamp(
+      profilePivotAngles[pv.id] ?? pv.designAngle,
+      -180,
+      180
+    );
+    profilePivotPoses.set(pv.id, {
+      pivotId: pv.id,
+      pivotWorldMm: pose.pivotWorldMm,
+      axisWorld: pose.axisWorld,
+      startWorldMm: pose.startWorldMm,
+      endWorldMm: pose.endWorldMm,
+      lengthMm: pose.lengthMm,
+      currentAngle,
+      isLocked: Boolean(group?.isFixedToVan),
     });
   }
 
@@ -762,6 +1826,7 @@ export function solveForwardKinematics(
     graph,
     partPoses,
     hingePoses,
+    profilePivotPoses,
     groupDeltaMatrices,
   };
 }

@@ -9,6 +9,7 @@ import {
   Move,
   RefreshCw,
   RotateCcw,
+  RotateCw,
   Ruler,
   Trash2,
   Type,
@@ -18,10 +19,18 @@ import {
   AnnotationFontSize,
   AxisKey,
   Part,
+  PROFILE_PIVOT_ANCHOR_LABELS,
+  ProfilePivotAnchor,
   ProfileSection,
   Vec3,
 } from '../../types/design';
-import { buildKinematicGraph } from '../../engine/kinematics';
+import {
+  buildKinematicGraph,
+  computeCabinetDoorBetweenPanels,
+  computeDrawerBetweenPanels,
+  computeHinge180ParallelAlignment,
+  getSocketPanelSpec,
+} from '../../engine/kinematics';
 import {
   ANNOTATION_COLOR_PRESETS,
   resolveMeasureAnnotation,
@@ -54,9 +63,11 @@ const NumInput: React.FC<{
   label: string;
   value: number;
   step?: number;
+  max?: number;
   disabled?: boolean;
   onChange: (v: number) => void;
-}> = ({ label, value, step = 10, disabled, onChange }) => {
+  onExceedMax?: (max: number) => void;
+}> = ({ label, value, step = 10, max, disabled, onChange, onExceedMax }) => {
   const formatVal = (v: number) =>
     String(Number.isFinite(v) ? Math.round(v * 10) / 10 : 0);
 
@@ -73,7 +84,11 @@ const NumInput: React.FC<{
       setDraft(formatVal(value));
       return;
     }
-    const rounded = Math.round(parsed * 10) / 10;
+    let rounded = Math.round(parsed * 10) / 10;
+    if (max !== undefined && rounded > max) {
+      rounded = max;
+      onExceedMax?.(max);
+    }
     const currentRounded = Math.round(value * 10) / 10;
     if (rounded !== currentRounded) {
       onChange(rounded);
@@ -111,8 +126,12 @@ export const RightInspector: React.FC = () => {
   const mode = useDesignStore((s) => s.mode);
   const selectedPartId = useDesignStore((s) => s.selectedPartId);
   const selectedHingeId = useDesignStore((s) => s.selectedHingeId);
+  const selectedProfilePivotId = useDesignStore((s) => s.selectedProfilePivotId);
   const selectedAnnotationId = useDesignStore((s) => s.selectedAnnotationId);
   const hingeAngles = useDesignStore((s) => s.hingeAngles);
+  const profilePivotAngles = useDesignStore((s) => s.profilePivotAngles);
+  const drawerPulls = useDesignStore((s) => s.drawerPulls);
+  const cabinetDoorAngles = useDesignStore((s) => s.cabinetDoorAngles);
 
   const setAnnotateTool = useDesignStore((s) => s.setAnnotateTool);
   const updateAnnotation = useDesignStore((s) => s.updateAnnotation);
@@ -123,10 +142,18 @@ export const RightInspector: React.FC = () => {
   const updatePart = useDesignStore((s) => s.updatePart);
   const updateSeatConfig = useDesignStore((s) => s.updateSeatConfig);
   const updateSlideRailConfig = useDesignStore((s) => s.updateSlideRailConfig);
+  const updateDrawerConfig = useDesignStore((s) => s.updateDrawerConfig);
+  const setDrawerPull = useDesignStore((s) => s.setDrawerPull);
+  const updateCabinetDoorConfig = useDesignStore((s) => s.updateCabinetDoorConfig);
+  const setCabinetDoorAngle = useDesignStore((s) => s.setCabinetDoorAngle);
+  const updateSocket86Config = useDesignStore((s) => s.updateSocket86Config);
+  const updateSinkConfig = useDesignStore((s) => s.updateSinkConfig);
+  const showToast = useDesignStore((s) => s.showToast);
   const setPartGroup = useDesignStore((s) => s.setPartGroup);
   const duplicatePart = useDesignStore((s) => s.duplicatePart);
   const deletePart = useDesignStore((s) => s.deletePart);
   const updateHinge = useDesignStore((s) => s.updateHinge);
+  const setHinge180EdgeSide = useDesignStore((s) => s.setHinge180EdgeSide);
   const setDesignHingeAngle = useDesignStore((s) => s.setDesignHingeAngle);
   const commitHistorySnapshot = useDesignStore((s) => s.commitHistorySnapshot);
   const deleteHinge = useDesignStore((s) => s.deleteHinge);
@@ -136,7 +163,15 @@ export const RightInspector: React.FC = () => {
   const updateVanBounds = useDesignStore((s) => s.updateVanBounds);
   const setHingeAngle = useDesignStore((s) => s.setHingeAngle);
   const resetAssembly = useDesignStore((s) => s.resetAssembly);
+  const selectPart = useDesignStore((s) => s.selectPart);
   const selectHinge = useDesignStore((s) => s.selectHinge);
+  const selectProfilePivot = useDesignStore((s) => s.selectProfilePivot);
+  const updateProfilePivot = useDesignStore((s) => s.updateProfilePivot);
+  const setDesignProfilePivotAngle = useDesignStore(
+    (s) => s.setDesignProfilePivotAngle
+  );
+  const setProfilePivotAngle = useDesignStore((s) => s.setProfilePivotAngle);
+  const deleteProfilePivot = useDesignStore((s) => s.deleteProfilePivot);
 
   const kinematicGraph = useMemo(
     () => buildKinematicGraph(project.parts, project.hinges, project.fasteners),
@@ -145,6 +180,9 @@ export const RightInspector: React.FC = () => {
 
   const selectedPart = project.parts.find((p) => p.id === selectedPartId);
   const selectedHinge = project.hinges.find((h) => h.id === selectedHingeId);
+  const selectedProfilePivot = (project.profilePivots ?? []).find(
+    (pv) => pv.id === selectedProfilePivotId
+  );
 
   const partNameById = (id?: string) =>
     project.parts.find((p) => p.id === id)?.name ?? '未知构件';
@@ -316,11 +354,10 @@ export const RightInspector: React.FC = () => {
               <button
                 key={hex}
                 onClick={() => updateAnnotation(selectedAnn.id, { color: hex })}
-                className={`w-6 h-6 rounded-full border-2 transition ${
-                  selectedAnn.color === hex
+                className={`w-6 h-6 rounded-full border-2 transition ${selectedAnn.color === hex
                     ? 'border-white scale-110'
                     : 'border-slate-700 hover:scale-105'
-                }`}
+                  }`}
                 style={{ backgroundColor: hex }}
                 title={hex}
               />
@@ -482,11 +519,10 @@ export const RightInspector: React.FC = () => {
                     onClick={() =>
                       updateAnnotation(selectedAnn.id, { fontSize: sz })
                     }
-                    className={`py-1 rounded text-xs border transition ${
-                      selectedAnn.fontSize === sz
+                    className={`py-1 rounded text-xs border transition ${selectedAnn.fontSize === sz
                         ? 'bg-sky-600/25 border-sky-400 text-sky-100'
                         : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-                    }`}
+                      }`}
                   >
                     {lbl}
                   </button>
@@ -553,26 +589,43 @@ export const RightInspector: React.FC = () => {
     );
   }
 
-  // === Hinge Inspector ===
+  // === Hinge Inspector (90° & 180°) ===
   if (selectedHinge) {
+    const is180 = selectedHinge.maxAngle === 180;
+    const maxAngle = is180 ? 180 : 90;
     const curAngle =
       mode === 'assembly'
         ? hingeAngles[selectedHinge.id] ?? selectedHinge.designAngle
         : selectedHinge.designAngle;
     const oh = kinematicGraph.orientedHingesById.get(selectedHinge.id);
 
+    const partAObj = project.parts.find((p) => p.id === selectedHinge.partAId);
+    const partBObj = project.parts.find((p) => p.id === selectedHinge.partBId);
+    const parallelInfo =
+      is180 && partAObj && partBObj
+        ? computeHinge180ParallelAlignment(
+            partAObj,
+            partBObj,
+            selectedHinge.edgeSide ?? 1
+          )
+        : null;
+
     return (
       <aside className="w-72 bg-slate-900/95 border-l border-slate-800 p-3.5 overflow-y-auto shrink-0 space-y-4 z-10">
         <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <div className="flex items-center gap-1.5 text-amber-300 font-semibold text-xs">
+          <div
+            className={`flex items-center gap-1.5 font-semibold text-xs ${
+              is180 ? 'text-teal-300' : 'text-amber-300'
+            }`}
+          >
             <RefreshCw className="w-4 h-4" />
-            <span>90° 合页连接件</span>
+            <span>{is180 ? '180° 旋转连接件' : '90° 合页连接件'}</span>
           </div>
           {mode === 'design' && (
             <button
               onClick={() => deleteHinge(selectedHinge.id)}
               className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800"
-              title="删除合页连接件"
+              title="删除连接件"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -613,10 +666,55 @@ export const RightInspector: React.FC = () => {
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">合页开合范围</span>
-              <span className="text-amber-300 font-mono">0° ~ 90°</span>
+              <span className="text-slate-500">旋转开合范围</span>
+              <span
+                className={`font-mono ${
+                  is180 ? 'text-teal-300' : 'text-amber-300'
+                }`}
+              >
+                0° ~ {maxAngle}°
+              </span>
             </div>
           </div>
+
+          {/* 180° Parallel Connector: Choose which of the 2 connecting edges is the rotation center */}
+          {is180 && (
+            <div className="bg-slate-950/80 border border-teal-500/30 rounded-lg p-2.5 space-y-2">
+              <span className="text-[11px] font-medium text-teal-200 block">
+                旋转中心（选择两条连接边之一）
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    [1, parallelInfo?.edgeLabels.pos ?? '连接边 1'],
+                    [-1, parallelInfo?.edgeLabels.neg ?? '连接边 2'],
+                  ] as Array<[1 | -1, string]>
+                ).map(([edge, label]) => {
+                  const active = (selectedHinge.edgeSide ?? 1) === edge;
+                  return (
+                    <button
+                      key={edge}
+                      type="button"
+                      disabled={mode === 'assembly'}
+                      onClick={() => setHinge180EdgeSide(selectedHinge.id, edge)}
+                      className={`px-2 py-1.5 rounded text-[11px] border text-center transition disabled:opacity-50 ${
+                        active
+                          ? 'bg-teal-600/30 border-teal-400 text-teal-100 font-medium'
+                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              {mode === 'assembly' && (
+                <p className="text-[10px] text-slate-500">
+                  连接边切换请在搭建模式下操作。
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Which profile rotates ('A' or 'B') */}
           <div>
@@ -651,25 +749,39 @@ export const RightInspector: React.FC = () => {
           </div>
 
           {/* Angle Control (works in BOTH Design Mode & Assembly Mode!) */}
-          <div className="bg-amber-950/30 border border-amber-500/40 rounded-lg p-3 space-y-2.5">
+          <div
+            className={`rounded-lg p-3 space-y-2.5 border ${
+              is180
+                ? 'bg-teal-950/30 border-teal-500/40'
+                : 'bg-amber-950/30 border-amber-500/40'
+            }`}
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-amber-200">
-                {mode === 'assembly' ? '合页旋转角度' : '合页角度（联动旋转）'}
+              <span
+                className={`text-xs font-medium ${
+                  is180 ? 'text-teal-200' : 'text-amber-200'
+                }`}
+              >
+                {mode === 'assembly' ? '旋转角度' : '旋转角度（联动旋转）'}
               </span>
-              <span className="text-sm font-mono font-bold text-amber-300">
+              <span
+                className={`text-sm font-mono font-bold ${
+                  is180 ? 'text-teal-300' : 'text-amber-300'
+                }`}
+              >
                 {curAngle.toFixed(1)}°
               </span>
             </div>
             {oh?.isLocked ? (
               <p className="text-[11px] text-rose-300">
-                该合页两端已被刚性固定件锁死，无法旋转。
+                该连接件两端已被刚性固定件锁死，无法旋转。
               </p>
             ) : (
               <>
                 <input
                   type="range"
                   min={0}
-                  max={90}
+                  max={maxAngle}
                   step={1}
                   value={curAngle}
                   onPointerDown={() => {
@@ -683,30 +795,38 @@ export const RightInspector: React.FC = () => {
                       setDesignHingeAngle(selectedHinge.id, val, false);
                     }
                   }}
-                  className="w-full accent-amber-500 cursor-pointer"
+                  className={`w-full cursor-pointer ${
+                    is180 ? 'accent-teal-500' : 'accent-amber-500'
+                  }`}
                 />
                 <div className="grid grid-cols-5 gap-1">
-                  {[0, 30, 45, 60, 90].map((preset) => (
-                    <button
-                      key={preset}
-                      onClick={() => {
-                        if (mode === 'assembly') {
-                          setHingeAngle(selectedHinge.id, preset);
-                        } else {
-                          setDesignHingeAngle(selectedHinge.id, preset, true);
-                        }
-                      }}
-                      className="py-1 rounded bg-slate-900 hover:bg-amber-600/40 border border-slate-700 text-[10px] font-mono text-slate-200 transition"
-                    >
-                      {preset}°
-                    </button>
-                  ))}
+                  {(is180 ? [0, 45, 90, 135, 180] : [0, 30, 45, 60, 90]).map(
+                    (preset) => (
+                      <button
+                        key={preset}
+                        onClick={() => {
+                          if (mode === 'assembly') {
+                            setHingeAngle(selectedHinge.id, preset);
+                          } else {
+                            setDesignHingeAngle(selectedHinge.id, preset, true);
+                          }
+                        }}
+                        className={`py-1 rounded bg-slate-900 border border-slate-700 text-[10px] font-mono text-slate-200 transition ${
+                          is180
+                            ? 'hover:bg-teal-600/40'
+                            : 'hover:bg-amber-600/40'
+                        }`}
+                      >
+                        {preset}°
+                      </button>
+                    )
+                  )}
                 </div>
               </>
             )}
           </div>
 
-          {mode === 'design' && (
+          {mode === 'design' && !is180 && (
             <>
               {/* Rotation Axis */}
               <div>
@@ -767,6 +887,259 @@ export const RightInspector: React.FC = () => {
     );
   }
 
+  // === Profile Pivot Inspector ===
+  if (selectedProfilePivot) {
+    const isAssembly = mode === 'assembly';
+    const hostProfile = project.parts.find(
+      (p) => p.id === selectedProfilePivot.partId
+    );
+    const gid = kinematicGraph.partToGroupId.get(selectedProfilePivot.partId);
+    const group = gid ? kinematicGraph.groupsById.get(gid) : undefined;
+    const isLocked = Boolean(group?.isFixedToVan);
+    const currentAngle = isAssembly
+      ? profilePivotAngles[selectedProfilePivot.id] ??
+        selectedProfilePivot.designAngle
+      : selectedProfilePivot.designAngle;
+
+    const secY = hostProfile?.size[1] ?? 30;
+    const secZ = hostProfile?.size[2] ?? 30;
+    const maxSec = Math.max(secY, secZ, 1);
+    const boxW = Math.round((secZ / maxSec) * 96);
+    const boxH = Math.round((secY / maxSec) * 96);
+
+    const anchorNodes: Array<{
+      key: ProfilePivotAnchor;
+      xPct: number;
+      yPct: number;
+    }> = [
+      { key: 'posY-negZ', xPct: 0, yPct: 0 },
+      { key: 'posY-posZ', xPct: 100, yPct: 0 },
+      { key: 'center', xPct: 50, yPct: 50 },
+      { key: 'negY-negZ', xPct: 0, yPct: 100 },
+      { key: 'negY-posZ', xPct: 100, yPct: 100 },
+    ];
+
+    const linkedCount = Math.max(0, (group?.partIds.length ?? 1) - 1);
+
+    return (
+      <aside className="w-72 bg-slate-900/95 border-l border-slate-800 p-3.5 overflow-y-auto shrink-0 space-y-4 z-10">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <div className="flex items-center gap-1.5 text-purple-300 font-semibold text-xs">
+            <RotateCw className="w-3.5 h-3.5" />
+            <span>截面旋转加工件</span>
+          </div>
+          {!isAssembly && (
+            <button
+              onClick={() => deleteProfilePivot(selectedProfilePivot.id)}
+              className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800"
+              title="删除截面旋转加工件"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <span className="text-[10px] text-slate-400">名称</span>
+            <input
+              type="text"
+              disabled={isAssembly}
+              value={selectedProfilePivot.name}
+              onChange={(e) =>
+                updateProfilePivot(selectedProfilePivot.id, {
+                  name: e.target.value,
+                })
+              }
+              className="mt-0.5 w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100 outline-none focus:border-purple-500 disabled:opacity-60"
+            />
+          </div>
+
+          <div className="bg-slate-950/70 rounded p-2.5 border border-slate-800 text-[11px] space-y-1.5">
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-slate-500 shrink-0">关联铝型材</span>
+              <button
+                type="button"
+                onClick={() => selectPart(selectedProfilePivot.partId)}
+                className="text-sky-300 hover:text-sky-200 truncate text-right underline decoration-sky-500/40"
+                title="点击选中该铝型材"
+              >
+                {partNameById(selectedProfilePivot.partId)}
+              </button>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">旋转轴方向</span>
+              <span className="text-slate-200">沿型材长度方向</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">当前支点</span>
+              <span className="text-purple-300 font-mono">
+                {PROFILE_PIVOT_ANCHOR_LABELS[selectedProfilePivot.anchor]}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">联动绑定构件</span>
+              <span className="text-emerald-300 font-mono">{linkedCount} 个</span>
+            </div>
+          </div>
+
+          {/* 2D Cross-Section 5-Point Anchor Selector */}
+          <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-3 space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-slate-300 font-medium">旋转支点（截面四角 / 中心）</span>
+              <span className="text-[10px] font-mono text-slate-500">
+                {Math.round(secY)}×{Math.round(secZ)}
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center py-2">
+              <span className="text-[9px] font-mono text-slate-500 mb-1.5">+Y</span>
+              <div className="flex items-center gap-2">
+                <span className="text-[9px] font-mono text-slate-500">-Z</span>
+                <div
+                  className="relative rounded border-2 border-slate-600 bg-slate-800/70"
+                  style={{ width: `${boxW}px`, height: `${boxH}px` }}
+                >
+                  {/* Crosshair guides */}
+                  <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-slate-700/80 pointer-events-none" />
+                  <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-slate-700/80 pointer-events-none" />
+
+                  {anchorNodes.map((node) => {
+                    const active = selectedProfilePivot.anchor === node.key;
+                    return (
+                      <button
+                        key={node.key}
+                        type="button"
+                        disabled={isAssembly}
+                        onClick={() =>
+                          updateProfilePivot(selectedProfilePivot.id, {
+                            anchor: node.key,
+                          })
+                        }
+                        title={PROFILE_PIVOT_ANCHOR_LABELS[node.key]}
+                        style={{
+                          left: `${node.xPct}%`,
+                          top: `${node.yPct}%`,
+                        }}
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 transition disabled:cursor-not-allowed ${
+                          active
+                            ? 'bg-purple-500 border-white scale-115 shadow-lg shadow-purple-500/50 z-10'
+                            : 'bg-slate-900 border-slate-400 hover:border-purple-300 hover:bg-purple-900/60'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+                <span className="text-[9px] font-mono text-slate-500">+Z</span>
+              </div>
+              <span className="text-[9px] font-mono text-slate-500 mt-1.5">-Y</span>
+            </div>
+
+            {isAssembly && (
+              <p className="text-[10px] text-slate-500 leading-relaxed">
+                支点位置请在搭建模式下切换，装配模式下仅调节旋转角度。
+              </p>
+            )}
+          </div>
+
+          {/* Angle Control (-180° ~ 180°) */}
+          <div className="bg-slate-950/80 border border-purple-500/30 rounded-lg p-3 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-purple-200 font-medium">
+                {isAssembly ? '装配旋转角度' : '旋转角度（联动旋转）'}
+              </span>
+              <span className="font-mono font-semibold text-purple-300">
+                {currentAngle.toFixed(1)}°
+              </span>
+            </div>
+
+            {isLocked ? (
+              <p className="text-[11px] text-rose-400 leading-relaxed">
+                该铝型材所在组件已被标注为「固定到车体」，无法旋转。
+              </p>
+            ) : (
+              <>
+                <input
+                  type="range"
+                  min={-180}
+                  max={180}
+                  step={1}
+                  value={currentAngle}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    if (isAssembly) {
+                      setProfilePivotAngle(selectedProfilePivot.id, val);
+                    } else {
+                      setDesignProfilePivotAngle(
+                        selectedProfilePivot.id,
+                        val,
+                        false
+                      );
+                    }
+                  }}
+                  onMouseUp={() => {
+                    if (!isAssembly) commitHistorySnapshot();
+                  }}
+                  onTouchEnd={() => {
+                    if (!isAssembly) commitHistorySnapshot();
+                  }}
+                  className="w-full accent-purple-500 cursor-pointer"
+                />
+
+                <NumInput
+                  label="精确角度 (°)"
+                  step={1}
+                  max={180}
+                  value={currentAngle}
+                  onChange={(val) => {
+                    if (isAssembly) {
+                      setProfilePivotAngle(selectedProfilePivot.id, val);
+                    } else {
+                      setDesignProfilePivotAngle(
+                        selectedProfilePivot.id,
+                        val,
+                        true
+                      );
+                    }
+                  }}
+                />
+
+                <div className="grid grid-cols-7 gap-1">
+                  {[-180, -90, -45, 0, 45, 90, 180].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        if (isAssembly) {
+                          setProfilePivotAngle(selectedProfilePivot.id, preset);
+                        } else {
+                          setDesignProfilePivotAngle(
+                            selectedProfilePivot.id,
+                            preset,
+                            true
+                          );
+                        }
+                      }}
+                      className="py-1 rounded bg-slate-900 hover:bg-purple-600/40 border border-slate-700 text-[9px] font-mono text-slate-200 transition"
+                    >
+                      {preset}°
+                    </button>
+                  ))}
+                </div>
+
+                <p className="text-[10px] text-slate-400 leading-relaxed">
+                  {isAssembly
+                    ? '装配模式下绕所选截面角/中心自由旋转，刚性绑定的构件会同步联动。'
+                    : '搭建模式下调整角度会实时旋转该铝型材及所有「构件间固定」绑定的构件。'}
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
   // === Part Inspector ===
   if (selectedPart) {
     const isAssembly = mode === 'assembly';
@@ -781,6 +1154,9 @@ export const RightInspector: React.FC = () => {
     const parentHinge = group?.parentHingeId
       ? project.hinges.find((h) => h.id === group.parentHingeId)
       : undefined;
+    const groupProfilePivots = (project.profilePivots ?? []).filter(
+      (pv) => group?.partIds.includes(pv.partId)
+    );
 
     return (
       <aside className="w-72 bg-slate-900/95 border-l border-slate-800 p-3.5 overflow-y-auto shrink-0 space-y-4 z-10">
@@ -799,7 +1175,15 @@ export const RightInspector: React.FC = () => {
                       ? '卫生间属性（百褶浴帘）'
                       : selectedPart.type === 'slide-rail'
                         ? '嵌入式滑轨属性'
-                        : selectedPart.type === 'overhead-bag'
+                        : selectedPart.type === 'drawer'
+                          ? '抽屉属性'
+                          : selectedPart.type === 'cabinet-door'
+                            ? '柜门属性'
+                            : selectedPart.type === 'socket-86'
+                              ? '组合插座属性'
+                              : selectedPart.type === 'sink'
+                                ? '水槽属性（台面开孔）'
+                                : selectedPart.type === 'overhead-bag'
                           ? '吊顶收纳包属性（吸顶）'
                           : '软垫属性'}
           </span>
@@ -847,7 +1231,7 @@ export const RightInspector: React.FC = () => {
             <input
               type="range"
               min={0}
-              max={90}
+              max={parentHinge.maxAngle ?? 90}
               step={1}
               value={hingeAngles[parentHinge.id] ?? parentHinge.designAngle}
               onChange={(e) =>
@@ -855,6 +1239,60 @@ export const RightInspector: React.FC = () => {
               }
               className="w-full accent-amber-500 cursor-pointer"
             />
+          </div>
+        )}
+
+        {/* If controlled by a ProfilePivot in the same rigid group, show quick angle slider */}
+        {groupProfilePivots.length > 0 && (
+          <div className="space-y-2">
+            {groupProfilePivots.map((pv) => {
+              const curAng = isAssembly
+                ? profilePivotAngles[pv.id] ?? pv.designAngle
+                : pv.designAngle;
+              return (
+                <div
+                  key={pv.id}
+                  className="bg-purple-950/30 border border-purple-500/40 rounded-lg p-2.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <button
+                      type="button"
+                      onClick={() => selectProfilePivot(pv.id)}
+                      className="text-purple-200 hover:text-purple-100 truncate text-left underline decoration-purple-500/40"
+                      title="点击进入截面旋转加工件设置"
+                    >
+                      {pv.name} ({PROFILE_PIVOT_ANCHOR_LABELS[pv.anchor]})
+                    </button>
+                    <span className="font-mono font-semibold text-purple-300 shrink-0">
+                      {curAng.toFixed(0)}°
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-180}
+                    max={180}
+                    step={1}
+                    disabled={Boolean(group?.isFixedToVan)}
+                    value={curAng}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      if (isAssembly) {
+                        setProfilePivotAngle(pv.id, val);
+                      } else {
+                        setDesignProfilePivotAngle(pv.id, val, false);
+                      }
+                    }}
+                    onMouseUp={() => {
+                      if (!isAssembly) commitHistorySnapshot();
+                    }}
+                    onTouchEnd={() => {
+                      if (!isAssembly) commitHistorySnapshot();
+                    }}
+                    className="w-full accent-purple-500 cursor-pointer disabled:opacity-40"
+                  />
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -1106,6 +1544,759 @@ export const RightInspector: React.FC = () => {
                 卫生间高度自动锁定为车厢高度（{project.van.height} mm），仅支持调整位置与长宽。
               </p>
             </div>
+          ) : selectedPart.type === 'sink' && selectedPart.sinkConfig ? (
+            (() => {
+              const cfg = selectedPart.sinkConfig;
+              return (
+                <div className="space-y-2.5">
+                  <div className="bg-slate-950/70 rounded p-2 border border-slate-800 text-[11px] flex justify-between">
+                    <span className="text-slate-500">安装水平面板</span>
+                    <span className="text-sky-300 truncate max-w-[140px]">
+                      {partNameById(cfg.hostPanelId)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <NumInput
+                      label="外形宽度 (mm)"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.outerWidth}
+                      onChange={(v) =>
+                        updateSinkConfig(selectedPart.id, {
+                          outerWidth: Math.max(80, v),
+                        })
+                      }
+                    />
+                    <NumInput
+                      label="外形长度 (mm)"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.outerLength}
+                      onChange={(v) =>
+                        updateSinkConfig(selectedPart.id, {
+                          outerLength: Math.max(80, v),
+                        })
+                      }
+                    />
+                    <NumInput
+                      label="开槽宽度 (mm)"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.cutoutWidth}
+                      onChange={(v) =>
+                        updateSinkConfig(selectedPart.id, {
+                          cutoutWidth: Math.max(40, v),
+                        })
+                      }
+                    />
+                    <NumInput
+                      label="开槽长度 (mm)"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.cutoutLength}
+                      onChange={(v) =>
+                        updateSinkConfig(selectedPart.id, {
+                          cutoutLength: Math.max(40, v),
+                        })
+                      }
+                    />
+                    <NumInput
+                      label="整体高度 (mm)"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.height}
+                      onChange={(v) =>
+                        updateSinkConfig(selectedPart.id, {
+                          height: Math.max(40, v),
+                        })
+                      }
+                    />
+                    <div className="flex flex-col justify-end">
+                      <label className="flex items-center gap-1.5 h-[26px] px-2 rounded bg-slate-950 border border-slate-700 text-[11px] text-slate-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          disabled={isAssembly}
+                          checked={cfg.showFaucet}
+                          onChange={(e) =>
+                            updateSinkConfig(selectedPart.id, {
+                              showFaucet: e.target.checked,
+                            })
+                          }
+                          className="accent-cyan-400"
+                        />
+                        绘制水龙头
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Faucet hole side (上视角: 上 / 下 / 左 / 右) */}
+                  <div className="space-y-1">
+                    <span className="text-[10px] text-slate-400 block">
+                      水龙头开孔方向（上视角两角双孔）
+                    </span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(
+                        [
+                          ['top', '上'],
+                          ['bottom', '下'],
+                          ['left', '左'],
+                          ['right', '右'],
+                        ] as const
+                      ).map(([side, label]) => (
+                        <button
+                          key={side}
+                          type="button"
+                          disabled={isAssembly}
+                          onClick={() =>
+                            updateSinkConfig(selectedPart.id, {
+                              faucetSide: side,
+                            })
+                          }
+                          className={`py-1 rounded text-[11px] border transition ${
+                            cfg.faucetSide === side
+                              ? 'bg-cyan-600/30 border-cyan-400 text-cyan-200 font-medium'
+                              : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                          } disabled:opacity-50`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <NumInput
+                      label="板面偏移 U (mm)"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.offsetU}
+                      onChange={(v) =>
+                        updateSinkConfig(selectedPart.id, { offsetU: v })
+                      }
+                    />
+                    <NumInput
+                      label="板面偏移 V (mm)"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.offsetV}
+                      onChange={(v) =>
+                        updateSinkConfig(selectedPart.id, { offsetV: v })
+                      }
+                    />
+                  </div>
+
+                  <p className="text-[10px] text-slate-500">
+                    水槽自动在宿主水平面板上按开槽尺寸开洞，可在面板表面拖动调整位置。
+                  </p>
+                </div>
+              );
+            })()
+          ) : selectedPart.type === 'socket-86' && selectedPart.socket86Config ? (
+            (() => {
+              const cfg = selectedPart.socket86Config;
+              const isVanWall =
+                cfg.hostKind === 'van-left' || cfg.hostKind === 'van-right';
+              const spec = getSocketPanelSpec(cfg);
+              const totalPorts = spec.gbCount + spec.dcCount;
+              return (
+                <div className="space-y-2.5">
+                  <div className="bg-slate-950/70 rounded p-2 border border-slate-800 text-[11px] flex justify-between">
+                    <span className="text-slate-500">安装位置</span>
+                    <span className="text-sky-300 truncate max-w-[140px]">
+                      {cfg.hostKind === 'van-left'
+                        ? '车厢左侧车壁'
+                        : cfg.hostKind === 'van-right'
+                        ? '车厢右侧车壁'
+                        : partNameById(cfg.hostPanelId)}
+                    </span>
+                  </div>
+                  <div className="bg-slate-950/70 rounded px-2 py-1.5 border border-slate-800 text-[11px] space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">面板尺寸</span>
+                      <span className="font-mono text-slate-200">
+                        {spec.panelLength} × {spec.panelHeight} mm
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">开孔尺寸</span>
+                      <span className="font-mono text-slate-400">
+                        {spec.cutoutLength} × {spec.cutoutHeight} mm
+                      </span>
+                    </div>
+                  </div>
+                  {/* Port counts */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div className="bg-slate-950/70 rounded p-1.5 border border-slate-800">
+                      <div className="text-[10px] text-slate-400 mb-1">
+                        国标插口 (5孔)
+                      </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          disabled={
+                            isAssembly ||
+                            spec.gbCount <= 0 ||
+                            (spec.gbCount === 1 && totalPorts <= 1)
+                          }
+                          onClick={() =>
+                            updateSocket86Config(selectedPart.id, {
+                              gbCount: spec.gbCount - 1,
+                            })
+                          }
+                          className="w-6 h-6 rounded bg-slate-900 hover:bg-slate-800 disabled:opacity-35 border border-slate-700 text-xs text-slate-200 transition"
+                        >
+                          -
+                        </button>
+                        <span className="font-mono text-xs text-slate-100">
+                          {spec.gbCount}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isAssembly || spec.gbCount >= 6}
+                          onClick={() =>
+                            updateSocket86Config(selectedPart.id, {
+                              gbCount: spec.gbCount + 1,
+                            })
+                          }
+                          className="w-6 h-6 rounded bg-slate-900 hover:bg-slate-800 disabled:opacity-35 border border-slate-700 text-xs text-slate-200 transition"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    <div className="bg-slate-950/70 rounded p-1.5 border border-slate-800">
+                      <div className="text-[10px] text-slate-400 mb-1">
+                        取电口 (圆孔)
+                      </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          disabled={
+                            isAssembly ||
+                            spec.dcCount <= 0 ||
+                            (spec.dcCount === 1 && totalPorts <= 1)
+                          }
+                          onClick={() =>
+                            updateSocket86Config(selectedPart.id, {
+                              dcCount: spec.dcCount - 1,
+                            })
+                          }
+                          className="w-6 h-6 rounded bg-slate-900 hover:bg-slate-800 disabled:opacity-35 border border-slate-700 text-xs text-slate-200 transition"
+                        >
+                          -
+                        </button>
+                        <span className="font-mono text-xs text-slate-100">
+                          {spec.dcCount}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isAssembly || spec.dcCount >= 6}
+                          onClick={() =>
+                            updateSocket86Config(selectedPart.id, {
+                              dcCount: spec.dcCount + 1,
+                            })
+                          }
+                          className="w-6 h-6 rounded bg-slate-900 hover:bg-slate-800 disabled:opacity-35 border border-slate-700 text-xs text-slate-200 transition"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <NumInput
+                      label={isVanWall ? '前后偏移 Z (mm)' : '板面偏移 U (mm)'}
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.offsetU}
+                      onChange={(v) =>
+                        updateSocket86Config(selectedPart.id, { offsetU: v })
+                      }
+                    />
+                    <NumInput
+                      label={isVanWall ? '上下偏移 Y (mm)' : '板面偏移 V (mm)'}
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.offsetV}
+                      onChange={(v) =>
+                        updateSocket86Config(selectedPart.id, { offsetV: v })
+                      }
+                    />
+                  </div>
+                  {!isAssembly && (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isVanWall
+                            ? updateSocket86Config(selectedPart.id, {
+                                hostKind:
+                                  cfg.hostKind === 'van-left'
+                                    ? 'van-right'
+                                    : 'van-left',
+                              })
+                            : updateSocket86Config(selectedPart.id, {
+                                faceSign: cfg.faceSign === 1 ? -1 : 1,
+                              })
+                        }
+                        className="py-1 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-200 transition"
+                      >
+                        {isVanWall
+                          ? `切换车壁 (${
+                              cfg.hostKind === 'van-left' ? '左侧' : '右侧'
+                            })`
+                          : `安装面 (${cfg.faceSign === 1 ? '正面' : '背面'})`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateSocket86Config(selectedPart.id, {
+                            flipped: !cfg.flipped,
+                          })
+                        }
+                        className="py-1 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-200 transition"
+                      >
+                        翻面 (
+                        {isVanWall
+                          ? cfg.flipped
+                            ? '朝外'
+                            : '朝内'
+                          : cfg.flipped
+                            ? '朝内'
+                            : '朝外'}
+                        )
+                      </button>
+                    </div>
+                  )}
+                  <p className="text-[10px] text-slate-500">
+                    面板长度随国标 5 孔插口与圆孔取电口数量自动调整，可在安装表面拖动或微调位置。
+                  </p>
+                </div>
+              );
+            })()
+          ) : selectedPart.type === 'cabinet-door' && selectedPart.cabinetDoorConfig ? (
+            (() => {
+              const cfg = selectedPart.cabinetDoorConfig;
+              const panelA = project.parts.find((p) => p.id === cfg.panelAId);
+              const panelB = project.parts.find((p) => p.id === cfg.panelBId);
+              const openAngle = cabinetDoorAngles[selectedPart.id] ?? 0;
+              const boundsInfo =
+                panelA && panelB
+                  ? computeCabinetDoorBetweenPanels(panelA, panelB, cfg)
+                  : null;
+              const maxHeight = boundsInfo?.maxHeight ?? cfg.height;
+
+              return (
+                <div className="space-y-2">
+                  <div className="text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded px-2 py-1.5">
+                    <div className="truncate">
+                      安装板材：
+                      <span className="text-sky-300 font-medium">
+                        {panelA?.name ?? '未知'}
+                      </span>{' '}
+                      ↔{' '}
+                      <span className="text-sky-300 font-medium">
+                        {panelB?.name ?? '未知'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Hinge side selector (上 / 下 / 左 / 右) */}
+                  <div className="space-y-1">
+                    <span className="text-[10px] text-slate-400 block">
+                      铰链安装侧
+                    </span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(
+                        [
+                          ['left', '左'],
+                          ['right', '右'],
+                          ['top', '上'],
+                          ['bottom', '下'],
+                        ] as const
+                      ).map(([side, label]) => (
+                        <button
+                          key={side}
+                          type="button"
+                          disabled={isAssembly}
+                          onClick={() =>
+                            updateCabinetDoorConfig(selectedPart.id, {
+                              hingeSide: side,
+                            })
+                          }
+                          className={`py-1 rounded text-[11px] border transition ${
+                            cfg.hingeSide === side
+                              ? 'bg-orange-600/30 border-orange-400 text-orange-200 font-medium'
+                              : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                          } disabled:opacity-50`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <NumInput
+                      label="柜门高度"
+                      step={10}
+                      max={maxHeight}
+                      disabled={isAssembly}
+                      value={cfg.height}
+                      onExceedMax={(m) =>
+                        showToast(
+                          `柜门高度不能超过两块板材的重叠高度（最大 ${m} mm）`,
+                          'warn'
+                        )
+                      }
+                      onChange={(v) =>
+                        updateCabinetDoorConfig(selectedPart.id, {
+                          height: Math.max(40, v),
+                        })
+                      }
+                    />
+                    <NumInput
+                      label="门板厚度"
+                      step={2}
+                      max={40}
+                      disabled={isAssembly}
+                      value={cfg.thickness}
+                      onChange={(v) =>
+                        updateCabinetDoorConfig(selectedPart.id, {
+                          thickness: Math.max(8, v),
+                        })
+                      }
+                    />
+                    <NumInput
+                      label="上下偏移"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.offsetVertical}
+                      onChange={(v) =>
+                        updateCabinetDoorConfig(selectedPart.id, {
+                          offsetVertical: v,
+                        })
+                      }
+                    />
+                    <NumInput
+                      label="前后偏移"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.offsetDepth}
+                      onChange={(v) =>
+                        updateCabinetDoorConfig(selectedPart.id, {
+                          offsetDepth: v,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 items-end">
+                    <NumInput
+                      label="最大开合角 (°)"
+                      step={5}
+                      max={170}
+                      disabled={isAssembly}
+                      value={cfg.maxOpenAngle}
+                      onChange={(v) =>
+                        updateCabinetDoorConfig(selectedPart.id, {
+                          maxOpenAngle: Math.max(10, v),
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      disabled={isAssembly}
+                      onClick={() =>
+                        updateCabinetDoorConfig(selectedPart.id, {
+                          faceSign: cfg.faceSign === 1 ? -1 : 1,
+                        })
+                      }
+                      className="h-[26px] rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-200 transition disabled:opacity-50"
+                    >
+                      朝向切换 ({cfg.faceSign === 1 ? '前侧' : '后侧'})
+                    </button>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-orange-300 font-medium">
+                        开合展开预览
+                      </span>
+                      <span className="font-mono text-slate-300">
+                        {openAngle}° / {cfg.maxOpenAngle}°
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={cfg.maxOpenAngle}
+                      step={1}
+                      value={openAngle}
+                      onChange={(e) =>
+                        setCabinetDoorAngle(
+                          selectedPart.id,
+                          parseFloat(e.target.value)
+                        )
+                      }
+                      className="w-full accent-orange-400"
+                    />
+                    <div className="grid grid-cols-3 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setCabinetDoorAngle(selectedPart.id, 0)}
+                        className="py-1 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-200 transition"
+                      >
+                        关闭 (0°)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCabinetDoorAngle(
+                            selectedPart.id,
+                            Math.min(90, cfg.maxOpenAngle)
+                          )
+                        }
+                        className="py-1 rounded bg-orange-600/20 hover:bg-orange-600/35 border border-orange-500/50 text-[10px] text-orange-200 transition"
+                      >
+                        打开 90°
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCabinetDoorAngle(
+                            selectedPart.id,
+                            cfg.maxOpenAngle
+                          )
+                        }
+                        className="py-1 rounded bg-orange-600/20 hover:bg-orange-600/35 border border-orange-500/50 text-[10px] text-orange-200 transition"
+                      >
+                        最大 ({cfg.maxOpenAngle}°)
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="text-[10px] text-amber-300/80 bg-amber-950/30 border border-amber-500/25 rounded px-2 py-1">
+                    当前两板重叠高度上限：≤ {maxHeight} mm
+                  </p>
+                </div>
+              );
+            })()
+          ) : selectedPart.type === 'drawer' && selectedPart.drawerConfig ? (
+            (() => {
+              const cfg = selectedPart.drawerConfig;
+              const panelA = project.parts.find((p) => p.id === cfg.panelAId);
+              const panelB = project.parts.find((p) => p.id === cfg.panelBId);
+              const pullVal = drawerPulls[selectedPart.id] ?? 0;
+              const isProfileHost =
+                panelA?.type === 'profile' && panelB?.type === 'profile';
+              const boundsInfo =
+                panelA && panelB
+                  ? computeDrawerBetweenPanels(panelA, panelB, cfg)
+                  : null;
+              const maxDepth = boundsInfo?.maxDepth ?? cfg.depth;
+              const maxHeight = boundsInfo?.maxHeight ?? cfg.height;
+
+              return (
+                <div className="space-y-2">
+                  <div className="text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded px-2 py-1.5 space-y-0.5">
+                    <div className="truncate">
+                      {isProfileHost ? '安装型材：' : '安装板材：'}
+                      <span className="text-sky-300 font-medium">
+                        {panelA?.name ?? '未知'}
+                      </span>{' '}
+                      ↔{' '}
+                      <span className="text-sky-300 font-medium">
+                        {panelB?.name ?? '未知'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Has walls toggle */}
+                  <div className="space-y-1">
+                    <span className="text-[10px] text-slate-400 block">
+                      屉墙配置
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isAssembly}
+                        onClick={() =>
+                          updateDrawerConfig(selectedPart.id, { hasWalls: true })
+                        }
+                        className={`py-1 rounded text-[11px] border transition ${
+                          cfg.hasWalls
+                            ? 'bg-sky-600/30 border-sky-400 text-sky-200 font-medium'
+                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                        } disabled:opacity-50`}
+                      >
+                        有屉墙
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isAssembly}
+                        onClick={() =>
+                          updateDrawerConfig(selectedPart.id, { hasWalls: false })
+                        }
+                        className={`py-1 rounded text-[11px] border transition ${
+                          !cfg.hasWalls
+                            ? 'bg-sky-600/30 border-sky-400 text-sky-200 font-medium'
+                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                        } disabled:opacity-50`}
+                      >
+                        无屉墙 (滑轨+底板)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <NumInput
+                      label="抽屉高度(含底板)"
+                      step={10}
+                      max={isProfileHost ? undefined : maxHeight}
+                      disabled={isAssembly}
+                      value={cfg.height}
+                      onExceedMax={
+                        isProfileHost
+                          ? undefined
+                          : (m) =>
+                              showToast(
+                                `抽屉高度不能超过两块板材的重叠高度（最大 ${m} mm）`,
+                                'warn'
+                              )
+                      }
+                      onChange={(v) =>
+                        updateDrawerConfig(selectedPart.id, {
+                          height: Math.max(40, v),
+                        })
+                      }
+                    />
+                    <NumInput
+                      label="抽屉深度"
+                      step={10}
+                      max={isProfileHost ? undefined : maxDepth}
+                      disabled={isAssembly}
+                      value={cfg.depth}
+                      onExceedMax={
+                        isProfileHost
+                          ? undefined
+                          : (m) =>
+                              showToast(
+                                `抽屉深度不能超过两块板材的重叠深度（最大 ${m} mm）`,
+                                'warn'
+                              )
+                      }
+                      onChange={(v) =>
+                        updateDrawerConfig(selectedPart.id, {
+                          depth: Math.max(80, v),
+                        })
+                      }
+                    />
+                    <NumInput
+                      label="前后偏移"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.offsetPull}
+                      onChange={(v) =>
+                        updateDrawerConfig(selectedPart.id, { offsetPull: v })
+                      }
+                    />
+                    <NumInput
+                      label="上下偏移"
+                      step={10}
+                      disabled={isAssembly}
+                      value={cfg.offsetVertical}
+                      onChange={(v) =>
+                        updateDrawerConfig(selectedPart.id, { offsetVertical: v })
+                      }
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 items-end">
+                    <NumInput
+                      label="拉出行程 (mm)"
+                      step={20}
+                      disabled={isAssembly}
+                      value={cfg.pullTravel}
+                      onChange={(v) =>
+                        updateDrawerConfig(selectedPart.id, {
+                          pullTravel: Math.max(0, v),
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      disabled={isAssembly}
+                      onClick={() =>
+                        updateDrawerConfig(selectedPart.id, {
+                          pullSign: cfg.pullSign === 1 ? -1 : 1,
+                        })
+                      }
+                      className="h-[26px] rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-200 transition disabled:opacity-50"
+                    >
+                      抽拉方向 ({cfg.pullSign === 1 ? '正向' : '反向'})
+                    </button>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-amber-300 font-medium">
+                        抽拉展开预览
+                      </span>
+                      <span className="font-mono text-slate-300">
+                        {pullVal} / {cfg.pullTravel} mm
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={cfg.pullTravel}
+                      step={5}
+                      value={pullVal}
+                      onChange={(e) =>
+                        setDrawerPull(
+                          selectedPart.id,
+                          parseFloat(e.target.value)
+                        )
+                      }
+                      className="w-full accent-amber-400"
+                    />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setDrawerPull(selectedPart.id, 0)}
+                        className="py-1 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-200 transition"
+                      >
+                        推入闭合 (0)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDrawerPull(selectedPart.id, cfg.pullTravel)
+                        }
+                        className="py-1 rounded bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/50 text-[10px] text-amber-200 transition"
+                      >
+                        完全拉出 ({cfg.pullTravel})
+                      </button>
+                    </div>
+                  </div>
+
+                  {isProfileHost ? (
+                    <p className="text-[10px] text-sky-300/80 bg-sky-950/30 border border-sky-500/25 rounded px-2 py-1">
+                      抽屉宽度自动贴合两根横向平行铝型材内侧间距，高度与深度可手动自由输入。
+                    </p>
+                  ) : (
+                    <p className="text-[10px] text-amber-300/80 bg-amber-950/30 border border-amber-500/25 rounded px-2 py-1">
+                      当前两板重叠空间上限：深度 ≤ {maxDepth} mm · 高度 ≤ {maxHeight} mm（不支持超过板材重叠范围）
+                    </p>
+                  )}
+                  <p className="text-[10px] text-slate-500">
+                    抽屉宽度自动贴合两块板材内侧间距，支持在两板重叠区域内拖动或微调位置。
+                  </p>
+                </div>
+              );
+            })()
           ) : selectedPart.type === 'slide-rail' && selectedPart.slideRailConfig ? (
             (() => {
               const cfg = selectedPart.slideRailConfig;
@@ -1207,8 +2398,12 @@ export const RightInspector: React.FC = () => {
           )}
         </div>
 
-        {/* Position & Rotation (hidden for slide-rail, which uses panel-embedded U/V position) */}
-        {selectedPart.type !== 'slide-rail' && (
+        {/* Position & Rotation (hidden for host-constrained parts) */}
+        {selectedPart.type !== 'slide-rail' &&
+          selectedPart.type !== 'socket-86' &&
+          selectedPart.type !== 'sink' &&
+          selectedPart.type !== 'drawer' &&
+          selectedPart.type !== 'cabinet-door' && (
           <div className="space-y-2">
             <span className="text-[11px] font-semibold text-slate-300 block">
               中心位置 (mm)
@@ -1400,7 +2595,7 @@ export const RightInspector: React.FC = () => {
                     <input
                       type="range"
                       min={0}
-                      max={90}
+                      max={h.maxAngle ?? 90}
                       step={1}
                       disabled={oh?.isLocked}
                       value={ang}
@@ -1408,6 +2603,51 @@ export const RightInspector: React.FC = () => {
                         setHingeAngle(h.id, parseFloat(e.target.value))
                       }
                       className="w-full accent-amber-500 cursor-pointer disabled:opacity-40"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Profile Pivots Quick Control in Assembly Mode */}
+          {(project.profilePivots ?? []).length > 0 && (
+            <div className="pt-2 border-t border-slate-800/80 space-y-2">
+              <span className="text-xs font-semibold text-purple-300 block">
+                截面旋转加工件快捷控制
+              </span>
+              {(project.profilePivots ?? []).map((pv) => {
+                const ang = profilePivotAngles[pv.id] ?? pv.designAngle;
+                const gid = kinematicGraph.partToGroupId.get(pv.partId);
+                const group = gid ? kinematicGraph.groupsById.get(gid) : undefined;
+                const isLocked = Boolean(group?.isFixedToVan);
+                return (
+                  <div
+                    key={pv.id}
+                    className="bg-slate-950/80 border border-slate-800 rounded p-2.5 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <button
+                        onClick={() => selectProfilePivot(pv.id)}
+                        className="text-slate-200 hover:text-purple-300 truncate text-left"
+                      >
+                        {pv.name}
+                      </button>
+                      <span className="font-mono text-purple-300 font-semibold">
+                        {ang.toFixed(0)}°
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-180}
+                      max={180}
+                      step={1}
+                      disabled={isLocked}
+                      value={ang}
+                      onChange={(e) =>
+                        setProfilePivotAngle(pv.id, parseFloat(e.target.value))
+                      }
+                      className="w-full accent-purple-500 cursor-pointer disabled:opacity-40"
                     />
                   </div>
                 );
@@ -1430,7 +2670,7 @@ export const RightInspector: React.FC = () => {
               onChange={(e) => updateVanBounds({ visible: e.target.checked })}
               className="accent-sky-500"
             />
-            显示
+            显示框架
           </label>
         </div>
 
@@ -1456,9 +2696,22 @@ export const RightInspector: React.FC = () => {
         </div>
 
         <div className="pt-1 border-t border-slate-800/80 space-y-1.5">
-          <span className="block text-[11px] font-medium text-sky-300/90">
-            后轮毂包 (mm)
-          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-sky-300/90">
+              后轮毂包 (mm)
+            </span>
+            <label className="flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={project.van.wheelArchVisible ?? true}
+                onChange={(e) =>
+                  updateVanBounds({ wheelArchVisible: e.target.checked })
+                }
+                className="accent-sky-500"
+              />
+              显示
+            </label>
+          </div>
           <div className="grid grid-cols-2 gap-1.5">
             <NumInput
               label="后端到尾门距离"
@@ -1469,11 +2722,19 @@ export const RightInspector: React.FC = () => {
               }
             />
             <NumInput
-              label="轮毂包长度"
+              label="轮毂包长度(下)"
               step={10}
               value={project.van.wheelArchLength}
               onChange={(v) =>
                 updateVanBounds({ wheelArchLength: Math.max(0, v) })
+              }
+            />
+            <NumInput
+              label="上方长度"
+              step={10}
+              value={project.van.wheelArchTopLength}
+              onChange={(v) =>
+                updateVanBounds({ wheelArchTopLength: Math.max(0, v) })
               }
             />
             <NumInput

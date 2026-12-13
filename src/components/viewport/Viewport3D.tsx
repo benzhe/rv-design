@@ -15,9 +15,11 @@ import { useDesignStore } from '../../store/useDesignStore';
 import {
   buildKinematicGraph,
   clamp,
-  getAxisVector,
   getConnectedAssemblyPartIds,
+  getHinge180EndPointsDesignMm,
+  getHingeDesignAxis,
   getHingeDesignPivotMm,
+  getProfilePivotWorldPoseMm,
   radToDeg,
   solveForwardKinematics,
 } from '../../engine/kinematics';
@@ -27,6 +29,7 @@ import { computeShortestDistanceMm } from '../../engine/measure';
 import { VanReferenceBox } from './VanReferenceBox';
 import { PartMesh } from './PartMesh';
 import { HingeVisual } from './HingeVisual';
+import { ProfilePivotVisual } from './ProfilePivotVisual';
 import { FastenerBadges } from './FastenerBadges';
 import { ProfileDrawTool } from './ProfileDrawTool';
 import { ProfileEndHandles } from './ProfileEndHandles';
@@ -58,6 +61,7 @@ function drawRoundedRect(
 type AssemblyDragState = {
   hingeId: string;
   sign: 1 | -1;
+  maxAngle: number;
   pivotM: THREE.Vector3;
   axisWorld: THREE.Vector3;
   startAngle: number;
@@ -122,16 +126,21 @@ const SceneContent: React.FC = () => {
   const enablePartSnap = useDesignStore((s) => s.enablePartSnap);
   const selectedPartId = useDesignStore((s) => s.selectedPartId);
   const selectedHingeId = useDesignStore((s) => s.selectedHingeId);
+  const selectedProfilePivotId = useDesignStore((s) => s.selectedProfilePivotId);
   const pendingFirstPartId = useDesignStore((s) => s.pendingFirstPartId);
   const pendingMeasureTarget = useDesignStore((s) => s.pendingMeasureTarget);
   const measurePair = useDesignStore((s) => s.measurePair);
   const showFasteners = useDesignStore((s) => s.showFasteners);
   const showHinges = useDesignStore((s) => s.showHinges);
   const hingeAngles = useDesignStore((s) => s.hingeAngles);
+  const profilePivotAngles = useDesignStore((s) => s.profilePivotAngles);
+  const drawerPulls = useDesignStore((s) => s.drawerPulls);
+  const cabinetDoorAngles = useDesignStore((s) => s.cabinetDoorAngles);
   const isDraggingAssembly = useDesignStore((s) => s.isDraggingAssembly);
 
   const selectPart = useDesignStore((s) => s.selectPart);
   const selectHinge = useDesignStore((s) => s.selectHinge);
+  const selectProfilePivot = useDesignStore((s) => s.selectProfilePivot);
   const handlePartClickInDesign = useDesignStore(
     (s) => s.handlePartClickInDesign
   );
@@ -157,13 +166,38 @@ const SceneContent: React.FC = () => {
   // Solve FK in assembly mode
   const solvedAssembly = useMemo(() => {
     if (mode !== 'assembly') return null;
-    return solveForwardKinematics(kinematicGraph, project.parts, hingeAngles);
-  }, [mode, kinematicGraph, project.parts, hingeAngles]);
+    return solveForwardKinematics(
+      kinematicGraph,
+      project.parts,
+      hingeAngles,
+      project.profilePivots ?? [],
+      profilePivotAngles
+    );
+  }, [
+    mode,
+    kinematicGraph,
+    project.parts,
+    hingeAngles,
+    project.profilePivots,
+    profilePivotAngles,
+  ]);
 
   // Parts map for design-mode hinge pivots
   const partsById = useMemo(() => {
     const m = new Map<string, (typeof project.parts)[number]>();
     for (const p of project.parts) m.set(p.id, p);
+    return m;
+  }, [project.parts]);
+
+  const sinksByHostId = useMemo(() => {
+    const m = new Map<string, NonNullable<(typeof project.parts)[number]['sinkConfig']>[]>();
+    for (const p of project.parts) {
+      if (p.type === 'sink' && p.visible && p.sinkConfig) {
+        const list = m.get(p.sinkConfig.hostPanelId) ?? [];
+        list.push(p.sinkConfig);
+        m.set(p.sinkConfig.hostPanelId, list);
+      }
+    }
     return m;
   }, [project.parts]);
 
@@ -222,7 +256,7 @@ const SceneContent: React.FC = () => {
             const nextAngle = clamp(
               drag.startAngle + deltaDeg * drag.sign,
               0,
-              90
+              drag.maxAngle
             );
             setHingeAngle(drag.hingeId, nextAngle);
           }
@@ -251,7 +285,7 @@ const SceneContent: React.FC = () => {
           const nextAngle = clamp(
             drag.startAngle + deltaDeg * drag.sign,
             0,
-            90
+            drag.maxAngle
           );
           setHingeAngle(drag.hingeId, nextAngle);
         }
@@ -310,6 +344,7 @@ const SceneContent: React.FC = () => {
     assemblyDragRef.current = {
       hingeId: oh.hinge.id,
       sign: oh.sign,
+      maxAngle: oh.hinge.maxAngle ?? 90,
       pivotM: hp.pivotWorldMm.clone().multiplyScalar(MM_TO_M),
       axisWorld: hp.axisWorld.clone().normalize(),
       startAngle: hp.currentAngle,
@@ -608,6 +643,24 @@ const SceneContent: React.FC = () => {
             }
             isFixedToVan={Boolean(group?.isFixedToVan)}
             hasParentHinge={Boolean(group?.parentHingeId)}
+            drawerPullMm={
+              part.type === 'drawer' ? drawerPulls[part.id] ?? 0 : 0
+            }
+            cabinetDoorAngleDeg={
+              part.type === 'cabinet-door'
+                ? cabinetDoorAngles[part.id] ?? 0
+                : 0
+            }
+            drawerHostPanel={
+              part.type === 'drawer' && part.drawerConfig
+                ? partsById.get(part.drawerConfig.panelAId)
+                : part.type === 'cabinet-door' && part.cabinetDoorConfig
+                ? partsById.get(part.cabinetDoorConfig.panelAId)
+                : undefined
+            }
+            hostedSinks={
+              part.type === 'panel' ? sinksByHostId.get(part.id) : undefined
+            }
             onDesignClick={(pid) => {
               if (activeTool === 'add-profile') return;
               handlePartClickInDesign(pid);
@@ -643,7 +696,11 @@ const SceneContent: React.FC = () => {
         <TransformControls
           object={selectedObject}
           mode={
-            partsById.get(selectedPartId)?.type === 'slide-rail'
+            partsById.get(selectedPartId)?.type === 'slide-rail' ||
+            partsById.get(selectedPartId)?.type === 'socket-86' ||
+            partsById.get(selectedPartId)?.type === 'sink' ||
+            partsById.get(selectedPartId)?.type === 'drawer' ||
+            partsById.get(selectedPartId)?.type === 'cabinet-door'
               ? 'translate'
               : gizmoMode
           }
@@ -672,7 +729,13 @@ const SceneContent: React.FC = () => {
               p.z * M_TO_MM,
             ];
 
-            if (curPart?.type === 'slide-rail') {
+            if (
+              curPart?.type === 'slide-rail' ||
+              curPart?.type === 'socket-86' ||
+              curPart?.type === 'sink' ||
+              curPart?.type === 'drawer' ||
+              curPart?.type === 'cabinet-door'
+            ) {
               updatePart(selectedPartId, { position: rawPosMm }, false, false);
               const clamped = useDesignStore
                 .getState()
@@ -809,6 +872,10 @@ const SceneContent: React.FC = () => {
       {/* 90° Hinges */}
       {showHinges &&
         project.hinges.map((hinge) => {
+          const partA = partsById.get(hinge.partAId);
+          const partB = partsById.get(hinge.partBId);
+          if (!partA?.visible || !partB?.visible) return null;
+
           if (mode === 'assembly' && solvedAssembly) {
             const hp = solvedAssembly.hingePoses.get(hinge.id);
             if (!hp) return null;
@@ -818,6 +885,7 @@ const SceneContent: React.FC = () => {
                 hinge={hinge}
                 pivotWorldMm={hp.pivotWorldMm}
                 axisWorld={hp.axisWorld}
+                endPointsWorldMm={hp.endPointsWorldMm}
                 currentAngle={hp.currentAngle}
                 isSelected={selectedHingeId === hinge.id}
                 isLocked={hp.isLocked}
@@ -828,7 +896,8 @@ const SceneContent: React.FC = () => {
           }
 
           const pivotMm = getHingeDesignPivotMm(hinge, partsById);
-          const axisVec = getAxisVector(hinge.axis, hinge.direction ?? 1);
+          const axisVec = getHingeDesignAxis(hinge, partsById);
+          const endPointsMm = getHinge180EndPointsDesignMm(hinge, partsById);
           const oh = kinematicGraph.orientedHingesById.get(hinge.id);
           return (
             <HingeVisual
@@ -836,11 +905,60 @@ const SceneContent: React.FC = () => {
               hinge={hinge}
               pivotWorldMm={pivotMm}
               axisWorld={axisVec}
+              endPointsWorldMm={endPointsMm}
               currentAngle={hinge.designAngle}
               isSelected={selectedHingeId === hinge.id}
               isLocked={Boolean(oh?.isLocked)}
               mode={mode}
               onSelect={selectHinge}
+            />
+          );
+        })}
+
+      {/* Aluminum Profile Cross-Section Pivots (截面旋转加工件) */}
+      {showHinges &&
+        (project.profilePivots ?? []).map((pivot) => {
+          const part = partsById.get(pivot.partId);
+          if (!part || !part.visible) return null;
+
+          if (mode === 'assembly' && solvedAssembly) {
+            const pp = solvedAssembly.profilePivotPoses.get(pivot.id);
+            if (!pp) return null;
+            return (
+              <ProfilePivotVisual
+                key={pivot.id}
+                pivot={pivot}
+                pivotWorldMm={pp.pivotWorldMm}
+                axisWorld={pp.axisWorld}
+                startWorldMm={pp.startWorldMm}
+                endWorldMm={pp.endWorldMm}
+                lengthMm={pp.lengthMm}
+                currentAngle={pp.currentAngle}
+                isSelected={selectedProfilePivotId === pivot.id}
+                isLocked={pp.isLocked}
+                mode={mode}
+                onSelect={selectProfilePivot}
+              />
+            );
+          }
+
+          const pose = getProfilePivotWorldPoseMm(pivot, part);
+          const gid = kinematicGraph.partToGroupId.get(part.id);
+          const group = gid ? kinematicGraph.groupsById.get(gid) : undefined;
+          return (
+            <ProfilePivotVisual
+              key={pivot.id}
+              pivot={pivot}
+              pivotWorldMm={pose.pivotWorldMm}
+              axisWorld={pose.axisWorld}
+              startWorldMm={pose.startWorldMm}
+              endWorldMm={pose.endWorldMm}
+              lengthMm={pose.lengthMm}
+              currentAngle={pivot.designAngle}
+              isSelected={selectedProfilePivotId === pivot.id}
+              isLocked={Boolean(group?.isFixedToVan)}
+              mode={mode}
+              onSelect={selectProfilePivot}
             />
           );
         })}

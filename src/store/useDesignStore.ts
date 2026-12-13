@@ -7,8 +7,10 @@ import {
   AppMode,
   AxisKey,
   CameraViewPreset,
+  CabinetDoorConfig,
   computeSeatBoundingSizeMm,
   DesignTool,
+  DrawerConfig,
   FastenerAnnotation,
   Hinge90,
   MeasureAnnotation,
@@ -17,11 +19,14 @@ import {
   PartGroup,
   PartType,
   PROFILE_SECTION_SIZE,
+  ProfilePivot,
   ProfileSection,
   ProjectData,
   ScreenshotAction,
   SeatConfig,
+  SinkConfig,
   SlideRailConfig,
+  Socket86Config,
   TextAnnotation,
   TransformGizmoMode,
   VanBounds,
@@ -35,16 +40,30 @@ import {
 } from '../data/presets';
 import {
   applyRigidDeltaToPart,
+  areProfilesHorizontalParallel,
   buildKinematicGraph,
   clamp,
+  computeCabinetDoorBetweenPanels,
+  computeDrawerBetweenPanels,
   computeEmbeddedSlideRailPose,
+  computeHinge180ParallelAlignment,
   computeHinge90Alignment,
+  computeMountedSinkPose,
+  computeMountedSocket86OnVanWall,
+  computeMountedSocket86Pose,
   degToRad,
   detectPanelThicknessAxis,
   getConnectedAssemblyPartIds,
   getPanelPlanarAxes,
   getPartDesignMatrixMm,
+  getProfilePivotWorldPoseMm,
+  isHorizontalPanel,
+  projectWorldPosToCabinetDoorOffsets,
+  projectWorldPosToDrawerOffsets,
+  projectWorldPosToSinkOffsets,
   projectWorldPosToSlideRailOffsets,
+  projectWorldPosToSocket86Offsets,
+  projectWorldPosToSocket86VanOffsets,
   rotateHingeAxisByDelta,
 } from '../engine/kinematics';
 import { computeProfileTransformFromPoints } from '../engine/snapping';
@@ -65,14 +84,27 @@ function normalizeProjectHinges(project: ProjectData): ProjectData {
       ...project.van,
     },
     groups: Array.isArray(project.groups) ? project.groups : [],
-    hinges: (project.hinges || []).map((h) => ({
-      ...h,
-      rotatingPart: h.rotatingPart === 'A' ? 'A' : 'B',
-      direction: h.direction === -1 ? -1 : 1,
-      minAngle: 0,
-      maxAngle: 90,
-      designAngle: clamp(h.designAngle ?? 0, 0, 90),
-    })),
+    profilePivots: Array.isArray(project.profilePivots)
+      ? project.profilePivots.map((pv) => ({
+          ...pv,
+          anchor: pv.anchor ?? 'center',
+          designAngle: clamp(pv.designAngle ?? 0, -180, 180),
+        }))
+      : [],
+    hinges: (project.hinges || []).map((h) => {
+      const is180 = h.hingeKind === '180' || h.maxAngle === 180;
+      const maxAngle: 90 | 180 = is180 ? 180 : 90;
+      return {
+        ...h,
+        hingeKind: is180 ? '180' : '90',
+        rotatingPart: h.rotatingPart === 'A' ? 'A' : 'B',
+        direction: h.direction === -1 ? -1 : 1,
+        edgeSide: is180 ? (h.edgeSide === -1 ? -1 : 1) : h.edgeSide,
+        minAngle: 0,
+        maxAngle,
+        designAngle: clamp(h.designAngle ?? 0, 0, maxAngle),
+      };
+    }),
   };
 }
 
@@ -125,6 +157,7 @@ export interface DesignStore {
 
   selectedPartId: string | null;
   selectedHingeId: string | null;
+  selectedProfilePivotId: string | null;
 
   showFasteners: boolean;
   showHinges: boolean;
@@ -132,8 +165,11 @@ export interface DesignStore {
   cameraPreset: CameraViewPreset;
   cameraPresetTick: number;
 
-  // Assembly mode state (only 90° hinge angles)
+  // Assembly mode state (90° hinge angles, profile pivot angles, drawer pull offsets & cabinet door angles)
   hingeAngles: Record<string, number>;
+  profilePivotAngles: Record<string, number>;
+  drawerPulls: Record<string, number>;
+  cabinetDoorAngles: Record<string, number>;
   isDraggingAssembly: boolean;
 
   // Annotate mode state (isolated to annotate mode)
@@ -165,6 +201,7 @@ export interface DesignStore {
 
   selectPart: (id: string | null) => void;
   selectHinge: (id: string | null) => void;
+  selectProfilePivot: (id: string | null) => void;
 
   // Project mutations (with undo history)
   setProjectName: (name: string) => void;
@@ -184,6 +221,33 @@ export interface DesignStore {
     patch: Partial<SlideRailConfig>,
     pushHistory?: boolean
   ) => void;
+  addDrawerBetween: (panelAId: string, panelBId: string) => string | null;
+  updateDrawerConfig: (
+    id: string,
+    patch: Partial<DrawerConfig>,
+    pushHistory?: boolean
+  ) => void;
+  setDrawerPull: (drawerId: string, pullMm: number) => void;
+  addCabinetDoorBetween: (panelAId: string, panelBId: string) => string | null;
+  updateCabinetDoorConfig: (
+    id: string,
+    patch: Partial<CabinetDoorConfig>,
+    pushHistory?: boolean
+  ) => void;
+  setCabinetDoorAngle: (doorId: string, angleDeg: number) => void;
+  addSocket86OnPanel: (hostPanelId: string) => string | null;
+  addSocket86OnVanWall: (side: 'van-left' | 'van-right') => string;
+  updateSocket86Config: (
+    id: string,
+    patch: Partial<Socket86Config>,
+    pushHistory?: boolean
+  ) => void;
+  addSinkOnPanel: (hostPanelId: string) => string | null;
+  updateSinkConfig: (
+    id: string,
+    patch: Partial<SinkConfig>,
+    pushHistory?: boolean
+  ) => void;
   commitHistorySnapshot: () => void;
   duplicatePart: (id: string) => void;
   deletePart: (id: string) => void;
@@ -199,6 +263,8 @@ export interface DesignStore {
   handlePartClickInDesign: (partId: string) => void;
 
   addHingeBetween: (partAId: string, partBId: string) => void;
+  addHinge180Between: (partAId: string, partBId: string) => boolean;
+  setHinge180EdgeSide: (hingeId: string, edgeSide: 1 | -1) => void;
   updateHinge: (id: string, patch: Partial<Hinge90>) => void;
   setDesignHingeAngle: (
     hingeId: string,
@@ -206,6 +272,16 @@ export interface DesignStore {
     pushHistory?: boolean
   ) => void;
   deleteHinge: (id: string) => void;
+
+  addProfilePivot: (partId: string) => void;
+  updateProfilePivot: (id: string, patch: Partial<ProfilePivot>) => void;
+  setDesignProfilePivotAngle: (
+    pivotId: string,
+    angle: number,
+    pushHistory?: boolean
+  ) => void;
+  deleteProfilePivot: (id: string) => void;
+  setProfilePivotAngle: (pivotId: string, angle: number) => void;
 
   addFastenerVan: (partAId: string, label?: string) => void;
   addFastenerLink: (partAId: string, partBId: string, label?: string) => void;
@@ -263,6 +339,17 @@ export const useDesignStore = create<DesignStore>((set, get) => {
   }
   let designHingeBase: DesignHingeBase | null = null;
 
+  interface DesignPivotBase {
+    pivotId: string;
+    projectRef: ProjectData;
+    baseAngle: number;
+    pivotDesignMm: THREE.Vector3;
+    axisDesign: THREE.Vector3;
+    partPoses: Map<string, { position: Vec3; rotation: Vec3 }>;
+    downstreamHinges: Map<string, { axis: AxisKey; direction: 1 | -1 }>;
+  }
+  let designPivotBase: DesignPivotBase | null = null;
+
   const pushAndMutate = (mutator: (draft: ProjectData) => void) => {
     const prev = get().project;
     const next = cloneProject(prev);
@@ -290,6 +377,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
 
     selectedPartId: null,
     selectedHingeId: null,
+    selectedProfilePivotId: null,
 
     showFasteners: true,
     showHinges: true,
@@ -298,6 +386,9 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     cameraPresetTick: 0,
 
     hingeAngles: {},
+    profilePivotAngles: {},
+    drawerPulls: {},
+    cabinetDoorAngles: {},
     isDraggingAssembly: false,
 
     annotateTool: 'select',
@@ -321,10 +412,14 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     setMode: (mode) => {
       if (mode === get().mode) return;
       if (mode === 'assembly') {
-        // Initialize hingeAngles from designAngle
+        // Initialize hingeAngles & profilePivotAngles from designAngle
         const angles: Record<string, number> = {};
         for (const h of get().project.hinges) {
           angles[h.id] = h.designAngle;
+        }
+        const pivotAngles: Record<string, number> = {};
+        for (const pv of get().project.profilePivots ?? []) {
+          pivotAngles[pv.id] = pv.designAngle;
         }
         set({
           mode: 'assembly',
@@ -333,12 +428,13 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           pendingMeasureTarget: null,
           profileDrawStartMm: null,
           hingeAngles: angles,
+          profilePivotAngles: pivotAngles,
           isDraggingAssembly: false,
           annotateTool: 'select',
           selectedAnnotationId: null,
           pendingAnnotateMeasureTarget: null,
         });
-        get().showToast('已进入装配模式：可拖动带有 90° 合页的铝型材调整旋转角度', 'info');
+        get().showToast('已进入装配模式：可调整合页与截面旋转加工件角度进行联动仿真', 'info');
       } else if (mode === 'annotate') {
         set({
           mode: 'annotate',
@@ -349,7 +445,9 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           profileDrawStartMm: null,
           selectedPartId: null,
           selectedHingeId: null,
+          selectedProfilePivotId: null,
           hingeAngles: {},
+          profilePivotAngles: {},
           isDraggingAssembly: false,
           annotateTool: 'select',
           pendingAnnotateMeasureTarget: null,
@@ -359,6 +457,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         set({
           mode: 'design',
           hingeAngles: {},
+          profilePivotAngles: {},
           isDraggingAssembly: false,
           annotateTool: 'select',
           selectedAnnotationId: null,
@@ -380,10 +479,34 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         get().showToast('量尺工具：请依次选择两个构件或车身六个面计算最短距离', 'info');
       } else if (tool === 'add-slide-rail') {
         get().showToast('滑轨工具：请点击一块「板材」以将滑轨嵌入安装到该板材上', 'info');
+      } else if (tool === 'add-drawer') {
+        get().showToast(
+          '抽屉工具：请依次点击两块「板材」或两根「横向平行铝型材」',
+          'info'
+        );
+      } else if (tool === 'add-cabinet-door') {
+        get().showToast('柜门工具：请依次点击两块「板材」将柜门安装在两板中间', 'info');
+      } else if (tool === 'add-socket-86') {
+        get().showToast(
+          '插座工具：请点击一块「板材」或车厢「左/右侧车壁」以安装标准 86 型插座',
+          'info'
+        );
+      } else if (tool === 'add-sink') {
+        get().showToast(
+          '水槽工具：请点击一块「水平面板」以开孔安装水槽',
+          'info'
+        );
       } else if (tool === 'add-profile') {
         get().showToast('点击场景或构件端点选定铝型材起始点（支持吸附）', 'info');
       } else if (tool === 'add-hinge') {
         get().showToast('请依次点击两根「铝型材」以添加 90° 合页连接件', 'info');
+      } else if (tool === 'add-hinge-180') {
+        get().showToast(
+          '请依次点击两根「并行」的铝型材以添加 180° 旋转连接件',
+          'info'
+        );
+      } else if (tool === 'add-profile-pivot') {
+        get().showToast('请点击一根「铝型材」以添加截面旋转加工件', 'info');
       } else if (tool === 'add-fastener-van') {
         get().showToast('请点击需要「固定到车体」的构件（装配模式下将锁死）', 'info');
       } else if (tool === 'add-fastener-link') {
@@ -501,8 +624,12 @@ export const useDesignStore = create<DesignStore>((set, get) => {
 
     setIsDraggingAssembly: (isDraggingAssembly) => set({ isDraggingAssembly }),
 
-    selectPart: (id) => set({ selectedPartId: id, selectedHingeId: null }),
-    selectHinge: (id) => set({ selectedHingeId: id, selectedPartId: null }),
+    selectPart: (id) =>
+      set({ selectedPartId: id, selectedHingeId: null, selectedProfilePivotId: null }),
+    selectHinge: (id) =>
+      set({ selectedHingeId: id, selectedPartId: null, selectedProfilePivotId: null }),
+    selectProfilePivot: (id) =>
+      set({ selectedProfilePivotId: id, selectedPartId: null, selectedHingeId: null }),
 
     setProjectName: (name) => {
       pushAndMutate((draft) => {
@@ -525,6 +652,24 @@ export const useDesignStore = create<DesignStore>((set, get) => {
                 p.position[2],
               ];
             }
+          }
+        }
+        // Sync any 86-type sockets mounted on van side walls
+        for (const p of draft.parts) {
+          if (
+            p.type === 'socket-86' &&
+            p.socket86Config &&
+            (p.socket86Config.hostKind === 'van-left' ||
+              p.socket86Config.hostKind === 'van-right')
+          ) {
+            const solved = computeMountedSocket86OnVanWall(
+              draft.van,
+              p.socket86Config
+            );
+            p.socket86Config = solved.config;
+            p.position = solved.position;
+            p.rotation = solved.rotation;
+            p.size = solved.size;
           }
         }
       });
@@ -654,6 +799,147 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         const target = draft.parts.find((p) => p.id === id);
         if (!target) return;
 
+        if (target.type === 'cabinet-door' && target.cabinetDoorConfig) {
+          const panelA = draft.parts.find(
+            (p) => p.id === target.cabinetDoorConfig!.panelAId
+          );
+          const panelB = draft.parts.find(
+            (p) => p.id === target.cabinetDoorConfig!.panelBId
+          );
+          if (panelA && panelB) {
+            const nextCfg = { ...target.cabinetDoorConfig };
+            if (patch.position) {
+              const { offsetVertical, offsetDepth } =
+                projectWorldPosToCabinetDoorOffsets(
+                  panelA,
+                  panelB,
+                  nextCfg,
+                  patch.position
+                );
+              nextCfg.offsetVertical = offsetVertical;
+              nextCfg.offsetDepth = offsetDepth;
+            }
+            const solved = computeCabinetDoorBetweenPanels(
+              panelA,
+              panelB,
+              nextCfg
+            );
+            target.cabinetDoorConfig = solved.config;
+            target.position = solved.position;
+            target.rotation = solved.rotation;
+            target.size = solved.size;
+          }
+          if (patch.name !== undefined) target.name = patch.name;
+          if (patch.color !== undefined) target.color = patch.color;
+          if (patch.visible !== undefined) target.visible = patch.visible;
+          if (patch.groupId !== undefined) target.groupId = patch.groupId;
+          return;
+        }
+
+        if (target.type === 'drawer' && target.drawerConfig) {
+          const panelA = draft.parts.find(
+            (p) => p.id === target.drawerConfig!.panelAId
+          );
+          const panelB = draft.parts.find(
+            (p) => p.id === target.drawerConfig!.panelBId
+          );
+          if (panelA && panelB) {
+            const nextCfg = { ...target.drawerConfig };
+            if (patch.position) {
+              const { offsetPull, offsetVertical } =
+                projectWorldPosToDrawerOffsets(panelA, panelB, patch.position);
+              nextCfg.offsetPull = offsetPull;
+              nextCfg.offsetVertical = offsetVertical;
+            }
+            const solved = computeDrawerBetweenPanels(panelA, panelB, nextCfg);
+            target.drawerConfig = solved.config;
+            target.position = solved.position;
+            target.rotation = solved.rotation;
+            target.size = solved.size;
+          }
+          if (patch.name !== undefined) target.name = patch.name;
+          if (patch.color !== undefined) target.color = patch.color;
+          if (patch.visible !== undefined) target.visible = patch.visible;
+          if (patch.groupId !== undefined) target.groupId = patch.groupId;
+          return;
+        }
+
+        if (target.type === 'sink' && target.sinkConfig) {
+          const host = draft.parts.find(
+            (p) => p.id === target.sinkConfig!.hostPanelId
+          );
+          if (host) {
+            const nextCfg = { ...target.sinkConfig };
+            if (patch.position) {
+              const { offsetU, offsetV } = projectWorldPosToSinkOffsets(
+                host,
+                nextCfg,
+                patch.position
+              );
+              nextCfg.offsetU = offsetU;
+              nextCfg.offsetV = offsetV;
+            }
+            const solved = computeMountedSinkPose(host, nextCfg);
+            target.sinkConfig = solved.config;
+            target.position = solved.position;
+            target.rotation = solved.rotation;
+            target.size = solved.size;
+          }
+          if (patch.name !== undefined) target.name = patch.name;
+          if (patch.color !== undefined) target.color = patch.color;
+          if (patch.visible !== undefined) target.visible = patch.visible;
+          if (patch.groupId !== undefined) target.groupId = patch.groupId;
+          return;
+        }
+
+        if (target.type === 'socket-86' && target.socket86Config) {
+          const isVanWall =
+            target.socket86Config.hostKind === 'van-left' ||
+            target.socket86Config.hostKind === 'van-right';
+          if (isVanWall) {
+            const nextCfg = { ...target.socket86Config };
+            if (patch.position) {
+              const { offsetU, offsetV } = projectWorldPosToSocket86VanOffsets(
+                draft.van,
+                patch.position
+              );
+              nextCfg.offsetU = offsetU;
+              nextCfg.offsetV = offsetV;
+            }
+            const solved = computeMountedSocket86OnVanWall(draft.van, nextCfg);
+            target.socket86Config = solved.config;
+            target.position = solved.position;
+            target.rotation = solved.rotation;
+            target.size = solved.size;
+          } else {
+            const host = draft.parts.find(
+              (p) => p.id === target.socket86Config!.hostPanelId
+            );
+            if (host) {
+              const nextCfg = { ...target.socket86Config };
+              if (patch.position) {
+                const { offsetU, offsetV } = projectWorldPosToSocket86Offsets(
+                  host,
+                  nextCfg,
+                  patch.position
+                );
+                nextCfg.offsetU = offsetU;
+                nextCfg.offsetV = offsetV;
+              }
+              const solved = computeMountedSocket86Pose(host, nextCfg);
+              target.socket86Config = solved.config;
+              target.position = solved.position;
+              target.rotation = solved.rotation;
+              target.size = solved.size;
+            }
+          }
+          if (patch.name !== undefined) target.name = patch.name;
+          if (patch.color !== undefined) target.color = patch.color;
+          if (patch.visible !== undefined) target.visible = patch.visible;
+          if (patch.groupId !== undefined) target.groupId = patch.groupId;
+          return;
+        }
+
         if (target.type === 'slide-rail' && target.slideRailConfig) {
           // Constrain slide-rail movement strictly onto its host panel's embedded plane
           const host = draft.parts.find(
@@ -685,15 +971,15 @@ export const useDesignStore = create<DesignStore>((set, get) => {
 
         const hasPosChange = Boolean(
           patch.position &&
-            (Math.abs(patch.position[0] - target.position[0]) > 1e-6 ||
-              Math.abs(patch.position[1] - target.position[1]) > 1e-6 ||
-              Math.abs(patch.position[2] - target.position[2]) > 1e-6)
+          (Math.abs(patch.position[0] - target.position[0]) > 1e-6 ||
+            Math.abs(patch.position[1] - target.position[1]) > 1e-6 ||
+            Math.abs(patch.position[2] - target.position[2]) > 1e-6)
         );
         const hasRotChange = Boolean(
           patch.rotation &&
-            (Math.abs(patch.rotation[0] - target.rotation[0]) > 1e-6 ||
-              Math.abs(patch.rotation[1] - target.rotation[1]) > 1e-6 ||
-              Math.abs(patch.rotation[2] - target.rotation[2]) > 1e-6)
+          (Math.abs(patch.rotation[0] - target.rotation[0]) > 1e-6 ||
+            Math.abs(patch.rotation[1] - target.rotation[1]) > 1e-6 ||
+            Math.abs(patch.rotation[2] - target.rotation[2]) > 1e-6)
         );
 
         const oldMat =
@@ -766,7 +1052,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           }
         }
 
-        // Sync any embedded slide-rails whose host panel was modified/moved/rotated
+        // Sync any embedded slide-rails and between-panel drawers whose host panel was modified/moved/rotated
         const partsById = new Map<string, Part>();
         for (const p of draft.parts) partsById.set(p.id, p);
         for (const p of draft.parts) {
@@ -775,6 +1061,52 @@ export const useDesignStore = create<DesignStore>((set, get) => {
             if (host) {
               const solved = computeEmbeddedSlideRailPose(host, p.slideRailConfig);
               p.slideRailConfig = solved.config;
+              p.position = solved.position;
+              p.rotation = solved.rotation;
+              p.size = solved.size;
+            }
+          } else if (p.type === 'socket-86' && p.socket86Config) {
+            const host = partsById.get(p.socket86Config.hostPanelId);
+            if (host) {
+              const solved = computeMountedSocket86Pose(host, p.socket86Config);
+              p.socket86Config = solved.config;
+              p.position = solved.position;
+              p.rotation = solved.rotation;
+              p.size = solved.size;
+            }
+          } else if (p.type === 'sink' && p.sinkConfig) {
+            const host = partsById.get(p.sinkConfig.hostPanelId);
+            if (host) {
+              const solved = computeMountedSinkPose(host, p.sinkConfig);
+              p.sinkConfig = solved.config;
+              p.position = solved.position;
+              p.rotation = solved.rotation;
+              p.size = solved.size;
+            }
+          } else if (p.type === 'drawer' && p.drawerConfig) {
+            const panelA = partsById.get(p.drawerConfig.panelAId);
+            const panelB = partsById.get(p.drawerConfig.panelBId);
+            if (panelA && panelB) {
+              const solved = computeDrawerBetweenPanels(
+                panelA,
+                panelB,
+                p.drawerConfig
+              );
+              p.drawerConfig = solved.config;
+              p.position = solved.position;
+              p.rotation = solved.rotation;
+              p.size = solved.size;
+            }
+          } else if (p.type === 'cabinet-door' && p.cabinetDoorConfig) {
+            const panelA = partsById.get(p.cabinetDoorConfig.panelAId);
+            const panelB = partsById.get(p.cabinetDoorConfig.panelBId);
+            if (panelA && panelB) {
+              const solved = computeCabinetDoorBetweenPanels(
+                panelA,
+                panelB,
+                p.cabinetDoorConfig
+              );
+              p.cabinetDoorConfig = solved.config;
               p.position = solved.position;
               p.rotation = solved.rotation;
               p.size = solved.size;
@@ -907,6 +1239,457 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       }
     },
 
+    addDrawerBetween: (panelAId, panelBId) => {
+      const parts = get().project.parts;
+      const panelA = parts.find((p) => p.id === panelAId);
+      const panelB = parts.find((p) => p.id === panelBId);
+      if (!panelA || !panelB) {
+        get().showToast('抽屉只能安装在两块「板材」或两根「横向平行铝型材」中间', 'warn');
+        return null;
+      }
+      const bothPanels = panelA.type === 'panel' && panelB.type === 'panel';
+      const bothProfiles =
+        panelA.type === 'profile' && panelB.type === 'profile';
+      if (!bothPanels && !bothProfiles) {
+        get().showToast(
+          '抽屉只能安装在两块「板材」或两根「横向平行铝型材」中间',
+          'warn'
+        );
+        return null;
+      }
+      if (panelA.id === panelB.id) {
+        get().showToast('请选择两个不同的支撑构件', 'warn');
+        return null;
+      }
+      if (bothProfiles && !areProfilesHorizontalParallel(panelA, panelB)) {
+        get().showToast('铝型材安装抽屉仅支持两根横向平行的铝型材', 'warn');
+        return null;
+      }
+
+      const initCfg: DrawerConfig = {
+        panelAId: panelA.id,
+        panelBId: panelB.id,
+        hasWalls: true,
+        height: 160,
+        depth: 450,
+        pullSign: 1,
+        offsetPull: 0,
+        offsetVertical: 0,
+        pullTravel: 360,
+      };
+      const probe = computeDrawerBetweenPanels(panelA, panelB, {
+        ...initCfg,
+        depth: bothPanels ? 10000 : 450,
+      });
+      if (probe.innerGap < 40) {
+        get().showToast('两侧内侧间距不足（需 ≥ 40 mm）', 'warn');
+        return null;
+      }
+      if (bothPanels) {
+        initCfg.depth = probe.config.depth;
+        initCfg.pullTravel = Math.round(probe.config.depth * 0.8);
+      }
+
+      const solved = computeDrawerBetweenPanels(panelA, panelB, initCfg);
+      const id = uid('drawer');
+      const count =
+        parts.filter((p) => p.type === 'drawer').length + 1;
+
+      const drawerPart: Part = {
+        id,
+        name: `抽屉 #${count}`,
+        type: 'drawer',
+        drawerConfig: solved.config,
+        size: solved.size,
+        position: solved.position,
+        rotation: solved.rotation,
+        color: '#d6a976',
+        groupId: panelA.groupId ?? null,
+        visible: true,
+      };
+
+      pushAndMutate((draft) => {
+        draft.parts.push(drawerPart);
+      });
+
+      set({
+        selectedPartId: id,
+        selectedHingeId: null,
+        pendingFirstPartId: null,
+        activeTool: 'select',
+      });
+      get().showToast(
+        `已在「${panelA.name}」与「${panelB.name}」之间安装「${drawerPart.name}」`,
+        'success'
+      );
+      return id;
+    },
+
+    updateDrawerConfig: (id, patch, pushHistory = true) => {
+      const apply = (draft: ProjectData) => {
+        const target = draft.parts.find((p) => p.id === id);
+        if (!target || target.type !== 'drawer' || !target.drawerConfig) {
+          return;
+        }
+        const panelA = draft.parts.find(
+          (p) => p.id === target.drawerConfig!.panelAId
+        );
+        const panelB = draft.parts.find(
+          (p) => p.id === target.drawerConfig!.panelBId
+        );
+        if (!panelA || !panelB) return;
+        const nextCfg: DrawerConfig = {
+          ...target.drawerConfig,
+          ...patch,
+        };
+        const solved = computeDrawerBetweenPanels(panelA, panelB, nextCfg);
+        target.drawerConfig = solved.config;
+        target.position = solved.position;
+        target.rotation = solved.rotation;
+        target.size = solved.size;
+      };
+
+      if (pushHistory) {
+        pushAndMutate(apply);
+      } else {
+        const next = cloneProject(get().project);
+        apply(next);
+        saveToStorage(next);
+        set({ project: next });
+      }
+    },
+
+    setDrawerPull: (drawerId, pullMm) => {
+      const drawer = get().project.parts.find((p) => p.id === drawerId);
+      const maxTravel = drawer?.drawerConfig?.pullTravel ?? 400;
+      const clamped = clamp(Math.round(pullMm * 10) / 10, 0, maxTravel);
+      set((s) => ({
+        drawerPulls: { ...s.drawerPulls, [drawerId]: clamped },
+      }));
+    },
+
+    addCabinetDoorBetween: (panelAId, panelBId) => {
+      const parts = get().project.parts;
+      const panelA = parts.find((p) => p.id === panelAId);
+      const panelB = parts.find((p) => p.id === panelBId);
+      if (!panelA || !panelB || panelA.type !== 'panel' || panelB.type !== 'panel') {
+        get().showToast('柜门只能安装在两块「板材」中间', 'warn');
+        return null;
+      }
+      if (panelA.id === panelB.id) {
+        get().showToast('请选择两块不同的板材', 'warn');
+        return null;
+      }
+
+      const initCfg: CabinetDoorConfig = {
+        panelAId: panelA.id,
+        panelBId: panelB.id,
+        hingeSide: 'left',
+        height: 10000,
+        thickness: 18,
+        faceSign: 1,
+        offsetVertical: 0,
+        offsetDepth: 0,
+        maxOpenAngle: 110,
+      };
+      const solved = computeCabinetDoorBetweenPanels(panelA, panelB, initCfg);
+      if (solved.innerGap < 40) {
+        get().showToast('两块板材内侧间距不足（需 ≥ 40 mm）', 'warn');
+        return null;
+      }
+
+      const id = uid('door');
+      const count =
+        parts.filter((p) => p.type === 'cabinet-door').length + 1;
+
+      const doorPart: Part = {
+        id,
+        name: `柜门 #${count}`,
+        type: 'cabinet-door',
+        cabinetDoorConfig: solved.config,
+        size: solved.size,
+        position: solved.position,
+        rotation: solved.rotation,
+        color: '#d6a976',
+        groupId: panelA.groupId ?? null,
+        visible: true,
+      };
+
+      pushAndMutate((draft) => {
+        draft.parts.push(doorPart);
+      });
+
+      set({
+        selectedPartId: id,
+        selectedHingeId: null,
+        pendingFirstPartId: null,
+        activeTool: 'select',
+      });
+      get().showToast(
+        `已在「${panelA.name}」与「${panelB.name}」之间安装「${doorPart.name}」`,
+        'success'
+      );
+      return id;
+    },
+
+    updateCabinetDoorConfig: (id, patch, pushHistory = true) => {
+      const apply = (draft: ProjectData) => {
+        const target = draft.parts.find((p) => p.id === id);
+        if (
+          !target ||
+          target.type !== 'cabinet-door' ||
+          !target.cabinetDoorConfig
+        ) {
+          return;
+        }
+        const panelA = draft.parts.find(
+          (p) => p.id === target.cabinetDoorConfig!.panelAId
+        );
+        const panelB = draft.parts.find(
+          (p) => p.id === target.cabinetDoorConfig!.panelBId
+        );
+        if (!panelA || !panelB) return;
+        const nextCfg: CabinetDoorConfig = {
+          ...target.cabinetDoorConfig,
+          ...patch,
+        };
+        const solved = computeCabinetDoorBetweenPanels(panelA, panelB, nextCfg);
+        target.cabinetDoorConfig = solved.config;
+        target.position = solved.position;
+        target.rotation = solved.rotation;
+        target.size = solved.size;
+      };
+
+      if (pushHistory) {
+        pushAndMutate(apply);
+      } else {
+        const next = cloneProject(get().project);
+        apply(next);
+        saveToStorage(next);
+        set({ project: next });
+      }
+    },
+
+    setCabinetDoorAngle: (doorId, angleDeg) => {
+      const door = get().project.parts.find((p) => p.id === doorId);
+      const maxOpen = door?.cabinetDoorConfig?.maxOpenAngle ?? 110;
+      const clamped = clamp(Math.round(angleDeg * 10) / 10, 0, maxOpen);
+      set((s) => ({
+        cabinetDoorAngles: { ...s.cabinetDoorAngles, [doorId]: clamped },
+      }));
+    },
+
+    addSocket86OnPanel: (hostPanelId) => {
+      const host = get().project.parts.find((p) => p.id === hostPanelId);
+      if (!host || host.type !== 'panel') {
+        get().showToast('插座只能安装在「板材」上，请点击一块板材', 'warn');
+        return null;
+      }
+
+      const thicknessAxis = detectPanelThicknessAxis(host);
+      const initCfg: Socket86Config = {
+        hostPanelId: host.id,
+        thicknessAxis,
+        faceSign: 1,
+        gbCount: 2,
+        dcCount: 1,
+        offsetU: 0,
+        offsetV: 0,
+      };
+      const solved = computeMountedSocket86Pose(host, initCfg);
+      const id = uid('sock86');
+      const count =
+        get().project.parts.filter((p) => p.type === 'socket-86').length + 1;
+
+      const socketPart: Part = {
+        id,
+        name: `组合插座 #${count}`,
+        type: 'socket-86',
+        socket86Config: solved.config,
+        size: solved.size,
+        position: solved.position,
+        rotation: solved.rotation,
+        color: '#22262c',
+        groupId: host.groupId ?? null,
+        visible: true,
+      };
+
+      pushAndMutate((draft) => {
+        draft.parts.push(socketPart);
+      });
+
+      set({ selectedPartId: id, selectedHingeId: null, activeTool: 'select' });
+      get().showToast(
+        `已将「${socketPart.name}」安装至「${host.name}」`,
+        'success'
+      );
+      return id;
+    },
+
+    addSocket86OnVanWall: (side) => {
+      const van = get().project.van;
+      const initCfg: Socket86Config = {
+        hostKind: side,
+        hostPanelId: '',
+        thicknessAxis: 0,
+        faceSign: side === 'van-left' ? 1 : -1,
+        gbCount: 2,
+        dcCount: 1,
+        offsetU: 0,
+        offsetV: 0,
+      };
+      const solved = computeMountedSocket86OnVanWall(van, initCfg);
+      const id = uid('sock86');
+      const count =
+        get().project.parts.filter((p) => p.type === 'socket-86').length + 1;
+
+      const socketPart: Part = {
+        id,
+        name: `组合插座 #${count}`,
+        type: 'socket-86',
+        socket86Config: solved.config,
+        size: solved.size,
+        position: solved.position,
+        rotation: solved.rotation,
+        color: '#22262c',
+        groupId: null,
+        visible: true,
+      };
+
+      pushAndMutate((draft) => {
+        draft.parts.push(socketPart);
+      });
+
+      set({ selectedPartId: id, selectedHingeId: null, activeTool: 'select' });
+      const wallLabel = side === 'van-left' ? '左侧车壁' : '右侧车壁';
+      get().showToast(`已将「${socketPart.name}」安装至车厢${wallLabel}`, 'success');
+      return id;
+    },
+
+    updateSocket86Config: (id, patch, pushHistory = true) => {
+      const apply = (draft: ProjectData) => {
+        const target = draft.parts.find((p) => p.id === id);
+        if (!target || target.type !== 'socket-86' || !target.socket86Config) {
+          return;
+        }
+        const nextCfg: Socket86Config = {
+          ...target.socket86Config,
+          ...patch,
+        };
+        if (
+          nextCfg.hostKind === 'van-left' ||
+          nextCfg.hostKind === 'van-right'
+        ) {
+          const solved = computeMountedSocket86OnVanWall(draft.van, nextCfg);
+          target.socket86Config = solved.config;
+          target.position = solved.position;
+          target.rotation = solved.rotation;
+          target.size = solved.size;
+          return;
+        }
+        const host = draft.parts.find(
+          (p) => p.id === target.socket86Config!.hostPanelId
+        );
+        if (!host) return;
+        const solved = computeMountedSocket86Pose(host, nextCfg);
+        target.socket86Config = solved.config;
+        target.position = solved.position;
+        target.rotation = solved.rotation;
+        target.size = solved.size;
+      };
+
+      if (pushHistory) {
+        pushAndMutate(apply);
+      } else {
+        const next = cloneProject(get().project);
+        apply(next);
+        saveToStorage(next);
+        set({ project: next });
+      }
+    },
+
+    addSinkOnPanel: (hostPanelId) => {
+      const host = get().project.parts.find((p) => p.id === hostPanelId);
+      if (!host || !isHorizontalPanel(host)) {
+        get().showToast(
+          '水槽必须安装在「水平面板」上（例如台面或底板）',
+          'warn'
+        );
+        return null;
+      }
+
+      const thicknessAxis = detectPanelThicknessAxis(host);
+      const initCfg: SinkConfig = {
+        hostPanelId: host.id,
+        thicknessAxis,
+        outerWidth: 420,
+        outerLength: 360,
+        cutoutWidth: 380,
+        cutoutLength: 320,
+        height: 180,
+        faucetSide: 'top',
+        showFaucet: true,
+        offsetU: 0,
+        offsetV: 0,
+      };
+      const solved = computeMountedSinkPose(host, initCfg);
+      const id = uid('sink');
+      const count = get().project.parts.filter((p) => p.type === 'sink').length + 1;
+
+      const sinkPart: Part = {
+        id,
+        name: `水槽 #${count}`,
+        type: 'sink',
+        sinkConfig: solved.config,
+        size: solved.size,
+        position: solved.position,
+        rotation: solved.rotation,
+        color: '#cbd5e1',
+        groupId: host.groupId ?? null,
+        visible: true,
+      };
+
+      pushAndMutate((draft) => {
+        draft.parts.push(sinkPart);
+      });
+
+      set({ selectedPartId: id, selectedHingeId: null, activeTool: 'select' });
+      get().showToast(
+        `已在「${host.name}」上开孔安装「${sinkPart.name}」`,
+        'success'
+      );
+      return id;
+    },
+
+    updateSinkConfig: (id, patch, pushHistory = true) => {
+      const apply = (draft: ProjectData) => {
+        const target = draft.parts.find((p) => p.id === id);
+        if (!target || target.type !== 'sink' || !target.sinkConfig) return;
+        const host = draft.parts.find(
+          (p) => p.id === target.sinkConfig!.hostPanelId
+        );
+        if (!host) return;
+        const nextCfg: SinkConfig = {
+          ...target.sinkConfig,
+          ...patch,
+        };
+        const solved = computeMountedSinkPose(host, nextCfg);
+        target.sinkConfig = solved.config;
+        target.position = solved.position;
+        target.rotation = solved.rotation;
+        target.size = solved.size;
+      };
+
+      if (pushHistory) {
+        pushAndMutate(apply);
+      } else {
+        const next = cloneProject(get().project);
+        apply(next);
+        saveToStorage(next);
+        set({ project: next });
+      }
+    },
+
     addGroup: (name) => {
       const id = uid('grp');
       const count = (get().project.groups?.length ?? 0) + 1;
@@ -995,9 +1778,32 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     deletePart: (id) => {
       pushAndMutate((draft) => {
         const removedIds = new Set<string>([id]);
-        // Also remove any slide rails hosted on a deleted panel
+        // Also remove any slide rails or drawers hosted on a deleted panel
         for (const p of draft.parts) {
           if (p.type === 'slide-rail' && p.slideRailConfig?.hostPanelId === id) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'socket-86' &&
+            p.socket86Config?.hostPanelId === id
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'sink' &&
+            p.sinkConfig?.hostPanelId === id
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'drawer' &&
+            p.drawerConfig &&
+            (p.drawerConfig.panelAId === id || p.drawerConfig.panelBId === id)
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'cabinet-door' &&
+            p.cabinetDoorConfig &&
+            (p.cabinetDoorConfig.panelAId === id ||
+              p.cabinetDoorConfig.panelBId === id)
+          ) {
             removedIds.add(p.id);
           }
         }
@@ -1005,6 +1811,11 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         draft.hinges = draft.hinges.filter(
           (h) => !removedIds.has(h.partAId) && !removedIds.has(h.partBId)
         );
+        if (draft.profilePivots) {
+          draft.profilePivots = draft.profilePivots.filter(
+            (pv) => !removedIds.has(pv.partId)
+          );
+        }
         if (draft.annotations) {
           draft.annotations = draft.annotations.filter((a) => {
             if (a.kind !== 'measure') return true;
@@ -1022,6 +1833,13 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       if (get().selectedPartId === id) {
         set({ selectedPartId: null });
       }
+      const curSelectedPivot = get().selectedProfilePivotId;
+      if (
+        curSelectedPivot &&
+        !(get().project.profilePivots ?? []).some((pv) => pv.id === curSelectedPivot)
+      ) {
+        set({ selectedProfilePivotId: null });
+      }
     },
 
     handlePartClickInDesign: (partId) => {
@@ -1030,7 +1848,16 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       if (!clicked) return;
 
       if (activeTool === 'select') {
-        set({ selectedPartId: partId, selectedHingeId: null });
+        set({
+          selectedPartId: partId,
+          selectedHingeId: null,
+          selectedProfilePivotId: null,
+        });
+        return;
+      }
+
+      if (activeTool === 'add-profile-pivot') {
+        get().addProfilePivot(partId);
         return;
       }
 
@@ -1041,6 +1868,48 @@ export const useDesignStore = create<DesignStore>((set, get) => {
 
       if (activeTool === 'add-slide-rail') {
         get().addSlideRailOnPanel(partId);
+        return;
+      }
+
+      if (activeTool === 'add-socket-86') {
+        get().addSocket86OnPanel(partId);
+        return;
+      }
+
+      if (activeTool === 'add-sink') {
+        get().addSinkOnPanel(partId);
+        return;
+      }
+
+      if (activeTool === 'add-drawer') {
+        if (clicked.type !== 'panel' && clicked.type !== 'profile') {
+          get().showToast(
+            '抽屉只能安装在两块「板材」或两根「横向平行铝型材」中间',
+            'warn'
+          );
+          return;
+        }
+        if (!pendingFirstPartId) {
+          set({ pendingFirstPartId: partId, selectedPartId: partId });
+          get().showToast(
+            `已选第一个支撑件「${clicked.name}」，请点击第二个同类型支撑件`,
+            'info'
+          );
+        } else if (pendingFirstPartId === partId) {
+          get().showToast('请选择另一个不同的构件', 'warn');
+        } else {
+          const first = get().project.parts.find(
+            (p) => p.id === pendingFirstPartId
+          );
+          if (first && first.type !== clicked.type) {
+            get().showToast(
+              '抽屉两端需同为「板材」或同为「横向平行铝型材」',
+              'warn'
+            );
+            return;
+          }
+          get().addDrawerBetween(pendingFirstPartId, partId);
+        }
         return;
       }
 
@@ -1063,6 +1932,25 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         return;
       }
 
+      if (activeTool === 'add-cabinet-door') {
+        if (clicked.type !== 'panel') {
+          get().showToast('柜门只能安装在两块「板材」中间，请点击板材', 'warn');
+          return;
+        }
+        if (!pendingFirstPartId) {
+          set({ pendingFirstPartId: partId, selectedPartId: partId });
+          get().showToast(
+            `已选第一块板材「${clicked.name}」，请点击第二块板材`,
+            'info'
+          );
+        } else if (pendingFirstPartId === partId) {
+          get().showToast('请选择另一块板材', 'warn');
+        } else {
+          get().addCabinetDoorBetween(pendingFirstPartId, partId);
+        }
+        return;
+      }
+
       if (activeTool === 'add-hinge') {
         if (clicked.type !== 'profile') {
           get().showToast('90° 合页连接件仅支持连接「铝型材」', 'warn');
@@ -1076,6 +1964,28 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         } else {
           get().addHingeBetween(pendingFirstPartId, partId);
           set({ pendingFirstPartId: null, activeTool: 'select' });
+        }
+        return;
+      }
+
+      if (activeTool === 'add-hinge-180') {
+        if (clicked.type !== 'profile') {
+          get().showToast('180° 旋转连接件仅支持连接「铝型材」', 'warn');
+          return;
+        }
+        if (!pendingFirstPartId) {
+          set({ pendingFirstPartId: partId, selectedPartId: partId });
+          get().showToast(
+            `已选铝型材 A「${clicked.name}」，请点击与其并行的铝型材 B`,
+            'info'
+          );
+        } else if (pendingFirstPartId === partId) {
+          get().showToast('请选择另一根并行铝型材', 'warn');
+        } else {
+          const ok = get().addHinge180Between(pendingFirstPartId, partId);
+          if (ok) {
+            set({ pendingFirstPartId: null, activeTool: 'select' });
+          }
         }
         return;
       }
@@ -1103,6 +2013,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       const hinge: Hinge90 = {
         id,
         name: `90° 合页连接件 #${count}`,
+        hingeKind: '90',
         partAId,
         partBId,
         rotatingPart: 'B',
@@ -1116,7 +2027,11 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       pushAndMutate((draft) => {
         draft.hinges.push(hinge);
       });
-      set({ selectedHingeId: id, selectedPartId: null });
+      set({
+        selectedHingeId: id,
+        selectedPartId: null,
+        selectedProfilePivotId: null,
+      });
       const modeLabel =
         alignmentMode === 'parallel-end'
           ? '平行连接（默认 0°）'
@@ -1127,24 +2042,117 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       );
     },
 
+    addHinge180Between: (partAId, partBId) => {
+      const parts = get().project.parts;
+      const partA = parts.find((p) => p.id === partAId);
+      const partB = parts.find((p) => p.id === partBId);
+      if (
+        !partA ||
+        !partB ||
+        partA.type !== 'profile' ||
+        partB.type !== 'profile'
+      ) {
+        get().showToast('仅支持在两根并行铝型材之间添加 180° 旋转连接件', 'warn');
+        return false;
+      }
+      const aligned = computeHinge180ParallelAlignment(partA, partB, 1);
+      if (!aligned) {
+        get().showToast(
+          '180° 旋转连接件仅能使用在两根「并行」的铝型材上',
+          'warn'
+        );
+        return false;
+      }
+      const id = uid('hinge180');
+      const count =
+        get().project.hinges.filter((h) => h.maxAngle === 180).length + 1;
+      const hinge: Hinge90 = {
+        id,
+        name: `180° 旋转连接件 #${count}`,
+        hingeKind: '180',
+        partAId,
+        partBId,
+        rotatingPart: 'B',
+        pivotLocalA: aligned.pivotLocalA,
+        axis: aligned.axis,
+        direction: aligned.direction,
+        axisLocalA: aligned.axisLocalA,
+        edgeSide: aligned.edgeSide,
+        minAngle: 0,
+        maxAngle: 180,
+        designAngle: 0,
+      };
+      pushAndMutate((draft) => {
+        draft.hinges.push(hinge);
+      });
+      set({
+        selectedHingeId: id,
+        selectedPartId: null,
+        selectedProfilePivotId: null,
+      });
+      get().showToast(
+        `已在「${partA.name}」与「${partB.name}」间创建 ${hinge.name}（${aligned.edgeLabels.pos}，可在右侧切换另一条连接边）`,
+        'success'
+      );
+      return true;
+    },
+
+    setHinge180EdgeSide: (hingeId, edgeSide) => {
+      const curHinge = get().project.hinges.find((x) => x.id === hingeId);
+      if (!curHinge || curHinge.maxAngle !== 180) return;
+      if ((curHinge.edgeSide ?? 1) === edgeSide) return;
+
+      // Return to 0° first if currently rotated in design mode so switching edges stays exact
+      if (Math.abs(curHinge.designAngle) > 1e-4) {
+        get().setDesignHingeAngle(hingeId, 0, false);
+      }
+
+      designHingeBase = null;
+      const parts = get().project.parts;
+      const partA = parts.find((p) => p.id === curHinge.partAId);
+      const partB = parts.find((p) => p.id === curHinge.partBId);
+      if (!partA || !partB) return;
+
+      const aligned = computeHinge180ParallelAlignment(partA, partB, edgeSide);
+      if (!aligned) {
+        get().showToast('两根铝型材当前不并行，无法切换连接边', 'warn');
+        return;
+      }
+
+      pushAndMutate((draft) => {
+        const h = draft.hinges.find((x) => x.id === hingeId);
+        if (!h) return;
+        h.edgeSide = aligned.edgeSide;
+        h.pivotLocalA = aligned.pivotLocalA;
+        h.axis = aligned.axis;
+        h.direction = aligned.direction;
+        h.axisLocalA = aligned.axisLocalA;
+        h.designAngle = 0;
+      });
+    },
+
     updateHinge: (id, patch) => {
       pushAndMutate((draft) => {
         const h = draft.hinges.find((x) => x.id === id);
         if (!h) return;
         Object.assign(h, patch);
+        const is180 = h.hingeKind === '180' || h.maxAngle === 180;
+        const maxAngle: 90 | 180 = is180 ? 180 : 90;
+        h.hingeKind = is180 ? '180' : '90';
         h.rotatingPart = h.rotatingPart === 'A' ? 'A' : 'B';
         h.direction = h.direction === -1 ? -1 : 1;
         h.minAngle = 0;
-        h.maxAngle = 90;
-        h.designAngle = clamp(h.designAngle, 0, 90);
+        h.maxAngle = maxAngle;
+        h.designAngle = clamp(h.designAngle, 0, maxAngle);
       });
     },
 
     setDesignHingeAngle: (hingeId, angle, pushHistory = true) => {
-      const clamped = clamp(Math.round(angle * 10) / 10, 0, 90);
       const curProject = get().project;
       const curHinge = curProject.hinges.find((x) => x.id === hingeId);
       if (!curHinge) return;
+      const maxAngle = curHinge.maxAngle === 180 ? 180 : 90;
+      const clamped = clamp(Math.round(angle * 10) / 10, 0, maxAngle);
       const deltaAngle = clamped - curHinge.designAngle;
       if (Math.abs(deltaAngle) < 1e-6) return;
 
@@ -1302,6 +2310,264 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       if (get().selectedHingeId === id) set({ selectedHingeId: null });
     },
 
+    addProfilePivot: (partId) => {
+      const part = get().project.parts.find((p) => p.id === partId);
+      if (!part || part.type !== 'profile') {
+        get().showToast('截面旋转加工件仅支持添加到「铝型材」', 'warn');
+        return;
+      }
+      const existing = (get().project.profilePivots ?? []).find(
+        (pv) => pv.partId === partId
+      );
+      if (existing) {
+        set({
+          selectedProfilePivotId: existing.id,
+          selectedPartId: null,
+          selectedHingeId: null,
+          activeTool: 'select',
+        });
+        get().showToast(
+          `「${part.name}」已存在截面旋转加工件，已为您选中`,
+          'info'
+        );
+        return;
+      }
+
+      const id = uid('pivot');
+      const count = (get().project.profilePivots ?? []).length + 1;
+      const pivot: ProfilePivot = {
+        id,
+        name: `截面旋转加工件 #${count}`,
+        partId,
+        anchor: 'center',
+        designAngle: 0,
+      };
+      pushAndMutate((draft) => {
+        if (!draft.profilePivots) draft.profilePivots = [];
+        draft.profilePivots.push(pivot);
+      });
+      set({
+        selectedProfilePivotId: id,
+        selectedPartId: null,
+        selectedHingeId: null,
+        activeTool: 'select',
+      });
+      get().showToast(
+        `已为「${part.name}」添加 ${pivot.name}，可在右侧选择截面角/中心并调节角度`,
+        'success'
+      );
+    },
+
+    updateProfilePivot: (id, patch) => {
+      if (patch.anchor !== undefined) {
+        designPivotBase = null;
+      }
+      pushAndMutate((draft) => {
+        const pv = (draft.profilePivots ?? []).find((x) => x.id === id);
+        if (!pv) return;
+        if (patch.name !== undefined) pv.name = patch.name;
+        if (patch.anchor !== undefined) pv.anchor = patch.anchor;
+        if (patch.designAngle !== undefined) {
+          pv.designAngle = clamp(patch.designAngle, -180, 180);
+        }
+      });
+    },
+
+    setDesignProfilePivotAngle: (pivotId, angle, pushHistory = true) => {
+      const clamped = clamp(Math.round(angle * 10) / 10, -180, 180);
+      const curProject = get().project;
+      const curPivot = (curProject.profilePivots ?? []).find(
+        (x) => x.id === pivotId
+      );
+      if (!curPivot) return;
+      const deltaAngle = clamped - curPivot.designAngle;
+      if (Math.abs(deltaAngle) < 1e-6) return;
+
+      if (
+        !designPivotBase ||
+        designPivotBase.pivotId !== pivotId ||
+        designPivotBase.projectRef !== curProject
+      ) {
+        const targetPart = curProject.parts.find(
+          (p) => p.id === curPivot.partId
+        );
+        if (!targetPart) return;
+
+        const curGraph = buildKinematicGraph(
+          curProject.parts,
+          curProject.hinges,
+          curProject.fasteners
+        );
+        const startGid = curGraph.partToGroupId.get(curPivot.partId);
+        if (!startGid) return;
+        const startGroup = curGraph.groupsById.get(startGid);
+        if (!startGroup || startGroup.isFixedToVan) {
+          get().showToast(
+            '该铝型材所在组件已被固定到车体，无法调整旋转角度',
+            'warn'
+          );
+          return;
+        }
+
+        // Collect this rigid group + all downstream hinged groups
+        const affectedGroups = new Set<string>([startGid]);
+        const queue = [startGid];
+        while (queue.length > 0) {
+          const gId = queue.shift()!;
+          for (const g of curGraph.groupsById.values()) {
+            if (g.parentGroupId === gId && !affectedGroups.has(g.id)) {
+              affectedGroups.add(g.id);
+              queue.push(g.id);
+            }
+          }
+        }
+
+        const rotatedPartIds = new Set<string>();
+        for (const gid of affectedGroups) {
+          const grp = curGraph.groupsById.get(gid);
+          if (grp) {
+            for (const pid of grp.partIds) rotatedPartIds.add(pid);
+          }
+        }
+
+        const partPoses = new Map<string, { position: Vec3; rotation: Vec3 }>();
+        for (const part of curProject.parts) {
+          if (rotatedPartIds.has(part.id)) {
+            partPoses.set(part.id, {
+              position: [...part.position] as Vec3,
+              rotation: [...part.rotation] as Vec3,
+            });
+          }
+        }
+
+        const downstreamHinges = new Map<
+          string,
+          { axis: AxisKey; direction: 1 | -1 }
+        >();
+        for (const dh of curProject.hinges) {
+          if (
+            rotatedPartIds.has(dh.partAId) &&
+            rotatedPartIds.has(dh.partBId)
+          ) {
+            downstreamHinges.set(dh.id, {
+              axis: dh.axis,
+              direction: dh.direction ?? 1,
+            });
+          }
+        }
+
+        const { pivotWorldMm, axisWorld } = getProfilePivotWorldPoseMm(
+          curPivot,
+          targetPart
+        );
+
+        designPivotBase = {
+          pivotId,
+          projectRef: curProject,
+          baseAngle: curPivot.designAngle,
+          pivotDesignMm: pivotWorldMm.clone(),
+          axisDesign: axisWorld.clone(),
+          partPoses,
+          downstreamHinges,
+        };
+      }
+
+      const base = designPivotBase;
+
+      const applyRotation = (draft: ProjectData) => {
+        const pv = (draft.profilePivots ?? []).find((x) => x.id === pivotId);
+        if (!pv) return;
+
+        const totalDeltaRad = degToRad(clamped - base.baseAngle);
+        const tPos = new THREE.Matrix4().makeTranslation(
+          base.pivotDesignMm.x,
+          base.pivotDesignMm.y,
+          base.pivotDesignMm.z
+        );
+        const tNeg = new THREE.Matrix4().makeTranslation(
+          -base.pivotDesignMm.x,
+          -base.pivotDesignMm.y,
+          -base.pivotDesignMm.z
+        );
+        const rot = new THREE.Matrix4().makeRotationAxis(
+          base.axisDesign,
+          totalDeltaRad
+        );
+        const deltaMat = new THREE.Matrix4()
+          .multiplyMatrices(tPos, rot)
+          .multiply(tNeg);
+
+        for (const part of draft.parts) {
+          const basePose = base.partPoses.get(part.id);
+          if (basePose) {
+            if (Math.abs(totalDeltaRad) < 1e-9) {
+              part.position = [...basePose.position] as Vec3;
+              part.rotation = [...basePose.rotation] as Vec3;
+            } else {
+              const basePart: Part = {
+                ...part,
+                position: basePose.position,
+                rotation: basePose.rotation,
+              };
+              const updated = applyRigidDeltaToPart(basePart, deltaMat);
+              part.position = updated.position;
+              part.rotation = updated.rotation;
+            }
+          }
+        }
+
+        for (const dh of draft.hinges) {
+          const baseHingeAxis = base.downstreamHinges.get(dh.id);
+          if (baseHingeAxis) {
+            const rotAxis = rotateHingeAxisByDelta(
+              baseHingeAxis.axis,
+              baseHingeAxis.direction,
+              deltaMat
+            );
+            dh.axis = rotAxis.axis;
+            dh.direction = rotAxis.direction;
+          }
+        }
+
+        pv.designAngle = clamped;
+      };
+
+      const next = cloneProject(curProject);
+      applyRotation(next);
+      base.projectRef = next;
+      saveToStorage(next);
+      if (pushHistory) {
+        const past = [
+          ...get().past.slice(-(MAX_HISTORY - 1)),
+          cloneProject(curProject),
+        ];
+        set({ project: next, past, future: [] });
+      } else {
+        set({ project: next });
+      }
+    },
+
+    deleteProfilePivot: (id) => {
+      if (designPivotBase?.pivotId === id) {
+        designPivotBase = null;
+      }
+      pushAndMutate((draft) => {
+        draft.profilePivots = (draft.profilePivots ?? []).filter(
+          (pv) => pv.id !== id
+        );
+      });
+      if (get().selectedProfilePivotId === id) {
+        set({ selectedProfilePivotId: null });
+      }
+    },
+
+    setProfilePivotAngle: (pivotId, angle) => {
+      const clamped = clamp(Math.round(angle * 10) / 10, -180, 180);
+      set((s) => ({
+        profilePivotAngles: { ...s.profilePivotAngles, [pivotId]: clamped },
+      }));
+    },
+
     addFastenerVan: (partAId, label = '固定到车体 (M8螺栓)') => {
       const exists = get().project.fasteners.some(
         (f) => f.kind === 'van' && f.partAId === partAId
@@ -1358,7 +2624,9 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     },
 
     setHingeAngle: (hingeId, angle) => {
-      const clamped = clamp(Math.round(angle * 10) / 10, 0, 90);
+      const h = get().project.hinges.find((x) => x.id === hingeId);
+      const maxAngle = h?.maxAngle === 180 ? 180 : 90;
+      const clamped = clamp(Math.round(angle * 10) / 10, 0, maxAngle);
       set((s) => ({
         hingeAngles: { ...s.hingeAngles, [hingeId]: clamped },
       }));
@@ -1369,8 +2637,17 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       for (const h of get().project.hinges) {
         angles[h.id] = h.designAngle;
       }
-      set({ hingeAngles: angles });
-      get().showToast('已复位所有合页旋转角度', 'info');
+      const pivotAngles: Record<string, number> = {};
+      for (const pv of get().project.profilePivots ?? []) {
+        pivotAngles[pv.id] = pv.designAngle;
+      }
+      set({
+        hingeAngles: angles,
+        profilePivotAngles: pivotAngles,
+        drawerPulls: {},
+        cabinetDoorAngles: {},
+      });
+      get().showToast('已复位所有合页、截面旋转加工件、抽屉与柜门状态', 'info');
     },
 
     setAnnotateTool: (tool) => {
@@ -1474,10 +2751,10 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       ];
       const defaultLabelPos: Vec3 = labelPosMm
         ? [
-            Math.round(labelPosMm[0] * 10) / 10,
-            Math.round(labelPosMm[1] * 10) / 10,
-            Math.round(labelPosMm[2] * 10) / 10,
-          ]
+          Math.round(labelPosMm[0] * 10) / 10,
+          Math.round(labelPosMm[1] * 10) / 10,
+          Math.round(labelPosMm[2] * 10) / 10,
+        ]
         : [roundedAnchor[0], roundedAnchor[1] + 180, roundedAnchor[2]];
 
       const annotation: TextAnnotation = {
@@ -1653,7 +2930,11 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         pendingFirstPartId: null,
         selectedPartId: null,
         selectedHingeId: null,
+        selectedProfilePivotId: null,
         hingeAngles: {},
+        profilePivotAngles: {},
+        drawerPulls: {},
+        cabinetDoorAngles: {},
         annotateTool: 'select',
         selectedAnnotationId: null,
         pendingAnnotateMeasureTarget: null,
