@@ -104,23 +104,33 @@ export interface Socket86Config {
   offsetV: number;
 }
 
+export type CabinetDoorMountMode = 'between-panels' | 'panel';
+
 export interface CabinetDoorConfig {
-  /** First host panel ID */
+  /** Mount mode: 'between-panels' (default for backward compatibility) or 'panel' (cutout directly on a single panel) */
+  mountMode?: CabinetDoorMountMode;
+  /** First host panel ID (also the single host panel ID when mountMode === 'panel') */
   panelAId: string;
-  /** Second host panel ID */
+  /** Second host panel ID (empty string when mountMode === 'panel') */
   panelBId: string;
   /** Which side of the door has hinges */
   hingeSide: CabinetDoorHingeSide;
+  /** Door width in mm along host panel planar width axis (used when mountMode === 'panel') */
+  width?: number;
   /** Door height in mm */
   height: number;
   /** Door thickness in mm */
   thickness: number;
-  /** Which edge along cabinet depth the door sits at (+1 or -1) */
+  /** Which side along cabinet depth / panel normal the door sits/opens toward (+1 or -1) */
   faceSign: 1 | -1;
-  /** Center offset along vertical axis relative to two-panel overlap center (mm) */
+  /** Center offset along vertical axis relative to two-panel overlap center (mm, 'between-panels' mode) */
   offsetVertical: number;
-  /** Additional offset along depth axis (mm) */
+  /** Additional offset along depth axis (mm, 'between-panels' mode) */
   offsetDepth: number;
+  /** Center offset along host panel planar width axis (mm, 'panel' mode) */
+  offsetU?: number;
+  /** Center offset along host panel planar height axis (mm, 'panel' mode) */
+  offsetV?: number;
   /** Maximum opening angle in assembly mode (deg) */
   maxOpenAngle: number;
 }
