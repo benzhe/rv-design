@@ -44,6 +44,7 @@ import {
   buildKinematicGraph,
   clamp,
   computeCabinetDoorBetweenPanels,
+  computeCabinetDoorOnPanel,
   computeDrawerBetweenPanels,
   computeEmbeddedSlideRailPose,
   computeHinge180ParallelAlignment,
@@ -53,6 +54,7 @@ import {
   computeMountedSocket86Pose,
   degToRad,
   detectPanelThicknessAxis,
+  getCabinetDoorLocalAxes,
   getConnectedAssemblyPartIds,
   getPanelPlanarAxes,
   getPartDesignMatrixMm,
@@ -60,6 +62,7 @@ import {
   isHorizontalPanel,
   projectWorldPosToCabinetDoorOffsets,
   projectWorldPosToDrawerOffsets,
+  projectWorldPosToPanelCabinetDoorOffsets,
   projectWorldPosToSinkOffsets,
   projectWorldPosToSlideRailOffsets,
   projectWorldPosToSocket86Offsets,
@@ -75,6 +78,23 @@ import {
 
 const STORAGE_KEY = 'vancraft_project_v6';
 const MAX_HISTORY = 40;
+const VALID_APP_MODES: readonly AppMode[] = ['design', 'assembly', 'annotate'];
+
+function getInitialModeFromUrl(): AppMode {
+  if (typeof window === 'undefined') return 'design';
+  try {
+    const param = new URLSearchParams(window.location.search)
+      .get('mode')
+      ?.trim()
+      .toLowerCase();
+    if (param && (VALID_APP_MODES as readonly string[]).includes(param)) {
+      return param as AppMode;
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return 'design';
+}
 
 function normalizeProjectHinges(project: ProjectData): ProjectData {
   return {
@@ -116,7 +136,24 @@ function cloneProject(p: ProjectData): ProjectData {
   return JSON.parse(JSON.stringify(p));
 }
 
+function shouldResetFromUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('reset')) return false;
+    const raw = params.get('reset')?.trim().toLowerCase() ?? '';
+    return raw === '' || raw === '1' || raw === 'true' || raw === 'yes';
+  } catch {
+    return false;
+  }
+}
+
 function loadInitialProject(): ProjectData {
+  if (shouldResetFromUrl()) {
+    const sample = normalizeProjectHinges(createSampleProject());
+    saveToStorage(sample);
+    return sample;
+  }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -229,6 +266,7 @@ export interface DesignStore {
   ) => void;
   setDrawerPull: (drawerId: string, pullMm: number) => void;
   addCabinetDoorBetween: (panelAId: string, panelBId: string) => string | null;
+  addCabinetDoorOnPanel: (hostPanelId: string) => string | null;
   updateCabinetDoorConfig: (
     id: string,
     patch: Partial<CabinetDoorConfig>,
@@ -359,12 +397,24 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     set({ project: next, past, future: [] });
   };
 
+  const initialMode = getInitialModeFromUrl();
+  const initialHingeAngles: Record<string, number> = {};
+  const initialProfilePivotAngles: Record<string, number> = {};
+  if (initialMode === 'assembly') {
+    for (const h of initialProject.hinges) {
+      initialHingeAngles[h.id] = h.designAngle;
+    }
+    for (const pv of initialProject.profilePivots ?? []) {
+      initialProfilePivotAngles[pv.id] = pv.designAngle;
+    }
+  }
+
   return {
     project: initialProject,
     past: [],
     future: [],
 
-    mode: 'design',
+    mode: initialMode,
     activeTool: 'select',
     pendingFirstPartId: null,
     pendingMeasureTarget: null,
@@ -385,8 +435,8 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     cameraPreset: 'iso',
     cameraPresetTick: 0,
 
-    hingeAngles: {},
-    profilePivotAngles: {},
+    hingeAngles: initialHingeAngles,
+    profilePivotAngles: initialProfilePivotAngles,
     drawerPulls: {},
     cabinetDoorAngles: {},
     isDraggingAssembly: false,
@@ -485,7 +535,10 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           'info'
         );
       } else if (tool === 'add-cabinet-door') {
-        get().showToast('柜门工具：请依次点击两块「板材」将柜门安装在两板中间', 'info');
+        get().showToast(
+          '柜门工具：点击第一块「板材」后，再点另一块板材=两板之间安装；再点同一块板材=直接开孔安装',
+          'info'
+        );
       } else if (tool === 'add-socket-86') {
         get().showToast(
           '插座工具：请点击一块「板材」或车厢「左/右侧车壁」以安装标准 86 型插座',
@@ -800,34 +853,58 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         if (!target) return;
 
         if (target.type === 'cabinet-door' && target.cabinetDoorConfig) {
-          const panelA = draft.parts.find(
-            (p) => p.id === target.cabinetDoorConfig!.panelAId
-          );
-          const panelB = draft.parts.find(
-            (p) => p.id === target.cabinetDoorConfig!.panelBId
-          );
-          if (panelA && panelB) {
-            const nextCfg = { ...target.cabinetDoorConfig };
-            if (patch.position) {
-              const { offsetVertical, offsetDepth } =
-                projectWorldPosToCabinetDoorOffsets(
-                  panelA,
-                  panelB,
-                  nextCfg,
-                  patch.position
-                );
-              nextCfg.offsetVertical = offsetVertical;
-              nextCfg.offsetDepth = offsetDepth;
-            }
-            const solved = computeCabinetDoorBetweenPanels(
-              panelA,
-              panelB,
-              nextCfg
+          if (target.cabinetDoorConfig.mountMode === 'panel') {
+            const host = draft.parts.find(
+              (p) => p.id === target.cabinetDoorConfig!.panelAId
             );
-            target.cabinetDoorConfig = solved.config;
-            target.position = solved.position;
-            target.rotation = solved.rotation;
-            target.size = solved.size;
+            if (host) {
+              const nextCfg = { ...target.cabinetDoorConfig };
+              if (patch.position) {
+                const { offsetU, offsetV } =
+                  projectWorldPosToPanelCabinetDoorOffsets(
+                    host,
+                    nextCfg,
+                    patch.position
+                  );
+                nextCfg.offsetU = offsetU;
+                nextCfg.offsetV = offsetV;
+              }
+              const solved = computeCabinetDoorOnPanel(host, nextCfg);
+              target.cabinetDoorConfig = solved.config;
+              target.position = solved.position;
+              target.rotation = solved.rotation;
+              target.size = solved.size;
+            }
+          } else {
+            const panelA = draft.parts.find(
+              (p) => p.id === target.cabinetDoorConfig!.panelAId
+            );
+            const panelB = draft.parts.find(
+              (p) => p.id === target.cabinetDoorConfig!.panelBId
+            );
+            if (panelA && panelB) {
+              const nextCfg = { ...target.cabinetDoorConfig };
+              if (patch.position) {
+                const { offsetVertical, offsetDepth } =
+                  projectWorldPosToCabinetDoorOffsets(
+                    panelA,
+                    panelB,
+                    nextCfg,
+                    patch.position
+                  );
+                nextCfg.offsetVertical = offsetVertical;
+                nextCfg.offsetDepth = offsetDepth;
+              }
+              const solved = computeCabinetDoorBetweenPanels(
+                panelA,
+                panelB,
+                nextCfg
+              );
+              target.cabinetDoorConfig = solved.config;
+              target.position = solved.position;
+              target.rotation = solved.rotation;
+              target.size = solved.size;
+            }
           }
           if (patch.name !== undefined) target.name = patch.name;
           if (patch.color !== undefined) target.color = patch.color;
@@ -1098,18 +1175,32 @@ export const useDesignStore = create<DesignStore>((set, get) => {
               p.size = solved.size;
             }
           } else if (p.type === 'cabinet-door' && p.cabinetDoorConfig) {
-            const panelA = partsById.get(p.cabinetDoorConfig.panelAId);
-            const panelB = partsById.get(p.cabinetDoorConfig.panelBId);
-            if (panelA && panelB) {
-              const solved = computeCabinetDoorBetweenPanels(
-                panelA,
-                panelB,
-                p.cabinetDoorConfig
-              );
-              p.cabinetDoorConfig = solved.config;
-              p.position = solved.position;
-              p.rotation = solved.rotation;
-              p.size = solved.size;
+            if (p.cabinetDoorConfig.mountMode === 'panel') {
+              const host = partsById.get(p.cabinetDoorConfig.panelAId);
+              if (host) {
+                const solved = computeCabinetDoorOnPanel(
+                  host,
+                  p.cabinetDoorConfig
+                );
+                p.cabinetDoorConfig = solved.config;
+                p.position = solved.position;
+                p.rotation = solved.rotation;
+                p.size = solved.size;
+              }
+            } else {
+              const panelA = partsById.get(p.cabinetDoorConfig.panelAId);
+              const panelB = partsById.get(p.cabinetDoorConfig.panelBId);
+              if (panelA && panelB) {
+                const solved = computeCabinetDoorBetweenPanels(
+                  panelA,
+                  panelB,
+                  p.cabinetDoorConfig
+                );
+                p.cabinetDoorConfig = solved.config;
+                p.position = solved.position;
+                p.rotation = solved.rotation;
+                p.size = solved.size;
+              }
             }
           }
         }
@@ -1432,6 +1523,107 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       return id;
     },
 
+    addCabinetDoorOnPanel: (hostPanelId) => {
+      const parts = get().project.parts;
+      const host = parts.find((p) => p.id === hostPanelId);
+      if (!host || host.type !== 'panel') {
+        get().showToast('柜门只能安装在「板材」上，请点击板材', 'warn');
+        return null;
+      }
+
+      const axes = getCabinetDoorLocalAxes(host, {
+        mountMode: 'panel',
+        panelAId: host.id,
+        panelBId: '',
+        hingeSide: 'left',
+        height: 200,
+        thickness: 18,
+        faceSign: 1,
+        offsetVertical: 0,
+        offsetDepth: 0,
+        maxOpenAngle: 110,
+      });
+      const hostSpanW = host.size[axes.widthAxis];
+      const hostSpanH = host.size[axes.heightAxis];
+      const hostThick = host.size[axes.depthAxis];
+
+      if (hostSpanW < 60 || hostSpanH < 60) {
+        get().showToast('面板尺寸过小（需 ≥ 60 × 60 mm），无法开孔安装柜门', 'warn');
+        return null;
+      }
+
+      const horizontal = isHorizontalPanel(host);
+      let defaultFaceSign: 1 | -1 = 1;
+      if (horizontal) {
+        const rotMat = new THREE.Matrix4().extractRotation(
+          getPartDesignMatrixMm(host)
+        );
+        const normal = new THREE.Vector3()
+          .setComponent(axes.depthAxis, 1)
+          .applyMatrix4(rotMat)
+          .normalize();
+        defaultFaceSign = normal.y >= 0 ? 1 : -1;
+      }
+
+      const defaultWidth = Math.round(
+        clamp(hostSpanW * 0.5, 40, Math.max(40, hostSpanW - 40))
+      );
+      const defaultHeight = Math.round(
+        clamp(hostSpanH * 0.5, 40, Math.max(40, hostSpanH - 40))
+      );
+      const defaultThickness = Math.round(clamp(hostThick, 8, 40));
+
+      const initCfg: CabinetDoorConfig = {
+        mountMode: 'panel',
+        panelAId: host.id,
+        panelBId: '',
+        hingeSide: horizontal ? 'top' : 'left',
+        width: defaultWidth,
+        height: defaultHeight,
+        thickness: defaultThickness,
+        faceSign: defaultFaceSign,
+        offsetVertical: 0,
+        offsetDepth: 0,
+        offsetU: 0,
+        offsetV: 0,
+        maxOpenAngle: 110,
+      };
+      const solved = computeCabinetDoorOnPanel(host, initCfg);
+
+      const id = uid('door');
+      const count =
+        parts.filter((p) => p.type === 'cabinet-door').length + 1;
+
+      const doorPart: Part = {
+        id,
+        name: `柜门 #${count}`,
+        type: 'cabinet-door',
+        cabinetDoorConfig: solved.config,
+        size: solved.size,
+        position: solved.position,
+        rotation: solved.rotation,
+        color: '#d6a976',
+        groupId: host.groupId ?? null,
+        visible: true,
+      };
+
+      pushAndMutate((draft) => {
+        draft.parts.push(doorPart);
+      });
+
+      set({
+        selectedPartId: id,
+        selectedHingeId: null,
+        pendingFirstPartId: null,
+        activeTool: 'select',
+      });
+      get().showToast(
+        `已在「${host.name}」开孔安装「${doorPart.name}」`,
+        'success'
+      );
+      return id;
+    },
+
     updateCabinetDoorConfig: (id, patch, pushHistory = true) => {
       const apply = (draft: ProjectData) => {
         const target = draft.parts.find((p) => p.id === id);
@@ -1442,22 +1634,28 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         ) {
           return;
         }
-        const panelA = draft.parts.find(
-          (p) => p.id === target.cabinetDoorConfig!.panelAId
-        );
-        const panelB = draft.parts.find(
-          (p) => p.id === target.cabinetDoorConfig!.panelBId
-        );
-        if (!panelA || !panelB) return;
         const nextCfg: CabinetDoorConfig = {
           ...target.cabinetDoorConfig,
           ...patch,
         };
-        const solved = computeCabinetDoorBetweenPanels(panelA, panelB, nextCfg);
-        target.cabinetDoorConfig = solved.config;
-        target.position = solved.position;
-        target.rotation = solved.rotation;
-        target.size = solved.size;
+        if (nextCfg.mountMode === 'panel') {
+          const host = draft.parts.find((p) => p.id === nextCfg.panelAId);
+          if (!host) return;
+          const solved = computeCabinetDoorOnPanel(host, nextCfg);
+          target.cabinetDoorConfig = solved.config;
+          target.position = solved.position;
+          target.rotation = solved.rotation;
+          target.size = solved.size;
+        } else {
+          const panelA = draft.parts.find((p) => p.id === nextCfg.panelAId);
+          const panelB = draft.parts.find((p) => p.id === nextCfg.panelBId);
+          if (!panelA || !panelB) return;
+          const solved = computeCabinetDoorBetweenPanels(panelA, panelB, nextCfg);
+          target.cabinetDoorConfig = solved.config;
+          target.position = solved.position;
+          target.rotation = solved.rotation;
+          target.size = solved.size;
+        }
       };
 
       if (pushHistory) {
@@ -1934,17 +2132,17 @@ export const useDesignStore = create<DesignStore>((set, get) => {
 
       if (activeTool === 'add-cabinet-door') {
         if (clicked.type !== 'panel') {
-          get().showToast('柜门只能安装在两块「板材」中间，请点击板材', 'warn');
+          get().showToast('柜门只能安装在「板材」上或两块板材中间，请点击板材', 'warn');
           return;
         }
         if (!pendingFirstPartId) {
           set({ pendingFirstPartId: partId, selectedPartId: partId });
           get().showToast(
-            `已选第一块板材「${clicked.name}」，请点击第二块板材`,
+            `已选「${clicked.name}」：点另一块板材=装在两板之间；再点该板材=直接开孔安装`,
             'info'
           );
         } else if (pendingFirstPartId === partId) {
-          get().showToast('请选择另一块板材', 'warn');
+          get().addCabinetDoorOnPanel(partId);
         } else {
           get().addCabinetDoorBetween(pendingFirstPartId, partId);
         }
