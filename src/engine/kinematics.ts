@@ -852,6 +852,182 @@ export function projectWorldPosToCabinetDoorOffsets(
   };
 }
 
+export interface CabinetDoorLocalAxes {
+  widthAxis: 0 | 1 | 2;
+  depthAxis: 0 | 1 | 2;
+  heightAxis: 0 | 1 | 2;
+}
+
+export interface PanelCutoutRect {
+  /** Center offset along getPanelPlanarAxes(tAxis)[0] in mm */
+  offsetU: number;
+  /** Center offset along getPanelPlanarAxes(tAxis)[1] in mm */
+  offsetV: number;
+  /** Cutout size along getPanelPlanarAxes(tAxis)[0] in mm */
+  sizeU: number;
+  /** Cutout size along getPanelPlanarAxes(tAxis)[1] in mm */
+  sizeV: number;
+}
+
+/**
+ * Determines the cabinet door's local axes in its host panel's coordinate frame:
+ * - 'between-panels' mode: widthAxis = panelA thickness axis, depthAxis = pull axis, heightAxis = vertical axis
+ * - 'panel' mode: depthAxis = host panel thickness normal, heightAxis = most vertical planar axis (or V for horizontal panels), widthAxis = remaining planar axis
+ */
+export function getCabinetDoorLocalAxes(
+  hostPanel: Part,
+  cfg?: CabinetDoorConfig
+): CabinetDoorLocalAxes {
+  if (cfg?.mountMode === 'panel') {
+    const depthAxis = detectPanelThicknessAxis(hostPanel);
+    const [uAxis, vAxis] = getPanelPlanarAxes(depthAxis);
+    const rotMat = new THREE.Matrix4().extractRotation(
+      getPartDesignMatrixMm(hostPanel)
+    );
+    const dirU = new THREE.Vector3().setComponent(uAxis, 1).applyMatrix4(rotMat);
+    const dirV = new THREE.Vector3().setComponent(vAxis, 1).applyMatrix4(rotMat);
+    if (Math.abs(dirV.y) > Math.abs(dirU.y) + 1e-3) {
+      return { widthAxis: uAxis, depthAxis, heightAxis: vAxis };
+    }
+    if (Math.abs(dirU.y) > Math.abs(dirV.y) + 1e-3) {
+      return { widthAxis: vAxis, depthAxis, heightAxis: uAxis };
+    }
+    // Horizontal panel: uAxis (X) is width, vAxis (Z) is height/length
+    return { widthAxis: uAxis, depthAxis, heightAxis: vAxis };
+  }
+
+  const { tAxis, pullAxis, vertAxis } = getDrawerLocalAxes(hostPanel);
+  return { widthAxis: tAxis, depthAxis: pullAxis, heightAxis: vertAxis };
+}
+
+/**
+ * Computes the clamped CabinetDoorConfig and exact world position, rotation, and size (mm)
+ * for a flush inset cabinet door mounted directly inside a cutout on a single host panel.
+ */
+export function computeCabinetDoorOnPanel(
+  hostPanel: Part,
+  cfg: CabinetDoorConfig
+): {
+  config: CabinetDoorConfig;
+  position: Vec3;
+  rotation: Vec3;
+  size: Vec3;
+  axes: CabinetDoorLocalAxes;
+  maxWidth: number;
+  maxHeight: number;
+} {
+  const axes = getCabinetDoorLocalAxes(hostPanel, { ...cfg, mountMode: 'panel' });
+  const { widthAxis, depthAxis, heightAxis } = axes;
+
+  const hostSpanW = Math.max(40, hostPanel.size[widthAxis]);
+  const hostSpanH = Math.max(40, hostPanel.size[heightAxis]);
+  const hostThick = Math.max(6, hostPanel.size[depthAxis]);
+
+  const maxWidth = round1(hostSpanW);
+  const maxHeight = round1(hostSpanH);
+
+  const width = round1(clamp(cfg.width ?? hostSpanW * 0.5, 40, maxWidth));
+  const height = round1(clamp(cfg.height, 40, maxHeight));
+  const thickness = round1(clamp(cfg.thickness || hostThick, 8, 40));
+
+  const maxOffU = Math.max(0, (hostSpanW - width) / 2);
+  const maxOffV = Math.max(0, (hostSpanH - height) / 2);
+  const offsetU = round1(clamp(cfg.offsetU ?? 0, -maxOffU, maxOffU));
+  const offsetV = round1(clamp(cfg.offsetV ?? 0, -maxOffV, maxOffV));
+  const maxOpenAngle = round1(clamp(cfg.maxOpenAngle, 10, 170));
+
+  const localPos = new THREE.Vector3(0, 0, 0);
+  localPos.setComponent(widthAxis, offsetU);
+  localPos.setComponent(heightAxis, offsetV);
+  localPos.setComponent(depthAxis, 0);
+
+  const worldPos = localPos.applyMatrix4(getPartDesignMatrixMm(hostPanel));
+
+  const size: Vec3 = [18, 18, 18];
+  size[widthAxis] = width;
+  size[heightAxis] = height;
+  size[depthAxis] = thickness;
+
+  return {
+    config: {
+      ...cfg,
+      mountMode: 'panel',
+      panelAId: hostPanel.id,
+      panelBId: '',
+      width,
+      height,
+      thickness,
+      offsetVertical: 0,
+      offsetDepth: 0,
+      offsetU,
+      offsetV,
+      maxOpenAngle,
+    },
+    position: [round1(worldPos.x), round1(worldPos.y), round1(worldPos.z)],
+    rotation: [...hostPanel.rotation] as Vec3,
+    size,
+    axes,
+    maxWidth,
+    maxHeight,
+  };
+}
+
+/**
+ * Projects a candidate world position (mm) onto the single host panel plane
+ * to compute (offsetU, offsetV) during 3D gizmo dragging.
+ */
+export function projectWorldPosToPanelCabinetDoorOffsets(
+  hostPanel: Part,
+  cfg: CabinetDoorConfig,
+  worldPosMm: Vec3
+): { offsetU: number; offsetV: number } {
+  const { widthAxis, heightAxis } = getCabinetDoorLocalAxes(hostPanel, {
+    ...cfg,
+    mountMode: 'panel',
+  });
+  const invHostMat = getPartDesignMatrixMm(hostPanel).invert();
+  const local = new THREE.Vector3(...worldPosMm).applyMatrix4(invHostMat);
+  return {
+    offsetU: round1(local.getComponent(widthAxis)),
+    offsetV: round1(local.getComponent(heightAxis)),
+  };
+}
+
+/**
+ * Converts a single-panel cabinet door config into a PanelCutoutRect
+ * aligned with getPanelPlanarAxes(detectPanelThicknessAxis(hostPanel)).
+ */
+export function getPanelCabinetDoorCutout(
+  hostPanel: Part,
+  cfg: CabinetDoorConfig
+): PanelCutoutRect {
+  const tAxis = detectPanelThicknessAxis(hostPanel);
+  const [uAxis] = getPanelPlanarAxes(tAxis);
+  const { widthAxis } = getCabinetDoorLocalAxes(hostPanel, {
+    ...cfg,
+    mountMode: 'panel',
+  });
+  const doorW = Math.max(40, cfg.width ?? hostPanel.size[widthAxis] * 0.5);
+  const doorH = Math.max(40, cfg.height);
+  const offU = cfg.offsetU ?? 0;
+  const offV = cfg.offsetV ?? 0;
+
+  if (widthAxis === uAxis) {
+    return {
+      offsetU: offU,
+      offsetV: offV,
+      sizeU: doorW,
+      sizeV: doorH,
+    };
+  }
+  return {
+    offsetU: offV,
+    offsetV: offU,
+    sizeU: doorH,
+    sizeV: doorW,
+  };
+}
+
 /**
  * Returns the set of all part IDs connected to `startPartId` via 90° hinges
  * and/or rigid 'link' fasteners (undirected BFS).
