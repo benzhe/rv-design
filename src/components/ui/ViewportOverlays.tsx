@@ -52,6 +52,7 @@ export const ViewportOverlays: React.FC = () => {
   const van = useDesignStore((s) => s.project.van);
 
   const setActiveTool = useDesignStore((s) => s.setActiveTool);
+  const addCabinetDoorOnPanel = useDesignStore((s) => s.addCabinetDoorOnPanel);
   const addSocket86OnVanWall = useDesignStore((s) => s.addSocket86OnVanWall);
   const selectMeasureVanFace = useDesignStore((s) => s.selectMeasureVanFace);
   const clearMeasure = useDesignStore((s) => s.clearMeasure);
@@ -170,7 +171,7 @@ export const ViewportOverlays: React.FC = () => {
             </span>
             <span className="text-amber-700">|</span>
             <span className="text-[11px] text-amber-200/85">
-              拖动带有 90° 合页的铝型材或使用右侧滑块调整旋转角度
+              拖动带有合页、截面旋转加工件的铝型材或柜门、抽屉，也可使用右侧滑块调整
             </span>
             <span className="text-amber-700">|</span>
             <button
@@ -430,8 +431,8 @@ export const ViewportOverlays: React.FC = () => {
                   : '请点击第一块「板材」或第一根「横向铝型材」以安装抽屉'
                 : activeTool === 'add-cabinet-door'
                 ? pendingPartName
-                  ? `已选第一块板材「${pendingPartName}」，请点击第二块板材`
-                  : '请点击第一块「板材」以在其与另一块板材中间安装柜门'
+                  ? `已选「${pendingPartName}」：点另一块板材=装在两板之间；再点该板材=直接开孔安装`
+                  : '请点击「板材」安装柜门（点两块板=两板之间；点同一块板两次=直接开孔安装）'
                 : activeTool === 'add-hinge'
                 ? pendingPartName
                   ? `已选铝型材 A「${pendingPartName}」，请点击铝型材 B`
@@ -448,6 +449,15 @@ export const ViewportOverlays: React.FC = () => {
                 ? `已选「${pendingPartName}」，请点击第二个构件进行刚性绑定`
                 : '点击第一个构件以添加「构件间固定」标注'}
             </span>
+            {activeTool === 'add-cabinet-door' && pendingFirstPartId && (
+              <button
+                type="button"
+                onClick={() => addCabinetDoorOnPanel(pendingFirstPartId)}
+                className="px-2 py-0.5 rounded bg-slate-900/90 text-orange-200 hover:bg-slate-800 text-[10px] border border-orange-400/50 transition ml-1"
+              >
+                直接开孔安装
+              </button>
+            )}
             {activeTool === 'add-socket-86' && (
               <div className="flex items-center gap-1 ml-1">
                 <button
