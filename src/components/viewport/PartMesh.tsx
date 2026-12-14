@@ -9,14 +9,15 @@ import {
   Part,
   SEAT_BACKREST_THICKNESS_MM,
   SEAT_CUSHION_THICKNESS_MM,
-  SinkConfig,
   Vec3,
 } from '../../types/design';
 import {
   degToRad,
   detectPanelThicknessAxis,
+  getCabinetDoorLocalAxes,
   getDrawerLocalAxes,
   getPanelPlanarAxes,
+  PanelCutoutRect,
 } from '../../engine/kinematics';
 import { BathroomMesh } from './BathroomMesh';
 import { SocketPanelMesh } from './SocketPanelMesh';
@@ -30,10 +31,11 @@ interface PartMeshProps {
   isPendingFirst: boolean;
   isFixedToVan: boolean;
   hasParentHinge: boolean;
+  hasProfilePivot?: boolean;
   drawerPullMm?: number;
   cabinetDoorAngleDeg?: number;
   drawerHostPanel?: Part;
-  hostedSinks?: SinkConfig[];
+  panelCutouts?: PanelCutoutRect[];
   onDesignClick: (partId: string) => void;
   onAssemblyPointerDown: (partId: string, e: ThreeEvent<PointerEvent>) => void;
   onAnnotateClick?: (partId: string, hitPointMm: Vec3) => void;
@@ -49,10 +51,11 @@ export const PartMesh: React.FC<PartMeshProps> = ({
   isPendingFirst,
   isFixedToVan,
   hasParentHinge,
+  hasProfilePivot = false,
   drawerPullMm = 0,
   cabinetDoorAngleDeg = 0,
   drawerHostPanel,
-  hostedSinks,
+  panelCutouts,
   onDesignClick,
   onAssemblyPointerDown,
   onAnnotateClick,
@@ -65,7 +68,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
   const sz = Math.max(part.size[2], 1) * MM_TO_M;
 
   const cutoutPanelGeometry = useMemo(() => {
-    if (part.type !== 'panel' || !hostedSinks || hostedSinks.length === 0) {
+    if (part.type !== 'panel' || !panelCutouts || panelCutouts.length === 0) {
       return null;
     }
     const tAxis = detectPanelThicknessAxis(part);
@@ -79,11 +82,11 @@ export const PartMesh: React.FC<PartMeshProps> = ({
     const vCoords = new Set<number>([-spanV / 2, spanV / 2]);
     const holes: Array<{ u0: number; u1: number; v0: number; v1: number }> = [];
 
-    for (const s of hostedSinks) {
-      const cu = s.offsetU * MM_TO_M;
-      const cv = s.offsetV * MM_TO_M;
-      const hw = Math.min(spanU / 2 - 0.002, (s.cutoutWidth * MM_TO_M) / 2);
-      const hl = Math.min(spanV / 2 - 0.002, (s.cutoutLength * MM_TO_M) / 2);
+    for (const c of panelCutouts) {
+      const cu = c.offsetU * MM_TO_M;
+      const cv = c.offsetV * MM_TO_M;
+      const hw = Math.min(spanU / 2, (c.sizeU * MM_TO_M) / 2);
+      const hl = Math.min(spanV / 2, (c.sizeV * MM_TO_M) / 2);
       if (hw > 0.005 && hl > 0.005) {
         const u0 = Math.max(-spanU / 2, cu - hw);
         const u1 = Math.min(spanU / 2, cu + hw);
@@ -172,7 +175,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
     );
     geom.computeVertexNormals();
     return geom;
-  }, [part, hostedSinks, sx, sy, sz]);
+  }, [part, panelCutouts, sx, sy, sz]);
 
   useEffect(() => {
     return () => {
@@ -198,15 +201,24 @@ export const PartMesh: React.FC<PartMeshProps> = ({
 
   const quatObj = quaternion ? new THREE.Quaternion(...quaternion) : undefined;
 
+  const isDrawerOrDoor =
+    part.type === 'drawer' || part.type === 'cabinet-door';
+  const canRotateInAssembly =
+    isDrawerOrDoor || ((hasParentHinge || hasProfilePivot) && !isFixedToVan);
+
   const edgeColor = isPendingFirst
     ? '#f59e0b'
     : isSelected
       ? '#38bdf8'
       : hovered
         ? mode === 'assembly'
-          ? hasParentHinge && !isFixedToVan
-            ? '#fbbf24'
-            : '#64748b'
+          ? isDrawerOrDoor
+            ? '#38bdf8'
+            : hasProfilePivot && !isFixedToVan
+              ? '#c084fc'
+              : hasParentHinge && !isFixedToVan
+                ? '#fbbf24'
+                : '#64748b'
           : '#93c5fd'
         : '#1e293b';
 
@@ -216,8 +228,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
     e.stopPropagation();
     setHovered(true);
     if (mode === 'assembly') {
-      document.body.style.cursor =
-        hasParentHinge && !isFixedToVan ? 'grab' : 'default';
+      document.body.style.cursor = canRotateInAssembly ? 'grab' : 'default';
     } else {
       document.body.style.cursor = 'pointer';
     }
@@ -253,8 +264,12 @@ export const PartMesh: React.FC<PartMeshProps> = ({
     ? '#b45309'
     : isSelected
       ? '#0369a1'
-      : hovered && mode === 'assembly' && hasParentHinge && !isFixedToVan
-        ? '#78350f'
+      : hovered && mode === 'assembly' && canRotateInAssembly
+        ? isDrawerOrDoor
+          ? '#0c4a6e'
+          : hasProfilePivot && !hasParentHinge
+            ? '#581c87'
+            : '#78350f'
         : '#000000';
 
   const emissiveIntensity = isPendingFirst
@@ -564,29 +579,29 @@ export const PartMesh: React.FC<PartMeshProps> = ({
         (() => {
           const cfg = part.cabinetDoorConfig;
           const axes = drawerHostPanel
-            ? getDrawerLocalAxes(drawerHostPanel)
-            : { tAxis: 0 as const, pullAxis: 2 as const, vertAxis: 1 as const };
-          const { tAxis, pullAxis, vertAxis } = axes;
+            ? getCabinetDoorLocalAxes(drawerHostPanel, cfg)
+            : { widthAxis: 0 as const, depthAxis: 2 as const, heightAxis: 1 as const };
+          const { widthAxis, depthAxis, heightAxis } = axes;
           const dims = [sx, sy, sz];
-          const W = dims[tAxis];
-          const T = dims[pullAxis];
-          const H = dims[vertAxis];
+          const W = dims[widthAxis];
+          const T = dims[depthAxis];
+          const H = dims[heightAxis];
 
           const hingeSide = cfg?.hingeSide ?? 'left';
           const faceSign = cfg?.faceSign ?? 1;
 
           const makeSize = (wVal: number, tVal: number, hVal: number): [number, number, number] => {
             const out: [number, number, number] = [0.01, 0.01, 0.01];
-            out[tAxis] = Math.max(0.002, wVal);
-            out[pullAxis] = Math.max(0.002, tVal);
-            out[vertAxis] = Math.max(0.002, hVal);
+            out[widthAxis] = Math.max(0.002, wVal);
+            out[depthAxis] = Math.max(0.002, tVal);
+            out[heightAxis] = Math.max(0.002, hVal);
             return out;
           };
-          const makePos = (tVal: number, pVal: number, vVal: number): [number, number, number] => {
+          const makePos = (wVal: number, dVal: number, hVal: number): [number, number, number] => {
             const out: [number, number, number] = [0, 0, 0];
-            out[tAxis] = tVal;
-            out[pullAxis] = pVal;
-            out[vertAxis] = vVal;
+            out[widthAxis] = wVal;
+            out[depthAxis] = dVal;
+            out[heightAxis] = hVal;
             return out;
           };
 
@@ -610,7 +625,13 @@ export const PartMesh: React.FC<PartMeshProps> = ({
             degToRad(cabinetDoorAngleDeg)
           );
 
-          const doorSize = makeSize(W, T, H);
+          // Small 1mm-per-side visual reveal gap for inset panel-mounted doors to prevent z-fighting
+          const visualGap = cfg?.mountMode === 'panel' ? 0.002 : 0;
+          const doorSize = makeSize(
+            Math.max(0.01, W - visualGap),
+            T,
+            Math.max(0.01, H - visualGap)
+          );
           const isHorizHinge = hingeSide === 'top' || hingeSide === 'bottom';
           const hingeSpan = isHorizHinge ? Math.min(0.045, W * 0.18) : Math.min(0.045, H * 0.18);
           const hingeSize = isHorizHinge
