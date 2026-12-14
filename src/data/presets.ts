@@ -1,5 +1,5 @@
 import { ProjectData } from '../types/design';
-import v6Layout from '../../samples/v6.json';
+import defaultLayout from '../../samples/default.json';
 
 export const DEFAULT_VAN_BOUNDS = {
   visible: true,
@@ -27,8 +27,8 @@ export function createEmptyProject(name = '未命名房车设计'): ProjectData 
 }
 
 /**
- * Default built-in layout loaded from samples/v6.json.
+ * Default built-in layout loaded from samples/default.json.
  */
 export function createSampleProject(): ProjectData {
-  return JSON.parse(JSON.stringify(v6Layout)) as ProjectData;
+  return JSON.parse(JSON.stringify(defaultLayout)) as ProjectData;
 }
