@@ -1520,42 +1520,106 @@ export const RightInspector: React.FC = () => {
               );
             })()
           ) : selectedPart.type === 'bathroom' ? (
-            <div className="space-y-2">
-              <div className="grid grid-cols-3 gap-1.5">
-                <NumInput
-                  label="宽 X"
-                  step={10}
-                  disabled={isAssembly}
-                  value={selectedPart.size[0]}
-                  onChange={(v) => {
-                    const next = [...selectedPart.size] as Vec3;
-                    next[0] = Math.max(400, v);
-                    updatePart(selectedPart.id, { size: next });
-                  }}
-                />
-                <NumInput
-                  label="高 Y (通高)"
-                  step={10}
-                  disabled={true}
-                  value={project.van.height}
-                  onChange={() => { }}
-                />
-                <NumInput
-                  label="深 Z"
-                  step={10}
-                  disabled={isAssembly}
-                  value={selectedPart.size[2]}
-                  onChange={(v) => {
-                    const next = [...selectedPart.size] as Vec3;
-                    next[2] = Math.max(400, v);
-                    updatePart(selectedPart.id, { size: next });
-                  }}
-                />
-              </div>
-              <p className="text-[10px] text-cyan-300/80">
-                卫生间高度自动锁定为车厢高度（{project.van.height} mm），仅支持调整位置与长宽。
-              </p>
-            </div>
+            (() => {
+              const curtainState =
+                selectedPart.bathroomConfig?.curtainState ?? 'expanded';
+              const isFolded = curtainState === 'folded';
+              return (
+                <div className="space-y-2.5">
+                  {/* Curtain state toggle (works in both Design & Assembly modes) */}
+                  <div className="bg-cyan-950/35 border border-cyan-500/40 rounded-lg p-2.5 space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-cyan-200 font-medium">浴帘状态</span>
+                      <span className="font-mono text-cyan-300">
+                        {isFolded ? '折叠模式（半宽）' : '展开模式（全宽）'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updatePart(selectedPart.id, {
+                            bathroomConfig: { curtainState: 'expanded' },
+                          })
+                        }
+                        className={`py-1.5 rounded text-xs border transition ${
+                          !isFolded
+                            ? 'bg-cyan-600 border-cyan-400 text-white font-medium'
+                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
+                        }`}
+                      >
+                        展开模式
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updatePart(selectedPart.id, {
+                            bathroomConfig: { curtainState: 'folded' },
+                          })
+                        }
+                        className={`py-1.5 rounded text-xs border transition ${
+                          isFolded
+                            ? 'bg-cyan-600 border-cyan-400 text-white font-medium'
+                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'
+                        }`}
+                      >
+                        折叠模式
+                      </button>
+                    </div>
+                    <div className="text-[10px] text-slate-400 font-mono flex justify-between">
+                      <span>
+                        底盘: {Math.round(selectedPart.size[0])}×
+                        {Math.round(selectedPart.size[2])}
+                      </span>
+                      <span>
+                        浴帘:{' '}
+                        {Math.round(
+                          isFolded
+                            ? selectedPart.size[0] / 2
+                            : selectedPart.size[0]
+                        )}
+                        ×{Math.round(selectedPart.size[2])}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <NumInput
+                      label="宽 X"
+                      step={10}
+                      disabled={isAssembly}
+                      value={selectedPart.size[0]}
+                      onChange={(v) => {
+                        const next = [...selectedPart.size] as Vec3;
+                        next[0] = Math.max(400, v);
+                        updatePart(selectedPart.id, { size: next });
+                      }}
+                    />
+                    <NumInput
+                      label="高 Y (通高)"
+                      step={10}
+                      disabled={true}
+                      value={project.van.height}
+                      onChange={() => { }}
+                    />
+                    <NumInput
+                      label="深 Z"
+                      step={10}
+                      disabled={isAssembly}
+                      value={selectedPart.size[2]}
+                      onChange={(v) => {
+                        const next = [...selectedPart.size] as Vec3;
+                        next[2] = Math.max(400, v);
+                        updatePart(selectedPart.id, { size: next });
+                      }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-cyan-300/80">
+                    卫生间高度自动锁定为车厢高度（{project.van.height} mm），仅支持调整位置与长宽。
+                  </p>
+                </div>
+              );
+            })()
           ) : selectedPart.type === 'sink' && selectedPart.sinkConfig ? (
             (() => {
               const cfg = selectedPart.sinkConfig;
