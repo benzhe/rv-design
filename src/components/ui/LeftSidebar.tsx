@@ -807,7 +807,7 @@ export const LeftSidebar: React.FC = () => {
                     ? 'bg-orange-600/25 border-orange-400 text-orange-100'
                     : 'bg-slate-950/70 hover:bg-slate-800 border-slate-800 hover:border-orange-400/50 text-slate-200'
                 }`}
-                title="柜门（依次点击两块板材，将柜门安装在两板中间，支持上下左右铰链）"
+                title="柜门（点两块板材=安装在两板之间；点同一块板材两次=直接在面板开孔安装，支持上下左右铰链）"
               >
                 <DoorClosed className="w-3.5 h-3.5 text-orange-300 shrink-0" />
                 <span className="text-[10px]">柜门</span>
@@ -909,13 +909,12 @@ export const LeftSidebar: React.FC = () => {
           </div>
         ) : (
           <div className="text-[11px] text-slate-300 space-y-1.5 bg-slate-950/70 p-2.5 rounded border border-slate-800">
-            <p className="text-amber-300 font-medium">合页旋转仿真已开启</p>
+            <p className="text-amber-300 font-medium">装配旋转仿真已开启</p>
             <p className="text-slate-400 leading-relaxed">
-              • 仅支持调整带有 90° 合页连接件的铝型材旋转角度（范围{' '}
-              <span className="text-amber-300 font-mono">0°~90°</span>）。
+              • 支持调整带有合页连接件（<span className="text-amber-300 font-mono">0°~90°/180°</span>）或截面旋转加工件（<span className="text-purple-300 font-mono">-180°~180°</span> 自由旋转）的铝型材。
             </p>
             <p className="text-slate-400 leading-relaxed">
-              • 直接拖动支持旋转的铝型材（或刚性绑定其上的板材/软垫），或使用右侧角度滑块进行联动测试。
+              • 直接拖动支持旋转的铝型材（或刚性绑定其上的板材/软垫）、柜门与抽屉，或使用右侧滑块进行联动测试。
             </p>
           </div>
         )}
