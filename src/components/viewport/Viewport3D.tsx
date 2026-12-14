@@ -15,11 +15,15 @@ import { useDesignStore } from '../../store/useDesignStore';
 import {
   buildKinematicGraph,
   clamp,
+  getCabinetDoorLocalAxes,
   getConnectedAssemblyPartIds,
+  getDrawerLocalAxes,
   getHinge180EndPointsDesignMm,
   getHingeDesignAxis,
   getHingeDesignPivotMm,
+  getPanelCabinetDoorCutout,
   getProfilePivotWorldPoseMm,
+  PanelCutoutRect,
   radToDeg,
   solveForwardKinematics,
 } from '../../engine/kinematics';
@@ -58,17 +62,59 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-type AssemblyDragState = {
-  hingeId: string;
-  sign: 1 | -1;
-  maxAngle: number;
-  pivotM: THREE.Vector3;
-  axisWorld: THREE.Vector3;
-  startAngle: number;
-  hit0M: THREE.Vector3;
-  startClientX: number;
-  startClientY: number;
-};
+function wrapAngle180(deg: number): number {
+  return ((((deg + 180) % 360) + 360) % 360) - 180;
+}
+
+type AssemblyDragState =
+  | {
+      kind: 'hinge';
+      hingeId: string;
+      sign: 1 | -1;
+      maxAngle: number;
+      pivotM: THREE.Vector3;
+      axisWorld: THREE.Vector3;
+      startAngle: number;
+      hit0M: THREE.Vector3;
+      startClientX: number;
+      startClientY: number;
+    }
+  | {
+      kind: 'cabinet-door';
+      partId: string;
+      sign: 1 | -1;
+      maxAngle: number;
+      pivotM: THREE.Vector3;
+      axisWorld: THREE.Vector3;
+      startAngle: number;
+      hit0M: THREE.Vector3;
+      startClientX: number;
+      startClientY: number;
+    }
+  | {
+      kind: 'drawer';
+      partId: string;
+      pullDirWorld: THREE.Vector3;
+      startPullMm: number;
+      maxTravelMm: number;
+      hit0M: THREE.Vector3;
+      startClientX: number;
+      startClientY: number;
+    }
+  | {
+      kind: 'profile-pivot';
+      pivotId: string;
+      pivotM: THREE.Vector3;
+      axisWorld: THREE.Vector3;
+      basisA: THREE.Vector3;
+      basisB: THREE.Vector3;
+      currentAngle: number;
+      lastPointerAngleRad: number | null;
+      useScreenDrag: boolean;
+      hit0M: THREE.Vector3;
+      lastClientX: number;
+      lastClientY: number;
+    };
 
 const CameraRig: React.FC<{
   orbitRef: React.RefObject<OrbitControlsImpl | null>;
@@ -154,6 +200,9 @@ const SceneContent: React.FC = () => {
   const updatePart = useDesignStore((s) => s.updatePart);
   const commitHistorySnapshot = useDesignStore((s) => s.commitHistorySnapshot);
   const setHingeAngle = useDesignStore((s) => s.setHingeAngle);
+  const setProfilePivotAngle = useDesignStore((s) => s.setProfilePivotAngle);
+  const setDrawerPull = useDesignStore((s) => s.setDrawerPull);
+  const setCabinetDoorAngle = useDesignStore((s) => s.setCabinetDoorAngle);
   const setIsDraggingAssembly = useDesignStore((s) => s.setIsDraggingAssembly);
   const showToast = useDesignStore((s) => s.showToast);
 
@@ -162,6 +211,16 @@ const SceneContent: React.FC = () => {
     () => buildKinematicGraph(project.parts, project.hinges, project.fasteners),
     [project.parts, project.hinges, project.fasteners]
   );
+
+  // Rigid group IDs that contain at least one ProfilePivot
+  const profilePivotGroupIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const pv of project.profilePivots ?? []) {
+      const gid = kinematicGraph.partToGroupId.get(pv.partId);
+      if (gid) set.add(gid);
+    }
+    return set;
+  }, [project.profilePivots, kinematicGraph]);
 
   // Solve FK in assembly mode
   const solvedAssembly = useMemo(() => {
@@ -189,17 +248,32 @@ const SceneContent: React.FC = () => {
     return m;
   }, [project.parts]);
 
-  const sinksByHostId = useMemo(() => {
-    const m = new Map<string, NonNullable<(typeof project.parts)[number]['sinkConfig']>[]>();
+  const cutoutsByHostId = useMemo(() => {
+    const m = new Map<string, PanelCutoutRect[]>();
     for (const p of project.parts) {
       if (p.type === 'sink' && p.visible && p.sinkConfig) {
         const list = m.get(p.sinkConfig.hostPanelId) ?? [];
-        list.push(p.sinkConfig);
+        list.push({
+          offsetU: p.sinkConfig.offsetU,
+          offsetV: p.sinkConfig.offsetV,
+          sizeU: p.sinkConfig.cutoutWidth,
+          sizeV: p.sinkConfig.cutoutLength,
+        });
         m.set(p.sinkConfig.hostPanelId, list);
+      } else if (
+        p.type === 'cabinet-door' &&
+        p.cabinetDoorConfig?.mountMode === 'panel'
+      ) {
+        const host = partsById.get(p.cabinetDoorConfig.panelAId);
+        if (host) {
+          const list = m.get(host.id) ?? [];
+          list.push(getPanelCabinetDoorCutout(host, p.cabinetDoorConfig));
+          m.set(host.id, list);
+        }
       }
     }
     return m;
-  }, [project.parts]);
+  }, [project.parts, partsById]);
 
   // Current part center positions (mm) for fastener badges
   const partPositionsMm = useMemo(() => {
@@ -237,7 +311,127 @@ const SceneContent: React.FC = () => {
       ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(ndc, camera);
 
+      if (drag.kind === 'drawer') {
+        // Closest point parameter t along L(t) = hit0M + t * pullDirWorld to camera ray
+        const u = drag.pullDirWorld;
+        const o = raycaster.ray.origin;
+        const d = raycaster.ray.direction;
+        const w0 = drag.hit0M.clone().sub(o);
+        const b = u.dot(d);
+        const denom = 1 - b * b;
+
+        if (denom > 0.04) {
+          const tM = (b * d.dot(w0) - u.dot(w0)) / denom;
+          const nextPull = clamp(
+            drag.startPullMm + tM * M_TO_MM,
+            0,
+            drag.maxTravelMm
+          );
+          setDrawerPull(drag.partId, nextPull);
+        } else {
+          // Head-on view fallback: project pull direction to screen pixels
+          const p0 = drag.hit0M.clone().project(camera);
+          const p1 = drag.hit0M
+            .clone()
+            .addScaledVector(u, 0.2)
+            .project(camera);
+          const screenDir = new THREE.Vector2(
+            (p1.x - p0.x) * rect.width * 0.5,
+            -(p1.y - p0.y) * rect.height * 0.5
+          );
+          const dx = ev.clientX - drag.startClientX;
+          const dy = ev.clientY - drag.startClientY;
+          const projPx =
+            screenDir.lengthSq() > 1e-4
+              ? (dx * screenDir.x + dy * screenDir.y) / screenDir.length()
+              : -dy;
+          const nextPull = clamp(
+            drag.startPullMm + projPx * 1.5,
+            0,
+            drag.maxTravelMm
+          );
+          setDrawerPull(drag.partId, nextPull);
+        }
+        return;
+      }
+
       const rayDotAxis = Math.abs(raycaster.ray.direction.dot(drag.axisWorld));
+
+      if (drag.kind === 'profile-pivot') {
+        let rotatedByPlane = false;
+        if (!drag.useScreenDrag && rayDotAxis >= 0.18) {
+          plane.setFromNormalAndCoplanarPoint(drag.axisWorld, drag.hit0M);
+          if (raycaster.ray.intersectPlane(plane, hitPoint)) {
+            const v1 = hitPoint.clone().sub(drag.pivotM);
+            v1.addScaledVector(drag.axisWorld, -v1.dot(drag.axisWorld));
+            if (v1.lengthSq() > 0.025 * 0.025) {
+              v1.normalize();
+              const angleRad = Math.atan2(
+                v1.dot(drag.basisB),
+                v1.dot(drag.basisA)
+              );
+              if (drag.lastPointerAngleRad !== null) {
+                let dRad = angleRad - drag.lastPointerAngleRad;
+                if (dRad > Math.PI) dRad -= Math.PI * 2;
+                if (dRad < -Math.PI) dRad += Math.PI * 2;
+                drag.currentAngle = wrapAngle180(
+                  drag.currentAngle + radToDeg(dRad)
+                );
+                setProfilePivotAngle(drag.pivotId, drag.currentAngle);
+              }
+              drag.lastPointerAngleRad = angleRad;
+              rotatedByPlane = true;
+            }
+          }
+        }
+
+        if (!rotatedByPlane) {
+          // Screen-space tangent drag: works smoothly even for small cross-sections or edge-on views
+          const toCam = camera.position.clone().sub(drag.pivotM);
+          toCam.addScaledVector(
+            drag.axisWorld,
+            -toCam.dot(drag.axisWorld)
+          );
+          if (toCam.lengthSq() > 1e-6) {
+            toCam.normalize();
+            const tangent3D = new THREE.Vector3()
+              .crossVectors(drag.axisWorld, toCam)
+              .normalize();
+            const refPt = drag.pivotM.clone().addScaledVector(toCam, 0.05);
+            const p0 = refPt.clone().project(camera);
+            const p1 = refPt
+              .clone()
+              .addScaledVector(tangent3D, 0.1)
+              .project(camera);
+            const screenDir = new THREE.Vector2(
+              (p1.x - p0.x) * rect.width * 0.5,
+              -(p1.y - p0.y) * rect.height * 0.5
+            );
+            if (screenDir.lengthSq() > 1e-4) {
+              screenDir.normalize();
+              const dx = ev.clientX - drag.lastClientX;
+              const dy = ev.clientY - drag.lastClientY;
+              const projPx = dx * screenDir.x + dy * screenDir.y;
+              const deltaDeg = projPx * 0.6;
+              drag.currentAngle = wrapAngle180(drag.currentAngle + deltaDeg);
+              setProfilePivotAngle(drag.pivotId, drag.currentAngle);
+            }
+          }
+        }
+
+        drag.lastClientX = ev.clientX;
+        drag.lastClientY = ev.clientY;
+        return;
+      }
+
+      const applyHingeAngle = (nextAngle: number) => {
+        if (drag.kind === 'hinge') {
+          setHingeAngle(drag.hingeId, nextAngle);
+        } else {
+          setCabinetDoorAngle(drag.partId, nextAngle);
+        }
+      };
+
       if (rayDotAxis >= 0.18) {
         plane.setFromNormalAndCoplanarPoint(drag.axisWorld, drag.hit0M);
         if (raycaster.ray.intersectPlane(plane, hitPoint)) {
@@ -258,7 +452,7 @@ const SceneContent: React.FC = () => {
               0,
               drag.maxAngle
             );
-            setHingeAngle(drag.hingeId, nextAngle);
+            applyHingeAngle(nextAngle);
           }
         }
       } else {
@@ -287,7 +481,7 @@ const SceneContent: React.FC = () => {
             0,
             drag.maxAngle
           );
-          setHingeAngle(drag.hingeId, nextAngle);
+          applyHingeAngle(nextAngle);
         }
       }
     };
@@ -306,13 +500,143 @@ const SceneContent: React.FC = () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
     };
-  }, [mode, camera, gl.domElement, setHingeAngle, setIsDraggingAssembly]);
+  }, [
+    mode,
+    camera,
+    gl.domElement,
+    setHingeAngle,
+    setProfilePivotAngle,
+    setDrawerPull,
+    setCabinetDoorAngle,
+    setIsDraggingAssembly,
+  ]);
 
   const handleAssemblyPointerDown = (
     partId: string,
     e: ThreeEvent<PointerEvent>
   ) => {
     if (mode !== 'assembly' || !solvedAssembly) return;
+    const part = partsById.get(partId);
+    if (!part) return;
+
+    // Direct 3D drag for Drawers (pull along slide rail axis)
+    if (part.type === 'drawer') {
+      selectPart(partId);
+      const solvedPose = solvedAssembly.partPoses.get(part.id);
+      const partQuat = solvedPose
+        ? new THREE.Quaternion(...solvedPose.quaternion)
+        : new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(
+              (part.rotation[0] * Math.PI) / 180,
+              (part.rotation[1] * Math.PI) / 180,
+              (part.rotation[2] * Math.PI) / 180
+            )
+          );
+      const hostPanel = part.drawerConfig?.panelAId
+        ? partsById.get(part.drawerConfig.panelAId)
+        : undefined;
+      const { pullAxis } = hostPanel
+        ? getDrawerLocalAxes(hostPanel)
+        : { pullAxis: 2 as const };
+      const pullSign = part.drawerConfig?.pullSign ?? 1;
+      const localPull = new THREE.Vector3();
+      localPull.setComponent(pullAxis, pullSign);
+      const pullDirWorld = localPull.applyQuaternion(partQuat).normalize();
+
+      setIsDraggingAssembly(true);
+      document.body.style.cursor = 'grabbing';
+      assemblyDragRef.current = {
+        kind: 'drawer',
+        partId: part.id,
+        pullDirWorld,
+        startPullMm: drawerPulls[part.id] ?? 0,
+        maxTravelMm: part.drawerConfig?.pullTravel ?? 400,
+        hit0M: e.point.clone(),
+        startClientX: e.nativeEvent.clientX,
+        startClientY: e.nativeEvent.clientY,
+      };
+      return;
+    }
+
+    // Direct 3D drag for Cabinet Doors (swing around door hinge edge)
+    if (part.type === 'cabinet-door') {
+      selectPart(partId);
+      const solvedPose = solvedAssembly.partPoses.get(part.id);
+      const partPosM = new THREE.Vector3(
+        ...(solvedPose ? solvedPose.positionMm : part.position)
+      ).multiplyScalar(MM_TO_M);
+      const partQuat = solvedPose
+        ? new THREE.Quaternion(...solvedPose.quaternion)
+        : new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(
+              (part.rotation[0] * Math.PI) / 180,
+              (part.rotation[1] * Math.PI) / 180,
+              (part.rotation[2] * Math.PI) / 180
+            )
+          );
+
+      const cfg = part.cabinetDoorConfig;
+      const hostPanel = cfg?.panelAId ? partsById.get(cfg.panelAId) : undefined;
+      const { widthAxis, depthAxis, heightAxis } = hostPanel
+        ? getCabinetDoorLocalAxes(hostPanel, cfg)
+        : { widthAxis: 0 as const, depthAxis: 2 as const, heightAxis: 1 as const };
+      const W = Math.max(part.size[widthAxis], 1) * MM_TO_M;
+      const T = Math.max(part.size[depthAxis], 1) * MM_TO_M;
+      const H = Math.max(part.size[heightAxis], 1) * MM_TO_M;
+      const hingeSide = cfg?.hingeSide ?? 'left';
+      const faceSign = cfg?.faceSign ?? 1;
+
+      const makeVec = (wVal: number, dVal: number, hVal: number) => {
+        const vec = new THREE.Vector3();
+        vec.setComponent(widthAxis, wVal);
+        vec.setComponent(depthAxis, dVal);
+        vec.setComponent(heightAxis, hVal);
+        return vec;
+      };
+
+      let pivotT = 0;
+      let pivotV = 0;
+      const pivotP = faceSign * (T / 2);
+      if (hingeSide === 'left') pivotT = -W / 2;
+      else if (hingeSide === 'right') pivotT = W / 2;
+      else if (hingeSide === 'top') pivotV = H / 2;
+      else pivotV = -H / 2;
+
+      const pivotLocalM = makeVec(pivotT, pivotP, pivotV);
+      const freeDir = makeVec(-pivotT, 0, -pivotV);
+      if (freeDir.lengthSq() < 1e-8) freeDir.set(1, 0, 0);
+      freeDir.normalize();
+      const outDir = makeVec(0, faceSign, 0).normalize();
+      const rotAxisLocal = new THREE.Vector3()
+        .crossVectors(freeDir, outDir)
+        .normalize();
+
+      const pivotM = pivotLocalM
+        .clone()
+        .applyQuaternion(partQuat)
+        .add(partPosM);
+      const axisWorld = rotAxisLocal
+        .clone()
+        .applyQuaternion(partQuat)
+        .normalize();
+
+      setIsDraggingAssembly(true);
+      document.body.style.cursor = 'grabbing';
+      assemblyDragRef.current = {
+        kind: 'cabinet-door',
+        partId: part.id,
+        sign: 1,
+        maxAngle: cfg?.maxOpenAngle ?? 110,
+        pivotM,
+        axisWorld,
+        startAngle: cabinetDoorAngles[part.id] ?? 0,
+        hit0M: e.point.clone(),
+        startClientX: e.nativeEvent.clientX,
+        startClientY: e.nativeEvent.clientY,
+      };
+      return;
+    }
+
     const gid = solvedAssembly.graph.partToGroupId.get(partId);
     if (!gid) return;
     const group = solvedAssembly.graph.groupsById.get(gid);
@@ -325,14 +649,84 @@ const SceneContent: React.FC = () => {
       return;
     }
 
-    if (!group.parentHingeId) {
-      showToast('装配模式下仅支持调整带有 90° 合页的铝型材旋转角度', 'info');
+    const oh = group.parentHingeId
+      ? solvedAssembly.graph.orientedHingesById.get(group.parentHingeId)
+      : undefined;
+    const hp = group.parentHingeId
+      ? solvedAssembly.hingePoses.get(group.parentHingeId)
+      : undefined;
+    const hasUnlockedHinge = Boolean(oh && hp && !oh.isLocked);
+
+    const groupPivots = (project.profilePivots ?? []).filter((pv) =>
+      group.partIds.includes(pv.partId)
+    );
+    const selectedGroupPivot = groupPivots.find(
+      (pv) => pv.id === selectedProfilePivotId
+    );
+    const directPivot = groupPivots.find((pv) => pv.partId === partId);
+    const targetPivot =
+      selectedHingeId && hasUnlockedHinge && oh?.hinge.id === selectedHingeId
+        ? undefined
+        : selectedGroupPivot ??
+          directPivot ??
+          (!hasUnlockedHinge ? groupPivots[0] : undefined);
+
+    if (targetPivot) {
+      const pp = solvedAssembly.profilePivotPoses.get(targetPivot.id);
+      if (!pp) return;
+      if (pp.isLocked) {
+        showToast('该截面旋转加工件所在组件已被固定到车体，无法转动', 'warn');
+        return;
+      }
+
+      const pivotM = pp.pivotWorldMm.clone().multiplyScalar(MM_TO_M);
+      const axisWorld = pp.axisWorld.clone().normalize();
+      const refUp =
+        Math.abs(axisWorld.y) < 0.9
+          ? new THREE.Vector3(0, 1, 0)
+          : new THREE.Vector3(1, 0, 0);
+      const basisA = new THREE.Vector3()
+        .crossVectors(refUp, axisWorld)
+        .normalize();
+      const basisB = new THREE.Vector3()
+        .crossVectors(axisWorld, basisA)
+        .normalize();
+
+      const v0 = e.point.clone().sub(pivotM);
+      v0.addScaledVector(axisWorld, -v0.dot(axisWorld));
+      const useScreenDrag = v0.lengthSq() < 0.04 * 0.04;
+      const lastPointerAngleRad = useScreenDrag
+        ? null
+        : Math.atan2(v0.dot(basisB), v0.dot(basisA));
+
+      selectProfilePivot(targetPivot.id);
+      setIsDraggingAssembly(true);
+      document.body.style.cursor = 'grabbing';
+      assemblyDragRef.current = {
+        kind: 'profile-pivot',
+        pivotId: targetPivot.id,
+        pivotM,
+        axisWorld,
+        basisA,
+        basisB,
+        currentAngle: pp.currentAngle,
+        lastPointerAngleRad,
+        useScreenDrag,
+        hit0M: e.point.clone(),
+        lastClientX: e.nativeEvent.clientX,
+        lastClientY: e.nativeEvent.clientY,
+      };
       return;
     }
 
-    const oh = solvedAssembly.graph.orientedHingesById.get(group.parentHingeId);
-    const hp = solvedAssembly.hingePoses.get(group.parentHingeId);
-    if (!oh || !hp) return;
+    if (!group.parentHingeId || !oh || !hp) {
+      showToast(
+        '装配模式下仅支持拖动带有合页或截面旋转加工件的构件进行旋转',
+        'info'
+      );
+      return;
+    }
+
     if (oh.isLocked) {
       showToast('该 90° 合页连接件已被刚性固定件锁死，无法转动', 'warn');
       return;
@@ -342,6 +736,7 @@ const SceneContent: React.FC = () => {
     setIsDraggingAssembly(true);
     document.body.style.cursor = 'grabbing';
     assemblyDragRef.current = {
+      kind: 'hinge',
       hingeId: oh.hinge.id,
       sign: oh.sign,
       maxAngle: oh.hinge.maxAngle ?? 90,
@@ -643,6 +1038,7 @@ const SceneContent: React.FC = () => {
             }
             isFixedToVan={Boolean(group?.isFixedToVan)}
             hasParentHinge={Boolean(group?.parentHingeId)}
+            hasProfilePivot={Boolean(gid && profilePivotGroupIds.has(gid))}
             drawerPullMm={
               part.type === 'drawer' ? drawerPulls[part.id] ?? 0 : 0
             }
@@ -658,8 +1054,8 @@ const SceneContent: React.FC = () => {
                 ? partsById.get(part.cabinetDoorConfig.panelAId)
                 : undefined
             }
-            hostedSinks={
-              part.type === 'panel' ? sinksByHostId.get(part.id) : undefined
+            panelCutouts={
+              part.type === 'panel' ? cutoutsByHostId.get(part.id) : undefined
             }
             onDesignClick={(pid) => {
               if (activeTool === 'add-profile') return;
