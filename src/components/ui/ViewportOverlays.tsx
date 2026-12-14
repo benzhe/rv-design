@@ -97,9 +97,9 @@ export const ViewportOverlays: React.FC = () => {
   return (
     <>
       {/* Top-center floating HUD inside 3D viewport */}
-      <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2">
+      <div className="pointer-events-none absolute top-3 inset-x-3 z-10 flex flex-col items-center gap-2">
         {mode === 'design' ? (
-          <div className="pointer-events-auto flex items-center gap-2 bg-slate-900/90 backdrop-blur border border-slate-700/80 rounded-lg px-2.5 py-1.5 shadow-lg">
+          <div className="pointer-events-auto flex items-center gap-2 max-w-full whitespace-nowrap bg-slate-900/90 backdrop-blur border border-slate-700/80 rounded-lg px-2.5 py-1.5 shadow-lg">
             {/* Transform gizmo mode */}
             <div className="flex items-center gap-1">
               <button
@@ -165,25 +165,25 @@ export const ViewportOverlays: React.FC = () => {
             </div>
           </div>
         ) : mode === 'assembly' ? (
-          <div className="pointer-events-auto flex items-center gap-2.5 bg-amber-950/90 backdrop-blur border border-amber-500/50 rounded-lg px-3 py-1.5 shadow-lg">
-            <span className="text-xs font-semibold text-amber-200">
+          <div className="pointer-events-auto flex items-center gap-2.5 max-w-full whitespace-nowrap bg-amber-950/90 backdrop-blur border border-amber-500/50 rounded-lg px-3 py-1.5 shadow-lg">
+            <span className="text-xs font-semibold text-amber-200 shrink-0">
               装配模式
             </span>
-            <span className="text-amber-700">|</span>
-            <span className="text-[11px] text-amber-200/85">
+            <span className="text-amber-700 shrink-0">|</span>
+            <span className="text-[11px] text-amber-200/85 truncate">
               拖动带有合页、截面旋转加工件的铝型材或柜门、抽屉，也可使用右侧滑块调整
             </span>
-            <span className="text-amber-700">|</span>
+            <span className="text-amber-700 shrink-0">|</span>
             <button
               onClick={resetAssembly}
-              className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900/80 hover:bg-slate-800 border border-amber-500/40 text-[11px] text-amber-200 transition"
+              className="flex items-center gap-1 shrink-0 px-2 py-0.5 rounded bg-slate-900/80 hover:bg-slate-800 border border-amber-500/40 text-[11px] text-amber-200 transition whitespace-nowrap"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="w-3 h-3 shrink-0" />
               一键复位
             </button>
           </div>
         ) : (
-          <div className="pointer-events-auto flex items-center gap-2 bg-slate-900/92 backdrop-blur border border-fuchsia-500/45 rounded-lg px-2.5 py-1.5 shadow-lg">
+          <div className="pointer-events-auto flex items-center gap-2 max-w-full whitespace-nowrap bg-slate-900/92 backdrop-blur border border-fuchsia-500/45 rounded-lg px-2.5 py-1.5 shadow-lg">
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setAnnotateTool('select')}
