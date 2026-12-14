@@ -3475,7 +3475,7 @@
       "showLeader": true,
       "fontSize": "md",
       "color": "#38bdf8",
-      "visible": false,
+      "visible": true,
       "groupId": "ag-o90pkew"
     },
     {
@@ -3711,7 +3711,7 @@
       "showDelta": false,
       "customPrefix": "",
       "color": "#e879f9",
-      "visible": false,
+      "visible": true,
       "groupId": "ag-o90pkew"
     },
     {
@@ -3731,7 +3731,7 @@
       "showLeader": true,
       "fontSize": "md",
       "color": "#38bdf8",
-      "visible": false,
+      "visible": true,
       "groupId": "ag-o90pkew"
     },
     {
@@ -3953,6 +3953,25 @@
       "color": "#38bdf8",
       "visible": false,
       "groupId": "ag-8hmw2ug"
+    },
+    {
+      "id": "ann_t-zf90n0q",
+      "kind": "text",
+      "name": "后排座椅座高 38-40cm",
+      "anchorMm": [
+        507.8,
+        450,
+        -758.8
+      ],
+      "labelPosMm": [
+        507.8,
+        630,
+        -758.8
+      ],
+      "showLeader": true,
+      "fontSize": "md",
+      "color": "#38bdf8",
+      "visible": true
     }
   ],
   "annotationGroups": [
