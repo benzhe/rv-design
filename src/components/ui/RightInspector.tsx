@@ -27,9 +27,11 @@ import {
 import {
   buildKinematicGraph,
   computeCabinetDoorBetweenPanels,
+  computeCabinetDoorOnPanel,
   computeDrawerBetweenPanels,
   computeHinge180ParallelAlignment,
   getSocketPanelSpec,
+  isHorizontalPanel,
 } from '../../engine/kinematics';
 import {
   ANNOTATION_COLOR_PRESETS,
@@ -1178,7 +1180,9 @@ export const RightInspector: React.FC = () => {
                         : selectedPart.type === 'drawer'
                           ? '抽屉属性'
                           : selectedPart.type === 'cabinet-door'
-                            ? '柜门属性'
+                            ? selectedPart.cabinetDoorConfig?.mountMode === 'panel'
+                              ? '柜门属性（面板开孔）'
+                              : '柜门属性'
                             : selectedPart.type === 'socket-86'
                               ? '组合插座属性'
                               : selectedPart.type === 'sink'
@@ -1210,12 +1214,20 @@ export const RightInspector: React.FC = () => {
         {/* Assembly status badge */}
         <div className="bg-slate-950/70 rounded p-2 border border-slate-800 text-[11px] flex items-center justify-between">
           <span className="text-slate-400">装配约束状态</span>
-          {group?.isFixedToVan ? (
+          {selectedPart.type === 'drawer' ? (
+            <span className="text-sky-300 font-medium">↔ 抽屉滑轨可抽拉</span>
+          ) : selectedPart.type === 'cabinet-door' ? (
+            <span className="text-sky-300 font-medium">⟳ 柜门铰链可开合</span>
+          ) : group?.isFixedToVan ? (
             <span className="text-rose-300 font-medium">🔒 已固定到车体</span>
+          ) : group?.parentHingeId && groupProfilePivots.length > 0 ? (
+            <span className="text-purple-300 font-medium">⟳ 合页 + 截面自由旋转</span>
           ) : group?.parentHingeId ? (
             <span className="text-amber-300 font-medium">⟳ 合页联动可旋转</span>
+          ) : groupProfilePivots.length > 0 ? (
+            <span className="text-purple-300 font-medium">⟳ 截面旋转可自由转动</span>
           ) : (
-            <span className="text-slate-400 font-medium">⏸ 静止（无合页旋转）</span>
+            <span className="text-slate-400 font-medium">⏸ 静止（无合页/旋转件）</span>
           )}
         </div>
 
@@ -1878,43 +1890,74 @@ export const RightInspector: React.FC = () => {
           ) : selectedPart.type === 'cabinet-door' && selectedPart.cabinetDoorConfig ? (
             (() => {
               const cfg = selectedPart.cabinetDoorConfig;
+              const isPanelMount = cfg.mountMode === 'panel';
               const panelA = project.parts.find((p) => p.id === cfg.panelAId);
-              const panelB = project.parts.find((p) => p.id === cfg.panelBId);
+              const panelB = !isPanelMount
+                ? project.parts.find((p) => p.id === cfg.panelBId)
+                : undefined;
+              const isHorizHost = Boolean(
+                isPanelMount && panelA && isHorizontalPanel(panelA)
+              );
               const openAngle = cabinetDoorAngles[selectedPart.id] ?? 0;
-              const boundsInfo =
-                panelA && panelB
+              const panelBoundsInfo =
+                isPanelMount && panelA
+                  ? computeCabinetDoorOnPanel(panelA, cfg)
+                  : null;
+              const betweenBoundsInfo =
+                !isPanelMount && panelA && panelB
                   ? computeCabinetDoorBetweenPanels(panelA, panelB, cfg)
                   : null;
-              const maxHeight = boundsInfo?.maxHeight ?? cfg.height;
+              const maxWidth = panelBoundsInfo?.maxWidth ?? cfg.width ?? 400;
+              const maxHeight =
+                panelBoundsInfo?.maxHeight ??
+                betweenBoundsInfo?.maxHeight ??
+                cfg.height;
 
               return (
                 <div className="space-y-2">
                   <div className="text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800 rounded px-2 py-1.5">
-                    <div className="truncate">
-                      安装板材：
-                      <span className="text-sky-300 font-medium">
-                        {panelA?.name ?? '未知'}
-                      </span>{' '}
-                      ↔{' '}
-                      <span className="text-sky-300 font-medium">
-                        {panelB?.name ?? '未知'}
-                      </span>
-                    </div>
+                    {isPanelMount ? (
+                      <div className="truncate">
+                        安装面板：
+                        <span className="text-sky-300 font-medium">
+                          {panelA?.name ?? '未知'}
+                        </span>{' '}
+                        <span className="text-slate-500">（开孔嵌入）</span>
+                      </div>
+                    ) : (
+                      <div className="truncate">
+                        安装板材：
+                        <span className="text-sky-300 font-medium">
+                          {panelA?.name ?? '未知'}
+                        </span>{' '}
+                        ↔{' '}
+                        <span className="text-sky-300 font-medium">
+                          {panelB?.name ?? '未知'}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Hinge side selector (上 / 下 / 左 / 右) */}
+                  {/* Hinge side selector */}
                   <div className="space-y-1">
                     <span className="text-[10px] text-slate-400 block">
                       铰链安装侧
                     </span>
                     <div className="grid grid-cols-4 gap-1">
                       {(
-                        [
-                          ['left', '左'],
-                          ['right', '右'],
-                          ['top', '上'],
-                          ['bottom', '下'],
-                        ] as const
+                        (isHorizHost
+                          ? [
+                              ['left', '左'],
+                              ['right', '右'],
+                              ['top', '后'],
+                              ['bottom', '前'],
+                            ]
+                          : [
+                              ['left', '左'],
+                              ['right', '右'],
+                              ['top', '上'],
+                              ['bottom', '下'],
+                            ]) as ReadonlyArray<readonly ['left' | 'right' | 'top' | 'bottom', string]>
                       ).map(([side, label]) => (
                         <button
                           key={side}
@@ -1937,74 +1980,149 @@ export const RightInspector: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <NumInput
-                      label="柜门高度"
-                      step={10}
-                      max={maxHeight}
-                      disabled={isAssembly}
-                      value={cfg.height}
-                      onExceedMax={(m) =>
-                        showToast(
-                          `柜门高度不能超过两块板材的重叠高度（最大 ${m} mm）`,
-                          'warn'
-                        )
-                      }
-                      onChange={(v) =>
-                        updateCabinetDoorConfig(selectedPart.id, {
-                          height: Math.max(40, v),
-                        })
-                      }
-                    />
-                    <NumInput
-                      label="门板厚度"
-                      step={2}
-                      max={40}
-                      disabled={isAssembly}
-                      value={cfg.thickness}
-                      onChange={(v) =>
-                        updateCabinetDoorConfig(selectedPart.id, {
-                          thickness: Math.max(8, v),
-                        })
-                      }
-                    />
-                    <NumInput
-                      label="上下偏移"
-                      step={10}
-                      disabled={isAssembly}
-                      value={cfg.offsetVertical}
-                      onChange={(v) =>
-                        updateCabinetDoorConfig(selectedPart.id, {
-                          offsetVertical: v,
-                        })
-                      }
-                    />
-                    <NumInput
-                      label="前后偏移"
-                      step={10}
-                      disabled={isAssembly}
-                      value={cfg.offsetDepth}
-                      onChange={(v) =>
-                        updateCabinetDoorConfig(selectedPart.id, {
-                          offsetDepth: v,
-                        })
-                      }
-                    />
-                  </div>
+                  {isPanelMount ? (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <NumInput
+                        label="柜门宽度"
+                        step={10}
+                        max={maxWidth}
+                        disabled={isAssembly}
+                        value={cfg.width ?? panelBoundsInfo?.config.width ?? 200}
+                        onExceedMax={(m) =>
+                          showToast(
+                            `柜门宽度不能超过宿主面板宽度（最大 ${m} mm）`,
+                            'warn'
+                          )
+                        }
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            width: Math.max(40, v),
+                          })
+                        }
+                      />
+                      <NumInput
+                        label={isHorizHost ? '柜门长度' : '柜门高度'}
+                        step={10}
+                        max={maxHeight}
+                        disabled={isAssembly}
+                        value={cfg.height}
+                        onExceedMax={(m) =>
+                          showToast(
+                            `柜门${isHorizHost ? '长度' : '高度'}不能超过宿主面板尺寸（最大 ${m} mm）`,
+                            'warn'
+                          )
+                        }
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            height: Math.max(40, v),
+                          })
+                        }
+                      />
+                      <NumInput
+                        label={isHorizHost ? '左右偏移' : '横向偏移'}
+                        step={10}
+                        disabled={isAssembly}
+                        value={cfg.offsetU ?? 0}
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            offsetU: v,
+                          })
+                        }
+                      />
+                      <NumInput
+                        label={isHorizHost ? '前后偏移' : '上下偏移'}
+                        step={10}
+                        disabled={isAssembly}
+                        value={cfg.offsetV ?? 0}
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            offsetV: v,
+                          })
+                        }
+                      />
+                      <NumInput
+                        label="门板厚度"
+                        step={2}
+                        max={40}
+                        disabled={isAssembly}
+                        value={cfg.thickness}
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            thickness: Math.max(8, v),
+                          })
+                        }
+                      />
+                      <NumInput
+                        label="最大开合角 (°)"
+                        step={5}
+                        max={170}
+                        disabled={isAssembly}
+                        value={cfg.maxOpenAngle}
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            maxOpenAngle: Math.max(10, v),
+                          })
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <NumInput
+                        label="柜门高度"
+                        step={10}
+                        max={maxHeight}
+                        disabled={isAssembly}
+                        value={cfg.height}
+                        onExceedMax={(m) =>
+                          showToast(
+                            `柜门高度不能超过两块板材的重叠高度（最大 ${m} mm）`,
+                            'warn'
+                          )
+                        }
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            height: Math.max(40, v),
+                          })
+                        }
+                      />
+                      <NumInput
+                        label="门板厚度"
+                        step={2}
+                        max={40}
+                        disabled={isAssembly}
+                        value={cfg.thickness}
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            thickness: Math.max(8, v),
+                          })
+                        }
+                      />
+                      <NumInput
+                        label="上下偏移"
+                        step={10}
+                        disabled={isAssembly}
+                        value={cfg.offsetVertical}
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            offsetVertical: v,
+                          })
+                        }
+                      />
+                      <NumInput
+                        label="前后偏移"
+                        step={10}
+                        disabled={isAssembly}
+                        value={cfg.offsetDepth}
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            offsetDepth: v,
+                          })
+                        }
+                      />
+                    </div>
+                  )}
 
-                  <div className="grid grid-cols-2 gap-1.5 items-end">
-                    <NumInput
-                      label="最大开合角 (°)"
-                      step={5}
-                      max={170}
-                      disabled={isAssembly}
-                      value={cfg.maxOpenAngle}
-                      onChange={(v) =>
-                        updateCabinetDoorConfig(selectedPart.id, {
-                          maxOpenAngle: Math.max(10, v),
-                        })
-                      }
-                    />
+                  {isPanelMount ? (
                     <button
                       type="button"
                       disabled={isAssembly}
@@ -2013,11 +2131,46 @@ export const RightInspector: React.FC = () => {
                           faceSign: cfg.faceSign === 1 ? -1 : 1,
                         })
                       }
-                      className="h-[26px] rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-200 transition disabled:opacity-50"
+                      className="w-full h-[26px] rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-200 transition disabled:opacity-50"
                     >
-                      朝向切换 ({cfg.faceSign === 1 ? '前侧' : '后侧'})
+                      开启方向切换 (
+                      {isHorizHost
+                        ? cfg.faceSign === 1
+                          ? '向上打开'
+                          : '向下打开'
+                        : cfg.faceSign === 1
+                          ? '正侧打开'
+                          : '反侧打开'}
+                      )
                     </button>
-                  </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5 items-end">
+                      <NumInput
+                        label="最大开合角 (°)"
+                        step={5}
+                        max={170}
+                        disabled={isAssembly}
+                        value={cfg.maxOpenAngle}
+                        onChange={(v) =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            maxOpenAngle: Math.max(10, v),
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        disabled={isAssembly}
+                        onClick={() =>
+                          updateCabinetDoorConfig(selectedPart.id, {
+                            faceSign: cfg.faceSign === 1 ? -1 : 1,
+                          })
+                        }
+                        className="h-[26px] rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-200 transition disabled:opacity-50"
+                      >
+                        朝向切换 ({cfg.faceSign === 1 ? '前侧' : '后侧'})
+                      </button>
+                    </div>
+                  )}
 
                   <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px]">
