@@ -38,6 +38,7 @@ import {
   createSampleProject,
   DEFAULT_VAN_BOUNDS,
 } from '../data/presets';
+import { normalizeAnnotationFontSize } from '../engine/annotations';
 import {
   applyRigidDeltaToPart,
   areProfilesHorizontalParallel,
@@ -343,6 +344,7 @@ export interface DesignStore {
   ) => void;
   deleteAnnotation: (id: string) => void;
   setAllAnnotationsVisible: (visible: boolean) => void;
+  setAnnotationFontSize: (fontSize: number, pushHistory?: boolean) => void;
   addAnnotationGroup: (name?: string) => string;
   renameAnnotationGroup: (groupId: string, name: string) => void;
   toggleAnnotationGroupCollapsed: (groupId: string) => void;
@@ -2962,7 +2964,6 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         anchorMm: roundedAnchor,
         labelPosMm: defaultLabelPos,
         showLeader: true,
-        fontSize: 'md',
         color: '#38bdf8',
         visible: true,
       };
@@ -3018,6 +3019,26 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         }
       });
       get().showToast(visible ? '已显示全部标注' : '已隐藏全部标注', 'info');
+    },
+
+    setAnnotationFontSize: (fontSize, pushHistory = true) => {
+      const clamped = normalizeAnnotationFontSize(fontSize);
+      if (
+        normalizeAnnotationFontSize(get().project.annotationFontSize) ===
+        clamped
+      ) {
+        return;
+      }
+      if (pushHistory) {
+        pushAndMutate((draft) => {
+          draft.annotationFontSize = clamped;
+        });
+      } else {
+        const next = cloneProject(get().project);
+        next.annotationFontSize = clamped;
+        saveToStorage(next);
+        set({ project: next });
+      }
     },
 
     addAnnotationGroup: (name) => {

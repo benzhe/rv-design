@@ -13,6 +13,7 @@ import {
 import { useDesignStore } from '../../store/useDesignStore';
 import {
   addVec3,
+  normalizeAnnotationFontSize,
   resolveMeasureAnnotation,
   round1Vec3,
 } from '../../engine/annotations';
@@ -27,12 +28,6 @@ interface AnnotationLayerProps {
 function mmToM(v: Vec3): [number, number, number] {
   return [v[0] * MM_TO_M, v[1] * MM_TO_M, v[2] * MM_TO_M];
 }
-
-const FONT_SIZE_CLASS = {
-  sm: 'text-[11px] px-2.5 py-0.5',
-  md: 'text-xs px-2.5 py-1',
-  lg: 'text-sm px-3 py-1.5',
-} as const;
 
 const EMPTY_ANNOTATIONS: Annotation[] = [];
 
@@ -99,6 +94,13 @@ export const AnnotationLayer: React.FC<AnnotationLayerProps> = ({
   const annotations = useDesignStore(
     (s) => s.project.annotations ?? EMPTY_ANNOTATIONS
   );
+  const annotationFontSizeRaw = useDesignStore(
+    (s) => s.project.annotationFontSize
+  );
+  const fontSizePx = normalizeAnnotationFontSize(annotationFontSizeRaw);
+  const subFontSizePx = Math.max(8, Math.round(fontSizePx * 0.85));
+  const padX = Math.round(fontSizePx * 0.72);
+  const padY = Math.round(fontSizePx * 0.36);
   const selectedAnnotationId = useDesignStore((s) => s.selectedAnnotationId);
   const selectAnnotation = useDesignStore((s) => s.selectAnnotation);
   const updateAnnotation = useDesignStore((s) => s.updateAnnotation);
@@ -409,8 +411,6 @@ export const AnnotationLayer: React.FC<AnnotationLayerProps> = ({
                       );
                     }}
                     className={`w-max cursor-grab active:cursor-grabbing select-none rounded-md bg-slate-950/92 font-mono whitespace-nowrap shadow-xl border transition ${
-                      FONT_SIZE_CLASS.sm
-                    } ${
                       isSelected
                         ? 'ring-2 ring-white/80 scale-[1.03]'
                         : 'hover:brightness-125'
@@ -418,16 +418,18 @@ export const AnnotationLayer: React.FC<AnnotationLayerProps> = ({
                     style={{
                       borderColor: ann.color,
                       color: '#f8fafc',
+                      fontSize: `${fontSizePx}px`,
+                      padding: `${padY}px ${padX}px`,
+                      lineHeight: 1.35,
                     }}
                     title="按住拖动可沿测量轴线滑动标签；拖动线条圆点可平移测量线"
                   >
                     {resolved.lines.map((line, i) => (
                       <div
                         key={i}
-                        className={
-                          i === 0
-                            ? 'font-semibold'
-                            : 'text-[10px] opacity-80 mt-0.5'
+                        className={i === 0 ? 'font-semibold' : 'opacity-80 mt-0.5'}
+                        style={
+                          i > 0 ? { fontSize: `${subFontSizePx}px` } : undefined
                         }
                       >
                         {line}
@@ -511,8 +513,6 @@ export const AnnotationLayer: React.FC<AnnotationLayerProps> = ({
                     );
                   }}
                   className={`w-max cursor-grab active:cursor-grabbing select-none rounded-md bg-slate-950/92 whitespace-pre shadow-xl border transition ${
-                    FONT_SIZE_CLASS[ann.fontSize || 'md']
-                  } ${
                     isSelected
                       ? 'ring-2 ring-white/80 scale-[1.03]'
                       : 'hover:brightness-125'
@@ -520,6 +520,9 @@ export const AnnotationLayer: React.FC<AnnotationLayerProps> = ({
                   style={{
                     borderColor: ann.color,
                     color: '#f8fafc',
+                    fontSize: `${fontSizePx}px`,
+                    padding: `${padY}px ${padX}px`,
+                    lineHeight: 1.35,
                   }}
                   title="按住拖动可移动文本框；拖动引线起点圆球可移动锚点"
                 >

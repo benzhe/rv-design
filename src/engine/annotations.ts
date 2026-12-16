@@ -1,7 +1,9 @@
 import {
   Annotation,
-  AnnotationFontSize,
+  DEFAULT_ANNOTATION_FONT_SIZE,
+  MAX_ANNOTATION_FONT_SIZE,
   MeasureAnnotation,
+  MIN_ANNOTATION_FONT_SIZE,
   Part,
   VanBounds,
   Vec3,
@@ -146,20 +148,31 @@ export function resolveMeasureAnnotation(
   };
 }
 
+export function normalizeAnnotationFontSize(size?: number): number {
+  if (typeof size !== 'number' || !Number.isFinite(size)) {
+    return DEFAULT_ANNOTATION_FONT_SIZE;
+  }
+  return Math.round(
+    Math.max(MIN_ANNOTATION_FONT_SIZE, Math.min(MAX_ANNOTATION_FONT_SIZE, size))
+  );
+}
+
 export interface AnnotationBadgeDescriptor {
   id: string;
   positionMm: Vec3;
   lines: string[];
   color: string;
-  fontSize: AnnotationFontSize;
+  fontSizePx: number;
   isMeasure: boolean;
 }
 
 export function getVisibleAnnotationBadges(
   annotations: Annotation[],
   partsById: Map<string, Part>,
-  van: VanBounds
+  van: VanBounds,
+  fontSizePx?: number
 ): AnnotationBadgeDescriptor[] {
+  const resolvedFontSizePx = normalizeAnnotationFontSize(fontSizePx);
   const result: AnnotationBadgeDescriptor[] = [];
   for (const ann of annotations) {
     if (!ann.visible) continue;
@@ -171,7 +184,7 @@ export function getVisibleAnnotationBadges(
         positionMm: resolved.labelPosMm,
         lines: resolved.lines,
         color: ann.color,
-        fontSize: 'sm',
+        fontSizePx: resolvedFontSizePx,
         isMeasure: true,
       });
     } else {
@@ -181,7 +194,7 @@ export function getVisibleAnnotationBadges(
         positionMm: ann.labelPosMm,
         lines,
         color: ann.color,
-        fontSize: ann.fontSize || 'md',
+        fontSizePx: resolvedFontSizePx,
         isMeasure: false,
       });
     }

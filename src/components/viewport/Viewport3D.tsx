@@ -789,7 +789,8 @@ const SceneContent: React.FC = () => {
             const badges = getVisibleAnnotationBadges(
               project.annotations ?? [],
               partsById,
-              project.van
+              project.van,
+              project.annotationFontSize
             );
             const proj = new THREE.Vector3();
 
@@ -805,24 +806,24 @@ const SceneContent: React.FC = () => {
               const px = (proj.x * 0.5 + 0.5) * outCanvas.width;
               const py = (-proj.y * 0.5 + 0.5) * outCanvas.height;
 
-              const baseFontPx =
-                badge.fontSize === 'lg'
-                  ? 14
-                  : badge.fontSize === 'md'
-                  ? 12
-                  : 11;
+              const baseFontPx = badge.fontSizePx;
               const fontPx = baseFontPx * dpr;
+              const subFontPx = Math.max(8, Math.round(baseFontPx * 0.85)) * dpr;
               const lineHeight = fontPx * 1.38;
-              const padX = (badge.fontSize === 'lg' ? 12 : 9) * dpr;
-              const padY = (badge.fontSize === 'lg' ? 7 : 5) * dpr;
+              const padX = Math.round(baseFontPx * 0.72) * dpr;
+              const padY = Math.round(baseFontPx * 0.36) * dpr;
               const radius = 6 * dpr;
 
-              ctx.font = badge.isMeasure
+              const mainFont = badge.isMeasure
                 ? `600 ${fontPx}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`
                 : `500 ${fontPx}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+              const subFont = `400 ${subFontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
 
               const maxLineW = Math.max(
-                ...badge.lines.map((l) => ctx.measureText(l).width),
+                ...badge.lines.map((l, idx) => {
+                  ctx.font = badge.isMeasure && idx > 0 ? subFont : mainFont;
+                  return ctx.measureText(l).width;
+                }),
                 20 * dpr
               );
               const boxW = maxLineW + padX * 2;
@@ -850,9 +851,10 @@ const SceneContent: React.FC = () => {
               badge.lines.forEach((line, idx) => {
                 const ly = by + padY + lineHeight * (idx + 0.5);
                 if (badge.isMeasure && idx > 0) {
-                  ctx.font = `400 ${10 * dpr}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+                  ctx.font = subFont;
                   ctx.fillStyle = 'rgba(248, 250, 252, 0.82)';
                 } else {
+                  ctx.font = mainFont;
                   ctx.fillStyle = '#f8fafc';
                 }
                 ctx.fillText(line, px, ly);

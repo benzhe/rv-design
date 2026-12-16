@@ -1,4013 +1,4076 @@
 {
-  "schemaVersion": 1,
-  "name": "折叠机构布局",
-  "van": {
-    "visible": true,
-    "wheelArchVisible": true,
-    "width": 1750,
-    "height": 1750,
-    "length": 3000,
-    "wheelArchRearDistance": 500,
-    "wheelArchLength": 850,
-    "wheelArchTopLength": 335,
-    "wheelArchHeight": 255,
-    "wheelArchWidth": 180
-  },
-  "parts": [
-    {
-      "id": "cab-top",
-      "name": "储物柜台面板",
-      "type": "panel",
-      "size": [
-        430,
-        20,
-        2300
-      ],
-      "position": [
-        -660,
-        790,
-        350
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#f1f5f9",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "cab-side-r",
-      "name": "储物柜侧板1",
-      "type": "panel",
-      "size": [
-        450,
-        750,
-        15
-      ],
-      "position": [
-        -650,
-        405,
-        1492.5
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#c99763",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "profile-l8xa2xx",
-      "name": "铝型材 3030 #15",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        420,
-        30,
-        30
-      ],
-      "position": [
-        185,
-        325,
-        1485
-      ],
-      "rotation": [
-        -180,
-        0,
-        180
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-chn3zim",
-      "name": "铝型材 3030 #17",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        280,
-        30,
-        30
-      ],
-      "position": [
-        -10,
-        170,
-        1485
-      ],
-      "rotation": [
-        -180,
-        0,
-        -90
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-ae0sal5",
-      "name": "铝型材 3030 #18",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        430,
-        30,
-        30
-      ],
-      "position": [
-        410,
-        555,
-        1485
-      ],
-      "rotation": [
-        180,
-        0,
-        -90
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-0lq7u2n",
-      "name": "铝型材 3030 #19",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        420,
-        30,
-        30
-      ],
-      "position": [
-        635,
-        785,
-        1485
-      ],
-      "rotation": [
-        -180,
-        0,
-        180
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "panel-vpxazwv",
-      "name": "储物柜侧板2",
-      "type": "panel",
-      "size": [
-        450,
-        750,
-        15
-      ],
-      "position": [
-        -650,
-        405,
-        507.5
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#c99763",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "profile-kxyv2vw",
-      "name": "铝型材 3030 #5",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        1000,
-        30,
-        30
-      ],
-      "position": [
-        860,
-        785,
-        1000
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-ucz8sou",
-      "name": "铝型材 3030 #6",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        420,
-        30,
-        30
-      ],
-      "position": [
-        635,
-        785,
-        515
-      ],
-      "rotation": [
-        -180,
-        0,
-        180
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-itydhwi",
-      "name": "铝型材 3030 #18 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        430,
-        30,
-        30
-      ],
-      "position": [
-        410,
-        555,
-        515
-      ],
-      "rotation": [
-        180,
-        0,
-        -90
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-6lfo92j",
-      "name": "铝型材 3030 #15 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        420,
-        30,
-        30
-      ],
-      "position": [
-        185,
-        324.7,
-        515
-      ],
-      "rotation": [
-        -180,
-        0,
-        180
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-1l0fg9u",
-      "name": "铝型材 3030 #17 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        280,
-        30,
-        30
-      ],
-      "position": [
-        -10,
-        170,
-        515
-      ],
-      "rotation": [
-        -180,
-        0,
-        -90
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-d7gvkmx",
-      "name": "铝型材 3030 #5 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        940,
-        30,
-        30
-      ],
-      "position": [
-        410,
-        755,
-        1000
-      ],
-      "rotation": [
-        90,
-        0,
-        90
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-ceg8xmp",
-      "name": "铝型材 3030 #5 副本 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        940,
-        30,
-        30
-      ],
-      "position": [
-        410,
-        355,
-        1000
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-zr9d6c4",
-      "name": "铝型材 3030 #5 副本 副本 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        940,
-        30,
-        30
-      ],
-      "position": [
-        -10,
-        325,
-        1000
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "cushion-3hd6t4k",
-      "name": "软垫 #1",
-      "type": "cushion",
-      "size": [
-        480,
-        50,
-        1000
-      ],
-      "position": [
-        640,
-        825,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-89brfpu"
-    },
-    {
-      "id": "cushion-bm8s418",
-      "name": "软垫 #2",
-      "type": "cushion",
-      "size": [
-        510,
-        50,
-        1000
-      ],
-      "position": [
-        370,
-        595,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        -90
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-89brfpu"
-    },
-    {
-      "id": "cushion-1mczkti",
-      "name": "软垫 #1 副本",
-      "type": "cushion",
-      "size": [
-        400,
-        50,
-        1000
-      ],
-      "position": [
-        145,
-        365,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-89brfpu"
-    },
-    {
-      "id": "cushion-4z89yaj",
-      "name": "软垫 #1 副本",
-      "type": "cushion",
-      "size": [
-        370,
-        50,
-        1000
-      ],
-      "position": [
-        -695,
-        825,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-m1at8uh"
-    },
-    {
-      "id": "panel-v6iea80",
-      "name": "抽拉桌面",
-      "type": "panel",
-      "size": [
-        700,
-        18,
-        970
-      ],
-      "position": [
-        -525,
-        710,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": false,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "cushion-vamljjt",
-      "name": "软垫 #2 副本",
-      "type": "cushion",
-      "size": [
-        440,
-        50,
-        1000
-      ],
-      "position": [
-        175,
-        825,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-m1at8uh"
-    },
-    {
-      "id": "cushion-i5vlktw",
-      "name": "软垫 #1 副本 副本",
-      "type": "cushion",
-      "size": [
-        470,
-        50,
-        1000
-      ],
-      "position": [
-        -280,
-        825,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-m1at8uh"
-    },
-    {
-      "id": "profile-1m9behy",
-      "name": "横床支撑杆1",
-      "type": "profile",
-      "profileSection": "3060",
-      "size": [
-        740,
-        30,
-        60
-      ],
-      "position": [
-        -5,
-        400,
-        1485
-      ],
-      "rotation": [
-        90,
-        90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "profile-1ixfy1x",
-      "name": "横床支撑杆2",
-      "type": "profile",
-      "profileSection": "3060",
-      "size": [
-        740,
-        30,
-        60
-      ],
-      "position": [
-        -5,
-        399.7,
-        515
-      ],
-      "rotation": [
-        90,
-        90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-w1umbm2"
-    },
-    {
-      "id": "panel-u1fujkw",
-      "name": "地板",
-      "type": "panel",
-      "size": [
-        1750,
-        30,
-        3000
-      ],
-      "position": [
-        0,
-        15,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#475569",
-      "visible": true,
-      "groupId": "grp-9473zmb"
-    },
-    {
-      "id": "panel-zjj5e19",
-      "name": "左侧门柱",
-      "type": "panel",
-      "size": [
-        80,
-        1726,
-        100
-      ],
-      "position": [
-        835,
-        887,
-        -150
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#475569",
-      "visible": true,
-      "groupId": null
-    },
-    {
-      "id": "seat-double-afe8gzu",
-      "name": "第二排座椅",
-      "type": "seat-double",
-      "seatConfig": {
-        "seatWidth": 820,
-        "seatHeight": 420,
-        "seatDepth": 500,
-        "backrestHeight": 600,
-        "foldedFlat": false
-      },
-      "size": [
-        820,
-        1020,
-        500
-      ],
-      "position": [
-        385,
-        540,
-        250
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#7c2d12",
-      "visible": true
-    },
-    {
-      "id": "seat-double-ee9v0hw",
-      "name": "第一排座椅",
-      "type": "seat-double",
-      "seatConfig": {
-        "seatWidth": 820,
-        "seatHeight": 420,
-        "seatDepth": 500,
-        "backrestHeight": 600,
-        "foldedFlat": false
-      },
-      "size": [
-        820,
-        1020,
-        500
-      ],
-      "position": [
-        385,
-        540,
-        -550
-      ],
-      "rotation": [
-        -180,
-        0,
-        -180
-      ],
-      "color": "#7c2d12",
-      "visible": true
-    },
-    {
-      "id": "bathroom-b9jry0l",
-      "name": "卫生间 #1",
-      "type": "bathroom",
-      "size": [
-        900,
-        1750,
-        700
-      ],
-      "position": [
-        -430,
-        875,
-        -1150
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "bathroomConfig": {
-        "curtainState": "folded"
-      }
-    },
-    {
-      "id": "rail-ny43e4i",
-      "name": "嵌入式滑轨 #1",
-      "type": "slide-rail",
-      "slideRailConfig": {
-        "hostPanelId": "panel-u1fujkw",
-        "thicknessAxis": 1,
-        "faceSign": 1,
-        "runAxisIndex": 1,
-        "length": 2000,
-        "width": 30,
-        "offsetU": 636.7,
-        "offsetV": -500
-      },
-      "size": [
-        30,
-        14,
-        2000
-      ],
-      "position": [
-        636.7,
-        23.6,
-        -500
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#94a3b8",
-      "groupId": "grp-9473zmb",
-      "visible": true
-    },
-    {
-      "id": "slide-rail-38dz1pi",
-      "name": "嵌入式滑轨 #1 副本",
-      "type": "slide-rail",
-      "slideRailConfig": {
-        "hostPanelId": "panel-u1fujkw",
-        "thicknessAxis": 1,
-        "faceSign": 1,
-        "runAxisIndex": 1,
-        "length": 2000,
-        "width": 30,
-        "offsetU": 198.5,
-        "offsetV": -500
-      },
-      "size": [
-        30,
-        14,
-        2000
-      ],
-      "position": [
-        198.5,
-        23.6,
-        -500
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#94a3b8",
-      "groupId": "grp-9473zmb",
-      "visible": true
-    },
-    {
-      "id": "panel-nfnot5p",
-      "name": "储物柜侧板3",
-      "type": "panel",
-      "size": [
-        450,
-        750,
-        15
-      ],
-      "position": [
-        -650,
-        405,
-        -792.5
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#c99763",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "cushion-9v0uth8",
-      "name": "软垫 #1 副本",
-      "type": "cushion",
-      "size": [
-        480,
-        50,
-        1000
-      ],
-      "position": [
-        640,
-        825,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-m1at8uh"
-    },
-    {
-      "id": "panel-gfgoie9",
-      "name": "边轨",
-      "type": "panel",
-      "size": [
-        20,
-        20,
-        2300
-      ],
-      "position": [
-        -435,
-        790,
-        350
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#93c5fd",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "panel-sgkscjc",
-      "name": "边轨 副本",
-      "type": "panel",
-      "size": [
-        20,
-        20,
-        700
-      ],
-      "position": [
-        865,
-        790,
-        150
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#93c5fd",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "profile-q7iglsp",
-      "name": "铝型材 3030 #17",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        1240,
-        30,
-        30
-      ],
-      "position": [
-        225,
-        785,
-        485
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-n8hpfyx"
-    },
-    {
-      "id": "profile-credl2u",
-      "name": "铝型材 3030 #18",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        400,
-        30,
-        30
-      ],
-      "position": [
-        860,
-        785,
-        300
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-n8hpfyx"
-    },
-    {
-      "id": "profile-p4sn0ys",
-      "name": "铝型材 3030 #17 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        1240,
-        30,
-        30
-      ],
-      "position": [
-        225,
-        785,
-        115
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-n8hpfyx"
-    },
-    {
-      "id": "profile-6mz81ep",
-      "name": "铝型材 3030 #18 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        400,
-        30,
-        30
-      ],
-      "position": [
-        -410,
-        785,
-        300
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-n8hpfyx"
-    },
-    {
-      "id": "profile-93fvpef",
-      "name": "铝型材 3030 #17 副本 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        1240,
-        30,
-        30
-      ],
-      "position": [
-        225,
-        785,
-        -285
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-uw1c896"
-    },
-    {
-      "id": "profile-xg8ync6",
-      "name": "铝型材 3030 #18 副本 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        400,
-        30,
-        30
-      ],
-      "position": [
-        -410,
-        785,
-        -100
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-uw1c896"
-    },
-    {
-      "id": "profile-hw7wc8m",
-      "name": "铝型材 3030 #17 副本 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        1240,
-        30,
-        30
-      ],
-      "position": [
-        225,
-        785,
-        85
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-uw1c896"
-    },
-    {
-      "id": "profile-olqiujs",
-      "name": "铝型材 3030 #18 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        400,
-        30,
-        30
-      ],
-      "position": [
-        860,
-        785,
-        -100
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": false,
-      "groupId": "grp-uw1c896"
-    },
-    {
-      "id": "cushion-su3yqev",
-      "name": "软垫 #8",
-      "type": "cushion",
-      "size": [
-        1000,
-        50,
-        400
-      ],
-      "position": [
-        380,
-        825,
-        300
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-mcr61a4"
-    },
-    {
-      "id": "cushion-iq5cfna",
-      "name": "软垫 #8 副本",
-      "type": "cushion",
-      "size": [
-        1000,
-        50,
-        400
-      ],
-      "position": [
-        380,
-        825,
-        -100
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-8k4znlo"
-    },
-    {
-      "id": "cushion-7ogqozc",
-      "name": "软垫 #8 副本",
-      "type": "cushion",
-      "size": [
-        760,
-        50,
-        400
-      ],
-      "position": [
-        -500,
-        825,
-        300
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-mcr61a4"
-    },
-    {
-      "id": "cushion-e6asctf",
-      "name": "软垫 #8 副本 副本",
-      "type": "cushion",
-      "size": [
-        760,
-        50,
-        400
-      ],
-      "position": [
-        -500,
-        825,
-        -100
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#0f766e",
-      "visible": false,
-      "groupId": "grp-8k4znlo"
-    },
-    {
-      "id": "overhead-bag-q07fi36",
-      "name": "吊顶收纳包 #1",
-      "type": "overhead-bag",
-      "size": [
-        280,
-        300,
-        600
-      ],
-      "position": [
-        740,
-        1600,
-        920
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#8b5a2b",
-      "visible": true,
-      "groupId": "grp-h3e8aji"
-    },
-    {
-      "id": "overhead-bag-i6yo5kp",
-      "name": "吊顶收纳包 #1 副本",
-      "type": "overhead-bag",
-      "size": [
-        280,
-        300,
-        600
-      ],
-      "position": [
-        740,
-        1600,
-        320
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#8b5a2b",
-      "visible": true,
-      "groupId": "grp-h3e8aji"
-    },
-    {
-      "id": "overhead-bag-mfdr2md",
-      "name": "吊顶收纳包 #1 副本",
-      "type": "overhead-bag",
-      "size": [
-        280,
-        300,
-        600
-      ],
-      "position": [
-        -740,
-        1600,
-        920
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#8b5a2b",
-      "visible": true,
-      "groupId": "grp-h3e8aji"
-    },
-    {
-      "id": "overhead-bag-dhmb20o",
-      "name": "吊顶收纳包 #1 副本 副本",
-      "type": "overhead-bag",
-      "size": [
-        280,
-        300,
-        600
-      ],
-      "position": [
-        -740,
-        1600,
-        320
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#8b5a2b",
-      "visible": true,
-      "groupId": "grp-h3e8aji"
-    },
-    {
-      "id": "panel-yexc0hz",
-      "name": "空调位置",
-      "type": "panel",
-      "size": [
-        1760,
-        130,
-        280
-      ],
-      "position": [
-        0,
-        1685,
-        1360
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "panel-rltr686",
-      "name": "排气扇位置",
-      "type": "panel",
-      "size": [
-        10,
-        160,
-        160
-      ],
-      "position": [
-        -875,
-        1590,
-        -1340
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#475569",
-      "visible": true
-    },
-    {
-      "id": "panel-2981qt0",
-      "name": "电池位置",
-      "type": "panel",
-      "size": [
-        400,
-        260,
-        780
-      ],
-      "position": [
-        480,
-        160.6,
-        924
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#38bdf8",
-      "visible": true,
-      "groupId": null
-    },
-    {
-      "id": "panel-7qucxvi",
-      "name": "洗衣机位置",
-      "type": "panel",
-      "size": [
-        385,
-        500,
-        445
-      ],
-      "position": [
-        -617.5,
-        280,
-        -562.5
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "panel-5qe2l4s",
-      "name": "冰箱位置",
-      "type": "panel",
-      "size": [
-        470,
-        630,
-        451
-      ],
-      "position": [
-        -640,
-        345,
-        -92.5
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "panel-0u7zen4",
-      "name": "储物柜侧板3 副本",
-      "type": "panel",
-      "size": [
-        450,
-        750,
-        15
-      ],
-      "position": [
-        -650,
-        405,
-        -325.5
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#c99763",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "panel-2w6sejg",
-      "name": "储物柜侧板3 副本 副本",
-      "type": "panel",
-      "size": [
-        450,
-        750,
-        15
-      ],
-      "position": [
-        -650,
-        405,
-        140.5
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#c99763",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "drawer-8i1semt",
-      "name": "抽屉 #1",
-      "type": "drawer",
-      "drawerConfig": {
-        "panelAId": "panel-0u7zen4",
-        "panelBId": "panel-2w6sejg",
-        "hasWalls": true,
-        "height": 120,
-        "depth": 450,
-        "pullSign": -1,
-        "offsetPull": 0,
-        "offsetVertical": 315,
-        "pullTravel": 432
-      },
-      "size": [
-        450,
-        120,
-        451
-      ],
-      "position": [
-        -650,
-        720,
-        -92.5
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-e6e27at",
-      "visible": true
-    },
-    {
-      "id": "drawer-2khe8rd",
-      "name": "抽屉 #2",
-      "type": "drawer",
-      "drawerConfig": {
-        "panelAId": "panel-2w6sejg",
-        "panelBId": "panel-vpxazwv",
-        "hasWalls": true,
-        "height": 200,
-        "depth": 450,
-        "pullSign": -1,
-        "offsetPull": 0,
-        "offsetVertical": 275,
-        "pullTravel": 360
-      },
-      "size": [
-        450,
-        200,
-        352
-      ],
-      "position": [
-        -650,
-        680,
-        324
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-e6e27at",
-      "visible": true
-    },
-    {
-      "id": "profile-f5s5zkm",
-      "name": "铝型材支撑1",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        750,
-        30,
-        30
-      ],
-      "position": [
-        -460,
-        405,
-        1470
-      ],
-      "rotation": [
-        0,
-        0,
-        90
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "profile-scg17a5",
-      "name": "铝型材支撑2",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        750,
-        30,
-        30
-      ],
-      "position": [
-        -460,
-        405,
-        530
-      ],
-      "rotation": [
-        0,
-        0,
-        90
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "profile-us1qv7i",
-      "name": "铝型材支撑3",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        400,
-        30,
-        30
-      ],
-      "position": [
-        -675,
-        765,
-        1470
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "profile-rqdkdev",
-      "name": "铝型材支撑4",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        400,
-        30,
-        30
-      ],
-      "position": [
-        -675,
-        765,
-        530
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "door-cx67f1g",
-      "name": "柜门 #3",
-      "type": "cabinet-door",
-      "cabinetDoorConfig": {
-        "panelAId": "panel-vpxazwv",
-        "panelBId": "cab-side-r",
-        "hingeSide": "bottom",
-        "height": 450,
-        "thickness": 15,
-        "faceSign": -1,
-        "offsetVertical": -150,
-        "offsetDepth": 0,
-        "maxOpenAngle": 110
-      },
-      "size": [
-        15,
-        450,
-        970
-      ],
-      "position": [
-        -432.5,
-        255,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-e6e27at",
-      "visible": true
-    },
-    {
-      "id": "drawer-qou1ujp",
-      "name": "抽屉 #5",
-      "type": "drawer",
-      "drawerConfig": {
-        "panelAId": "panel-vpxazwv",
-        "panelBId": "cab-side-r",
-        "hasWalls": true,
-        "height": 240,
-        "depth": 450,
-        "pullSign": -1,
-        "offsetPull": 0,
-        "offsetVertical": 195,
-        "pullTravel": 360
-      },
-      "size": [
-        450,
-        240,
-        970
-      ],
-      "position": [
-        -650,
-        600,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-e6e27at",
-      "visible": true
-    },
-    {
-      "id": "profile-6bm78zs",
-      "name": "铝型材支撑5",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        910,
-        30,
-        30
-      ],
-      "position": [
-        -460,
-        525,
-        1000
-      ],
-      "rotation": [
-        0,
-        90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "drawer-y5av14g",
-      "name": "抽屉 #5",
-      "type": "drawer",
-      "drawerConfig": {
-        "panelAId": "panel-vpxazwv",
-        "panelBId": "cab-side-r",
-        "hasWalls": false,
-        "height": 60,
-        "depth": 450,
-        "pullSign": -1,
-        "offsetPull": 0,
-        "offsetVertical": 345,
-        "pullTravel": 360
-      },
-      "size": [
-        450,
-        60,
-        970
-      ],
-      "position": [
-        -650,
-        750,
-        1000
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-e6e27at",
-      "visible": true
-    },
-    {
-      "id": "panel-reoky5v",
-      "name": "净水器位置",
-      "type": "panel",
-      "size": [
-        156,
-        391,
-        464
-      ],
-      "position": [
-        -600,
-        225.5,
-        810
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "door-vd41h8i",
-      "name": "柜门 #4",
-      "type": "cabinet-door",
-      "cabinetDoorConfig": {
-        "panelAId": "panel-vpxazwv",
-        "panelBId": "panel-2w6sejg",
-        "hingeSide": "left",
-        "height": 430,
-        "thickness": 15,
-        "faceSign": -1,
-        "offsetVertical": -40,
-        "offsetDepth": 0,
-        "maxOpenAngle": 110
-      },
-      "size": [
-        15,
-        430,
-        352
-      ],
-      "position": [
-        -432.5,
-        365,
-        324
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-e6e27at",
-      "visible": true
-    },
-    {
-      "id": "panel-hw86hwk",
-      "name": "板材 #20",
-      "type": "panel",
-      "size": [
-        15,
-        120,
-        352
-      ],
-      "position": [
-        -432.5,
-        90,
-        324
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "panel-mfwxeut",
-      "name": "板材 #20 副本",
-      "type": "panel",
-      "size": [
-        15,
-        240,
-        452
-      ],
-      "position": [
-        -432.5,
-        660,
-        -559
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "sock86-rmf140d",
-      "name": "房车插座 #1",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostPanelId": "panel-mfwxeut",
-        "thicknessAxis": 0,
-        "faceSign": 1,
-        "offsetU": 120,
-        "offsetV": -65.6,
-        "gbCount": 2,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        160
-      ],
-      "position": [
-        -421,
-        594.4,
-        -439
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "sock86-aeby66a",
-      "name": "房车插座 #2",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostPanelId": "panel-hw86hwk",
-        "thicknessAxis": 0,
-        "faceSign": 1,
-        "offsetU": -63.8,
-        "offsetV": 0,
-        "dcCount": 1,
-        "gbCount": 2
-      },
-      "size": [
-        10,
-        55,
-        160
-      ],
-      "position": [
-        -421,
-        90,
-        260.2
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "sock86-lb2dx6m",
-      "name": "房车插座 #5",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-left",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": 1,
-        "offsetU": 222.6,
-        "offsetV": -672.1,
-        "gbCount": 1,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        108
-      ],
-      "position": [
-        -871,
-        202.9,
-        222.6
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "socket-86-h7up9r3",
-      "name": "房车插座 #5 副本 副本",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-left",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": 1,
-        "offsetU": -561,
-        "offsetV": -293.2,
-        "gbCount": 3,
-        "dcCount": 0
-      },
-      "size": [
-        10,
-        55,
-        164
-      ],
-      "position": [
-        -871,
-        581.8,
-        -561
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "socket-86-44zopu6",
-      "name": "房车插座 #5 副本",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-left",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": 1,
-        "offsetU": 596.1,
-        "offsetV": -550,
-        "gbCount": 1,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        108
-      ],
-      "position": [
-        -871,
-        325,
-        596.1
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "socket-86-nzovrk3",
-      "name": "房车插座 #5 副本 副本",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-left",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": 1,
-        "offsetU": 1408.8,
-        "offsetV": -550,
-        "gbCount": 1,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        108
-      ],
-      "position": [
-        -871,
-        325,
-        1408.8
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "socket-86-yrdzrv9",
-      "name": "房车插座 #5 副本",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-left",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": 1,
-        "offsetU": 100.7,
-        "offsetV": 90,
-        "gbCount": 2,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        160
-      ],
-      "position": [
-        -871,
-        965,
-        100.7
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "sock86-x0rm3fp",
-      "name": "房车插座 #12",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-right",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": -1,
-        "offsetU": 1394,
-        "offsetV": -738,
-        "gbCount": 2,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        160
-      ],
-      "position": [
-        871,
-        137,
-        1394
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "socket-86-ydf5xzv",
-      "name": "房车插座 #15 副本",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-right",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": -1,
-        "offsetU": 438,
-        "offsetV": 240,
-        "gbCount": 1,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        108
-      ],
-      "position": [
-        871,
-        1115,
-        438
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "sock86-g9x56as",
-      "name": "房车插座 #17",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-right",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": -1,
-        "offsetU": -324,
-        "offsetV": -847.5,
-        "flipped": true,
-        "gbCount": 2,
-        "dcCount": 0
-      },
-      "size": [
-        10,
-        55,
-        112
-      ],
-      "position": [
-        871,
-        27.5,
-        -324
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "sock86-81ed322",
-      "name": "房车插座 #18",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-left",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": 1,
-        "offsetU": -954.1,
-        "offsetV": 683.6,
-        "gbCount": 1,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        108
-      ],
-      "position": [
-        -871,
-        1558.6,
-        -954.1
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "socket-86-racvpnb",
-      "name": "房车插座 #5 副本 副本 副本 副本 副本",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-left",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": 1,
-        "offsetU": 1396.6,
-        "offsetV": 117.9,
-        "gbCount": 2,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        160
-      ],
-      "position": [
-        -871,
-        992.9,
-        1396.6
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "socket-86-a9kmthw",
-      "name": "房车插座 #17 副本",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-right",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": -1,
-        "offsetU": 8,
-        "offsetV": -685,
-        "gbCount": 1,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        108
-      ],
-      "position": [
-        871,
-        190,
-        8
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "socket-86-ojukqya",
-      "name": "房车插座 #18 副本",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostKind": "van-left",
-        "hostPanelId": "",
-        "thicknessAxis": 0,
-        "faceSign": 1,
-        "offsetU": -391.6,
-        "offsetV": 788.4,
-        "gbCount": 1,
-        "dcCount": 1
-      },
-      "size": [
-        10,
-        55,
-        108
-      ],
-      "position": [
-        -871,
-        1663.4,
-        -391.6
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f1f5f9",
-      "groupId": "grp-1qsnkwa",
-      "visible": true
-    },
-    {
-      "id": "panel-4zjtldo",
-      "name": "微波炉位置",
-      "type": "panel",
-      "size": [
-        360,
-        290,
-        490
-      ],
-      "position": [
-        -655,
-        1595,
-        -240
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "panel-mu7rszh",
-      "name": "板材 #22",
-      "type": "panel",
-      "size": [
-        400,
-        320,
-        15
-      ],
-      "position": [
-        -675,
-        1590,
-        12.5
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-r2sy70i"
-    },
-    {
-      "id": "panel-m1jdcdk",
-      "name": "板材 #22 副本",
-      "type": "panel",
-      "size": [
-        400,
-        320,
-        15
-      ],
-      "position": [
-        -675,
-        1590,
-        -792.5
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-r2sy70i"
-    },
-    {
-      "id": "panel-sne68b0",
-      "name": "板材 #24",
-      "type": "panel",
-      "size": [
-        400,
-        18,
-        790
-      ],
-      "position": [
-        -675,
-        1439,
-        -390
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-r2sy70i"
-    },
-    {
-      "id": "panel-dhscda6",
-      "name": "板材 #22 副本 副本",
-      "type": "panel",
-      "size": [
-        400,
-        320,
-        15
-      ],
-      "position": [
-        -675,
-        1590,
-        -492.5
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-r2sy70i"
-    },
-    {
-      "id": "door-gkp07ry",
-      "name": "柜门 #5",
-      "type": "cabinet-door",
-      "cabinetDoorConfig": {
-        "panelAId": "panel-dhscda6",
-        "panelBId": "panel-m1jdcdk",
-        "hingeSide": "top",
-        "height": 320,
-        "thickness": 18,
-        "faceSign": 1,
-        "offsetVertical": 0,
-        "offsetDepth": 0,
-        "maxOpenAngle": 110
-      },
-      "size": [
-        18,
-        320,
-        285
-      ],
-      "position": [
-        -484,
-        1590,
-        -642.5
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-r2sy70i",
-      "visible": true
-    },
-    {
-      "id": "panel-d6lwu1w",
-      "name": "板材 #26",
-      "type": "panel",
-      "size": [
-        885,
-        15,
-        1000
-      ],
-      "position": [
-        417.5,
-        322.5,
-        1000
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-ovdz53h"
-    },
-    {
-      "id": "panel-g46tuzu",
-      "name": "板材 #27",
-      "type": "panel",
-      "size": [
-        15,
-        440,
-        1000
-      ],
-      "position": [
-        432.5,
-        535,
-        1000
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-ovdz53h"
-    },
-    {
-      "id": "sink-qxajhda",
-      "name": "水槽 #1",
-      "type": "sink",
-      "sinkConfig": {
-        "hostPanelId": "cab-top",
-        "thicknessAxis": 1,
-        "outerWidth": 400,
-        "outerLength": 400,
-        "cutoutWidth": 320,
-        "cutoutLength": 380,
-        "height": 180,
-        "faucetSide": "right",
-        "showFaucet": true,
-        "offsetU": 0,
-        "offsetV": 912.8
-      },
-      "size": [
-        400,
-        180,
-        400
-      ],
-      "position": [
-        -660,
-        714,
-        -562.8
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#cbd5e1",
-      "groupId": "grp-e6e27at",
-      "visible": true
-    },
-    {
-      "id": "panel-9u9maiq",
-      "name": "板材 #26 副本",
-      "type": "panel",
-      "size": [
-        450,
-        15,
-        1000
-      ],
-      "position": [
-        650,
-        762.5,
-        1000
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-ovdz53h"
-    },
-    {
-      "id": "panel-aqf60tt",
-      "name": "板材 #27 副本",
-      "type": "panel",
-      "size": [
-        15,
-        725,
-        1000
-      ],
-      "position": [
-        867.5,
-        392.5,
-        1000
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-ovdz53h"
-    },
-    {
-      "id": "door-y5zuycw",
-      "name": "柜门 #6",
-      "type": "cabinet-door",
-      "cabinetDoorConfig": {
-        "panelAId": "panel-g46tuzu",
-        "panelBId": "panel-aqf60tt",
-        "hingeSide": "right",
-        "height": 440,
-        "thickness": 15,
-        "faceSign": 1,
-        "offsetVertical": 0,
-        "offsetDepth": 0,
-        "maxOpenAngle": 110
-      },
-      "size": [
-        420,
-        440,
-        15
-      ],
-      "position": [
-        650,
-        535,
-        1492.5
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-ovdz53h",
-      "visible": true
-    },
-    {
-      "id": "panel-vsu2aqr",
-      "name": "热水器位置",
-      "type": "panel",
-      "size": [
-        400,
-        270,
-        250
-      ],
-      "position": [
-        -666,
-        390,
-        324
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "panel-bu51zzz",
-      "name": "板材 #30",
-      "type": "panel",
-      "size": [
-        15,
-        300,
-        1000
-      ],
-      "position": [
-        -17.5,
-        180,
-        1000
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "visible": true,
-      "groupId": "grp-ovdz53h"
-    },
-    {
-      "id": "door-fp2hf3l",
-      "name": "柜门 #5",
-      "type": "cabinet-door",
-      "cabinetDoorConfig": {
-        "panelAId": "panel-bu51zzz",
-        "panelBId": "panel-aqf60tt",
-        "hingeSide": "bottom",
-        "height": 285,
-        "thickness": 15,
-        "faceSign": 1,
-        "offsetVertical": -7.5,
-        "offsetDepth": 0,
-        "maxOpenAngle": 110
-      },
-      "size": [
-        870,
-        285,
-        15
-      ],
-      "position": [
-        425,
-        172.5,
-        1492.5
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-ovdz53h",
-      "visible": true
-    },
-    {
-      "id": "sock86-7uogeok",
-      "name": "组合插座 #15",
-      "type": "socket-86",
-      "socket86Config": {
-        "hostPanelId": "panel-aqf60tt",
-        "thicknessAxis": 0,
-        "faceSign": -1,
-        "gbCount": 2,
-        "dcCount": 1,
-        "offsetU": 397.2,
-        "offsetV": -262.6
-      },
-      "size": [
-        10,
-        55,
-        160
-      ],
-      "position": [
-        856,
-        129.9,
-        1397.2
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#22262c",
-      "groupId": "grp-ovdz53h",
-      "visible": true
-    },
-    {
-      "id": "panel-033wikd",
-      "name": "控制面板位置",
-      "type": "panel",
-      "size": [
-        80,
-        120,
-        1300
-      ],
-      "position": [
-        835,
-        1690,
-        -850
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#f87171",
-      "visible": true
-    },
-    {
-      "id": "profile-sturld5",
-      "name": "铝型材 3030 #5 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        1000,
-        30,
-        30
-      ],
-      "position": [
-        860,
-        785,
-        1000
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-pehvjch"
-    },
-    {
-      "id": "profile-wurup5c",
-      "name": "铝型材 3030 #29",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        590,
-        30,
-        30
-      ],
-      "position": [
-        860,
-        1095,
-        1485
-      ],
-      "rotation": [
-        0,
-        0,
-        90
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-pehvjch"
-    },
-    {
-      "id": "profile-azi4mht",
-      "name": "铝型材 3030 #29 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        590,
-        30,
-        30
-      ],
-      "position": [
-        860,
-        1095,
-        515
-      ],
-      "rotation": [
-        0,
-        0,
-        90
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-pehvjch"
-    },
-    {
-      "id": "profile-2bmaz1c",
-      "name": "铝型材 3030 #5 副本 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        1000,
-        30,
-        30
-      ],
-      "position": [
-        860,
-        1405,
-        1000
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-pehvjch"
-    },
-    {
-      "id": "profile-8df1rkg",
-      "name": "铝型材 3030 #5 副本 副本 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        1000,
-        30,
-        30
-      ],
-      "position": [
-        830,
-        1405,
-        1000
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-pehvjch"
-    },
-    {
-      "id": "profile-fnc91mq",
-      "name": "铝型材 3030 #29 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        590,
-        30,
-        30
-      ],
-      "position": [
-        830,
-        1095,
-        1485
-      ],
-      "rotation": [
-        0,
-        0,
-        90
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-pehvjch"
-    },
-    {
-      "id": "profile-e7qf7ba",
-      "name": "铝型材 3030 #5 副本 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        1000,
-        30,
-        30
-      ],
-      "position": [
-        830,
-        785,
-        1000
-      ],
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-pehvjch"
-    },
-    {
-      "id": "profile-4rm9xrt",
-      "name": "铝型材 3030 #29 副本 副本",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        590,
-        30,
-        30
-      ],
-      "position": [
-        830,
-        1095,
-        515
-      ],
-      "rotation": [
-        0,
-        0,
-        90
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "groupId": "grp-pehvjch"
-    },
-    {
-      "id": "door-ivuud6z",
-      "name": "柜门 #6",
-      "type": "cabinet-door",
-      "cabinetDoorConfig": {
-        "mountMode": "panel",
-        "panelAId": "cab-side-r",
-        "panelBId": "",
-        "hingeSide": "bottom",
-        "width": 400,
-        "height": 400,
-        "thickness": 15,
-        "faceSign": -1,
-        "offsetVertical": 0,
-        "offsetDepth": 0,
-        "offsetU": 0,
-        "offsetV": -175,
-        "maxOpenAngle": 110
-      },
-      "size": [
-        400,
-        400,
-        15
-      ],
-      "position": [
-        -650,
-        230,
-        1492.5
-      ],
-      "rotation": [
-        0,
-        180,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-e6e27at",
-      "visible": true
-    },
-    {
-      "id": "door-th9r56t",
-      "name": "柜门 #7",
-      "type": "cabinet-door",
-      "cabinetDoorConfig": {
-        "mountMode": "panel",
-        "panelAId": "panel-d6lwu1w",
-        "panelBId": "",
-        "hingeSide": "right",
-        "width": 400,
-        "height": 920,
-        "thickness": 15,
-        "faceSign": 1,
-        "offsetVertical": 0,
-        "offsetDepth": 0,
-        "offsetU": -226,
-        "offsetV": 0,
-        "maxOpenAngle": 110
-      },
-      "size": [
-        400,
-        15,
-        920
-      ],
-      "position": [
-        191.5,
-        322.5,
-        1000
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "color": "#d6a976",
-      "groupId": "grp-ovdz53h",
-      "visible": true
-    }
-  ],
-  "hinges": [
-    {
-      "id": "hinge-0wuckkh",
-      "name": "90° 合页连接件 #1",
-      "partAId": "profile-ae0sal5",
-      "partBId": "profile-0lq7u2n",
-      "rotatingPart": "A",
-      "pivotLocalA": [
-        215,
-        15,
-        0
-      ],
-      "axis": "z",
-      "direction": -1,
-      "minAngle": 0,
-      "maxAngle": 90,
-      "designAngle": 90,
-      "hingeKind": "90"
-    },
-    {
-      "id": "hinge-ijb29ku",
-      "name": "90° 合页连接件 #2",
-      "partAId": "profile-ae0sal5",
-      "partBId": "profile-l8xa2xx",
-      "rotatingPart": "B",
-      "pivotLocalA": [
-        -215,
-        -15,
-        0
-      ],
-      "axis": "z",
-      "direction": -1,
-      "minAngle": 0,
-      "maxAngle": 90,
-      "designAngle": 90,
-      "hingeKind": "90"
-    },
-    {
-      "id": "hinge180-hckx57t",
-      "name": "180° 旋转连接件 #1",
-      "hingeKind": "180",
-      "partAId": "profile-8df1rkg",
-      "partBId": "profile-2bmaz1c",
-      "rotatingPart": "A",
-      "pivotLocalA": [
-        0,
-        15,
-        -15
-      ],
-      "axis": "z",
-      "direction": 1,
-      "axisLocalA": [
-        1,
-        0,
-        0
-      ],
-      "edgeSide": 1,
-      "minAngle": 0,
-      "maxAngle": 180,
-      "designAngle": 0
-    }
-  ],
-  "fasteners": [
-    {
-      "id": "fast-h5tblra",
-      "kind": "link",
-      "partAId": "profile-6mz81ep",
-      "partBId": "profile-p4sn0ys",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-oa2fo1x",
-      "kind": "link",
-      "partAId": "profile-q7iglsp",
-      "partBId": "profile-6mz81ep",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-2bab2lr",
-      "kind": "link",
-      "partAId": "profile-p4sn0ys",
-      "partBId": "profile-credl2u",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-9kxrn1m",
-      "kind": "link",
-      "partAId": "profile-xg8ync6",
-      "partBId": "profile-hw7wc8m",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-oesdg6j",
-      "kind": "link",
-      "partAId": "profile-olqiujs",
-      "partBId": "profile-hw7wc8m",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-hio07h5",
-      "kind": "link",
-      "partAId": "profile-xg8ync6",
-      "partBId": "profile-93fvpef",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-s4n3rdv",
-      "kind": "link",
-      "partAId": "overhead-bag-q07fi36",
-      "partBId": "overhead-bag-i6yo5kp",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-ygcm792",
-      "kind": "link",
-      "partAId": "overhead-bag-mfdr2md",
-      "partBId": "overhead-bag-dhmb20o",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-39dawhs",
-      "kind": "link",
-      "partAId": "profile-6lfo92j",
-      "partBId": "profile-1l0fg9u",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-qmd0yfe",
-      "kind": "link",
-      "partAId": "profile-l8xa2xx",
-      "partBId": "profile-chn3zim",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-inf78ax",
-      "kind": "link",
-      "partAId": "profile-kxyv2vw",
-      "partBId": "profile-ucz8sou",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-e2d3cga",
-      "kind": "link",
-      "partAId": "profile-kxyv2vw",
-      "partBId": "profile-0lq7u2n",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-a5cltso",
-      "kind": "link",
-      "partAId": "profile-l8xa2xx",
-      "partBId": "profile-zr9d6c4",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-8z5c0wp",
-      "kind": "link",
-      "partAId": "profile-6lfo92j",
-      "partBId": "profile-zr9d6c4",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-ywrftmz",
-      "kind": "link",
-      "partAId": "profile-itydhwi",
-      "partBId": "profile-d7gvkmx",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-f3krkr6",
-      "kind": "link",
-      "partAId": "profile-itydhwi",
-      "partBId": "profile-ceg8xmp",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-hikjelt",
-      "kind": "link",
-      "partAId": "profile-ae0sal5",
-      "partBId": "profile-d7gvkmx",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-mx3xzua",
-      "kind": "link",
-      "partAId": "profile-sturld5",
-      "partBId": "profile-wurup5c",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-ajy94s3",
-      "kind": "link",
-      "partAId": "profile-azi4mht",
-      "partBId": "profile-sturld5",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-w67o4v9",
-      "kind": "link",
-      "partAId": "profile-2bmaz1c",
-      "partBId": "profile-azi4mht",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-2t3e30l",
-      "kind": "link",
-      "partAId": "profile-4rm9xrt",
-      "partBId": "profile-e7qf7ba",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-j7xthd3",
-      "kind": "link",
-      "partAId": "profile-fnc91mq",
-      "partBId": "profile-e7qf7ba",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-vn4n7ij",
-      "kind": "link",
-      "partAId": "profile-8df1rkg",
-      "partBId": "profile-4rm9xrt",
-      "label": "角码/螺丝刚性固定"
-    },
-    {
-      "id": "fast-2wslv04",
-      "kind": "link",
-      "partAId": "profile-8df1rkg",
-      "partBId": "profile-fnc91mq",
-      "label": "角码/螺丝刚性固定"
-    }
-  ],
-  "groups": [
-    {
-      "id": "grp-89brfpu",
-      "name": "沙发状态软垫",
-      "collapsed": true
-    },
-    {
-      "id": "grp-m1at8uh",
-      "name": "横床状态软垫",
-      "collapsed": true
-    },
-    {
-      "id": "grp-e6e27at",
-      "name": "边柜",
-      "collapsed": true
-    },
-    {
-      "id": "grp-9473zmb",
-      "name": "地板",
-      "collapsed": true
-    },
-    {
-      "id": "grp-w1umbm2",
-      "name": "横床机构方案一",
-      "collapsed": true
-    },
-    {
-      "id": "grp-n8hpfyx",
-      "name": "140床扩展",
-      "collapsed": true
-    },
-    {
-      "id": "grp-uw1c896",
-      "name": "180床扩展",
-      "collapsed": true
-    },
-    {
-      "id": "grp-mcr61a4",
-      "name": "140扩展软垫",
-      "collapsed": true
-    },
-    {
-      "id": "grp-8k4znlo",
-      "name": "180扩展软垫",
-      "collapsed": true
-    },
-    {
-      "id": "grp-h3e8aji",
-      "name": "吊顶收纳包",
-      "collapsed": true
-    },
-    {
-      "id": "grp-1qsnkwa",
-      "name": "插座",
-      "collapsed": true
-    },
-    {
-      "id": "grp-r2sy70i",
-      "name": "微波炉吊柜",
-      "collapsed": true
-    },
-    {
-      "id": "grp-ovdz53h",
-      "name": "横床右下储物柜",
-      "collapsed": true
-    },
-    {
-      "id": "grp-pehvjch",
-      "name": "横床机构方案二",
-      "collapsed": true
-    }
-  ],
-  "annotations": [
-    {
-      "id": "ann_t-36qgavy",
-      "kind": "text",
-      "name": "铝型材 100cm",
-      "anchorMm": [
-        856.9,
-        800,
-        1253.9
-      ],
-      "labelPosMm": [
-        856.9,
-        980,
-        1253.9
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-juarfs4"
-    },
-    {
-      "id": "ann_t-xb82e0p",
-      "kind": "text",
-      "name": "铝型材 42cm",
-      "anchorMm": [
-        636.2,
-        791.5,
-        1500
-      ],
-      "labelPosMm": [
-        636.2,
-        971.5,
-        1500
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-juarfs4"
-    },
-    {
-      "id": "ann_t-ys45hrc",
-      "kind": "text",
-      "name": "铝型材 43cm",
-      "anchorMm": [
-        414.1,
-        578.8,
-        1500
-      ],
-      "labelPosMm": [
-        548.7,
-        674.6,
-        1517.1
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-juarfs4"
-    },
-    {
-      "id": "ann_t-d2ych69",
-      "kind": "text",
-      "name": "铝型材 42cm",
-      "anchorMm": [
-        177.3,
-        322.3,
-        1500
-      ],
-      "labelPosMm": [
-        177.3,
-        502.3,
-        1500
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-juarfs4"
-    },
-    {
-      "id": "ann_t-r6tqywk",
-      "kind": "text",
-      "name": "铝型材 28cm",
-      "anchorMm": [
-        -14.5,
-        170.9,
-        1500
-      ],
-      "labelPosMm": [
-        -121.5,
-        295.8,
-        1510.8
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-juarfs4"
-    },
-    {
-      "id": "ann_t-o0o0ohs",
-      "kind": "text",
-      "name": "桌面高 77cm，深度 45cm，宽约 230cm",
-      "anchorMm": [
-        -702.6,
-        800,
-        1028.2
-      ],
-      "labelPosMm": [
-        -861.7,
-        1065.3,
-        1071.2
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-juarfs4"
-    },
-    {
-      "id": "ann_t-j0dnwvg",
-      "kind": "text",
-      "name": "与桌面齐平",
-      "anchorMm": [
-        854.6,
-        800,
-        1428.3
-      ],
-      "labelPosMm": [
-        953.6,
-        914.9,
-        1438.4
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-juarfs4"
-    },
-    {
-      "id": "ann_t-539glb8",
-      "kind": "text",
-      "name": "抽拉工作台高度约 73cm，宽 100cm",
-      "anchorMm": [
-        -265.6,
-        719,
-        1250.4
-      ],
-      "labelPosMm": [
-        -244.6,
-        955.5,
-        1180.9
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-juarfs4"
-    },
-    {
-      "id": "ann_m-41ruisx",
-      "kind": "measure",
-      "name": "边柜到沙发距离约",
-      "targetA": {
-        "kind": "part",
-        "partId": "cab-side-r"
-      },
-      "targetB": {
-        "kind": "part",
-        "partId": "profile-chn3zim"
-      },
-      "lineOffsetMm": [
-        11.1,
-        -377.4,
-        34.8
-      ],
-      "labelOffsetMm": [
-        -21.5,
-        0,
-        0
-      ],
-      "showDelta": false,
-      "customPrefix": "",
-      "color": "#e879f9",
-      "visible": false,
-      "groupId": "ag-juarfs4"
-    },
-    {
-      "id": "ann_t-k5cyrvt",
-      "kind": "text",
-      "name": "卫生间底盘宽70cm，深90cm，外R8cm，高约2cm",
-      "anchorMm": [
-        -143.6,
-        55,
-        -1144.5
-      ],
-      "labelPosMm": [
-        -143.6,
-        235,
-        -1144.5
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": true,
-      "groupId": "ag-o90pkew"
-    },
-    {
-      "id": "ann_m-dg11q3n",
-      "kind": "measure",
-      "name": "沙发到边柜",
-      "targetA": {
-        "kind": "part",
-        "partId": "panel-bu51zzz"
-      },
-      "targetB": {
-        "kind": "part",
-        "partId": "cab-side-r"
-      },
-      "lineOffsetMm": [
-        0,
-        0,
-        0
-      ],
-      "labelOffsetMm": [
-        0.9,
-        0,
-        0
-      ],
-      "showDelta": false,
-      "customPrefix": "",
-      "color": "#e879f9",
-      "visible": false,
-      "groupId": "ag-9icjvov"
-    },
-    {
-      "id": "ann_t-w3yx2rr",
-      "kind": "text",
-      "name": "沙发座高30cm，座深45cm，长1m",
-      "anchorMm": [
-        97,
-        330,
-        1358.3
-      ],
-      "labelPosMm": [
-        97,
-        510,
-        1358.3
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-9icjvov"
-    },
-    {
-      "id": "ann_t-1aprcaj",
-      "kind": "text",
-      "name": "桌面高77cm，深度45cm，厚度约2cm",
-      "anchorMm": [
-        -756.8,
-        800,
-        1158.6
-      ],
-      "labelPosMm": [
-        -756.8,
-        980,
-        1158.6
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-9icjvov"
-    },
-    {
-      "id": "ann_t-7yhmp4l",
-      "kind": "text",
-      "name": "工作台面高度 71cm",
-      "anchorMm": [
-        -394.8,
-        732,
-        967.9
-      ],
-      "labelPosMm": [
-        -394.8,
-        912,
-        967.9
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-9icjvov"
-    },
-    {
-      "id": "ann_t-cz33rul",
-      "kind": "text",
-      "name": "2KG 洗烘一体机",
-      "anchorMm": [
-        -810,
-        324.6,
-        -618.6
-      ],
-      "labelPosMm": [
-        -814.4,
-        460.2,
-        -615.7
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-wovk8rt"
-    },
-    {
-      "id": "ann_t-1uyxfij",
-      "kind": "text",
-      "name": "车载冰箱CR65",
-      "anchorMm": [
-        -875,
-        325.8,
-        -79.2
-      ],
-      "labelPosMm": [
-        -875,
-        505.8,
-        -79.2
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-wovk8rt"
-    },
-    {
-      "id": "ann_t-fgrv77h",
-      "kind": "text",
-      "name": "15L热水器",
-      "anchorMm": [
-        -866,
-        367.4,
-        311.8
-      ],
-      "labelPosMm": [
-        -874.2,
-        467.5,
-        311.9
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-wovk8rt"
-    },
-    {
-      "id": "ann_t-opdz1x4",
-      "kind": "text",
-      "name": "净水器即热一体机",
-      "anchorMm": [
-        -678,
-        304.7,
-        839.3
-      ],
-      "labelPosMm": [
-        -678,
-        484.7,
-        839.3
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-wovk8rt"
-    },
-    {
-      "id": "ann_t-1g5lmao",
-      "kind": "text",
-      "name": "微波炉",
-      "anchorMm": [
-        -835,
-        1568.9,
-        -236.2
-      ],
-      "labelPosMm": [
-        -842.8,
-        1693.3,
-        -180.6
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-wovk8rt"
-    },
-    {
-      "id": "ann_t-vh8rufn",
-      "kind": "text",
-      "name": "空调",
-      "anchorMm": [
-        -880,
-        1663.2,
-        1367.4
-      ],
-      "labelPosMm": [
-        -925.5,
-        1541.9,
-        1330.8
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-wovk8rt"
-    },
-    {
-      "id": "ann_m-1ppt3x7",
-      "kind": "measure",
-      "name": "沙发到边柜",
-      "targetA": {
-        "kind": "part",
-        "partId": "seat-double-ee9v0hw"
-      },
-      "targetB": {
-        "kind": "part",
-        "partId": "panel-nfnot5p"
-      },
-      "lineOffsetMm": [
-        3.3,
-        80.9,
-        10.5
-      ],
-      "labelOffsetMm": [
-        10.9,
-        0,
-        0
-      ],
-      "showDelta": false,
-      "customPrefix": "",
-      "color": "#e879f9",
-      "visible": true,
-      "groupId": "ag-o90pkew"
-    },
-    {
-      "id": "ann_t-q4wg96j",
-      "kind": "text",
-      "name": "中控台位置",
-      "anchorMm": [
-        875,
-        1662.6,
-        -1334.6
-      ],
-      "labelPosMm": [
-        713.5,
-        1539.9,
-        -1441.5
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": true,
-      "groupId": "ag-o90pkew"
-    },
-    {
-      "id": "ann_t-c68y1od",
-      "kind": "text",
-      "name": "柜门",
-      "anchorMm": [
-        -672.7,
-        149.5,
-        1500
-      ],
-      "labelPosMm": [
-        -884.3,
-        229.1,
-        1730.9
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-uycn4hb",
-      "kind": "text",
-      "name": "抽拉工作台",
-      "anchorMm": [
-        -416.1,
-        732,
-        1251.1
-      ],
-      "labelPosMm": [
-        -410.6,
-        903.3,
-        1253.6
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-l6hvvjo",
-      "kind": "text",
-      "name": "抽屉",
-      "anchorMm": [
-        -300,
-        604.7,
-        1125.3
-      ],
-      "labelPosMm": [
-        -243,
-        856.9,
-        1033.5
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-h60sw7z",
-      "kind": "text",
-      "name": "柜门",
-      "anchorMm": [
-        -352.7,
-        171.8,
-        1334.6
-      ],
-      "labelPosMm": [
-        -246.3,
-        334.4,
-        1272.7
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-tc6jegr",
-      "kind": "text",
-      "name": "柜门",
-      "anchorMm": [
-        60.7,
-        412.5,
-        1136.9
-      ],
-      "labelPosMm": [
-        60.7,
-        592.5,
-        1136.9
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-5uflu4z",
-      "kind": "text",
-      "name": "柜门",
-      "anchorMm": [
-        229.4,
-        176.3,
-        1539.2
-      ],
-      "labelPosMm": [
-        72.3,
-        285.7,
-        1699.9
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-b49jhf1",
-      "kind": "text",
-      "name": "柜门",
-      "anchorMm": [
-        669.5,
-        496.4,
-        1533.6
-      ],
-      "labelPosMm": [
-        669.5,
-        676.4,
-        1533.6
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-0s7mfyu",
-      "kind": "text",
-      "name": "抽屉",
-      "anchorMm": [
-        -370,
-        720.1,
-        384
-      ],
-      "labelPosMm": [
-        -370,
-        900.1,
-        384
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-z2uvqhm",
-      "kind": "text",
-      "name": "柜门",
-      "anchorMm": [
-        -275.4,
-        304.7,
-        315.2
-      ],
-      "labelPosMm": [
-        -275.4,
-        484.7,
-        315.2
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-aykswbo",
-      "kind": "text",
-      "name": "抽屉",
-      "anchorMm": [
-        -340,
-        685.8,
-        -28.9
-      ],
-      "labelPosMm": [
-        -340,
-        865.8,
-        -28.9
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-ommkgfe",
-      "kind": "text",
-      "name": "柜门",
-      "anchorMm": [
-        -371.1,
-        1583.7,
-        -691.8
-      ],
-      "labelPosMm": [
-        -348.4,
-        1698,
-        -659.7
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-8hmw2ug"
-    },
-    {
-      "id": "ann_t-zf90n0q",
-      "kind": "text",
-      "name": "后排座椅座高 38-40cm",
-      "anchorMm": [
-        507.8,
-        450,
-        -758.8
-      ],
-      "labelPosMm": [
-        507.8,
-        630,
-        -758.8
-      ],
-      "showLeader": true,
-      "fontSize": "md",
-      "color": "#38bdf8",
-      "visible": true
-    }
-  ],
-  "annotationGroups": [
-    {
-      "id": "ag-juarfs4",
-      "name": "（已废弃）车尾沙发横床边柜",
-      "collapsed": true
-    },
-    {
-      "id": "ag-9icjvov",
-      "name": "车尾边柜沙发",
-      "collapsed": true
-    },
-    {
-      "id": "ag-wovk8rt",
-      "name": "左侧电器",
-      "collapsed": true
-    },
-    {
-      "id": "ag-o90pkew",
-      "name": "车头视角",
-      "collapsed": true
-    },
-    {
-      "id": "ag-8hmw2ug",
-      "name": "柜门和抽屉",
-      "collapsed": true
-    }
-  ],
-  "profilePivots": [
-    {
-      "id": "pivot-tj7k96u",
-      "name": "截面旋转加工件 #1",
-      "partId": "profile-sturld5",
-      "anchor": "center",
-      "designAngle": 0
-    }
-  ]
+    "schemaVersion": 1,
+    "name": "折叠机构布局",
+    "van": {
+        "visible": true,
+        "wheelArchVisible": true,
+        "width": 1750,
+        "height": 1750,
+        "length": 3000,
+        "wheelArchRearDistance": 500,
+        "wheelArchLength": 850,
+        "wheelArchTopLength": 335,
+        "wheelArchHeight": 255,
+        "wheelArchWidth": 180
+    },
+    "parts": [
+        {
+            "id": "cab-top",
+            "name": "储物柜台面板",
+            "type": "panel",
+            "size": [
+                430,
+                20,
+                2300
+            ],
+            "position": [
+                -660,
+                790,
+                350
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#f1f5f9",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "cab-side-r",
+            "name": "储物柜侧板1",
+            "type": "panel",
+            "size": [
+                450,
+                750,
+                15
+            ],
+            "position": [
+                -650,
+                405,
+                1492.5
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#c99763",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "profile-l8xa2xx",
+            "name": "铝型材 3030 #15",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                420,
+                30,
+                30
+            ],
+            "position": [
+                185,
+                325,
+                1485
+            ],
+            "rotation": [
+                -180,
+                0,
+                180
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-chn3zim",
+            "name": "铝型材 3030 #17",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                280,
+                30,
+                30
+            ],
+            "position": [
+                -10,
+                170,
+                1485
+            ],
+            "rotation": [
+                -180,
+                0,
+                -90
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-ae0sal5",
+            "name": "铝型材 3030 #18",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                430,
+                30,
+                30
+            ],
+            "position": [
+                410,
+                555,
+                1485
+            ],
+            "rotation": [
+                180,
+                0,
+                -90
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-0lq7u2n",
+            "name": "铝型材 3030 #19",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                420,
+                30,
+                30
+            ],
+            "position": [
+                635,
+                785,
+                1485
+            ],
+            "rotation": [
+                -180,
+                0,
+                180
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "panel-vpxazwv",
+            "name": "储物柜侧板2",
+            "type": "panel",
+            "size": [
+                450,
+                750,
+                15
+            ],
+            "position": [
+                -650,
+                405,
+                507.5
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#c99763",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "profile-kxyv2vw",
+            "name": "铝型材 3030 #5",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                1000,
+                30,
+                30
+            ],
+            "position": [
+                860,
+                785,
+                1000
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-ucz8sou",
+            "name": "铝型材 3030 #6",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                420,
+                30,
+                30
+            ],
+            "position": [
+                635,
+                785,
+                515
+            ],
+            "rotation": [
+                -180,
+                0,
+                180
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-itydhwi",
+            "name": "铝型材 3030 #18 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                430,
+                30,
+                30
+            ],
+            "position": [
+                410,
+                555,
+                515
+            ],
+            "rotation": [
+                180,
+                0,
+                -90
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-6lfo92j",
+            "name": "铝型材 3030 #15 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                420,
+                30,
+                30
+            ],
+            "position": [
+                185,
+                324.7,
+                515
+            ],
+            "rotation": [
+                -180,
+                0,
+                180
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-1l0fg9u",
+            "name": "铝型材 3030 #17 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                280,
+                30,
+                30
+            ],
+            "position": [
+                -10,
+                170,
+                515
+            ],
+            "rotation": [
+                -180,
+                0,
+                -90
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-d7gvkmx",
+            "name": "铝型材 3030 #5 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                940,
+                30,
+                30
+            ],
+            "position": [
+                410,
+                755,
+                1000
+            ],
+            "rotation": [
+                90,
+                0,
+                90
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-ceg8xmp",
+            "name": "铝型材 3030 #5 副本 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                940,
+                30,
+                30
+            ],
+            "position": [
+                410,
+                355,
+                1000
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-zr9d6c4",
+            "name": "铝型材 3030 #5 副本 副本 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                940,
+                30,
+                30
+            ],
+            "position": [
+                -10,
+                325,
+                1000
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "cushion-3hd6t4k",
+            "name": "软垫 #1",
+            "type": "cushion",
+            "size": [
+                480,
+                50,
+                1000
+            ],
+            "position": [
+                640,
+                825,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-89brfpu"
+        },
+        {
+            "id": "cushion-bm8s418",
+            "name": "软垫 #2",
+            "type": "cushion",
+            "size": [
+                510,
+                50,
+                1000
+            ],
+            "position": [
+                370,
+                595,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                -90
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-89brfpu"
+        },
+        {
+            "id": "cushion-1mczkti",
+            "name": "软垫 #1 副本",
+            "type": "cushion",
+            "size": [
+                400,
+                50,
+                1000
+            ],
+            "position": [
+                145,
+                365,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-89brfpu"
+        },
+        {
+            "id": "cushion-4z89yaj",
+            "name": "软垫 #1 副本",
+            "type": "cushion",
+            "size": [
+                370,
+                50,
+                1000
+            ],
+            "position": [
+                -695,
+                825,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-m1at8uh"
+        },
+        {
+            "id": "panel-v6iea80",
+            "name": "抽拉桌面",
+            "type": "panel",
+            "size": [
+                700,
+                18,
+                970
+            ],
+            "position": [
+                -525,
+                710,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": false,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "cushion-vamljjt",
+            "name": "软垫 #2 副本",
+            "type": "cushion",
+            "size": [
+                440,
+                50,
+                1000
+            ],
+            "position": [
+                175,
+                825,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-m1at8uh"
+        },
+        {
+            "id": "cushion-i5vlktw",
+            "name": "软垫 #1 副本 副本",
+            "type": "cushion",
+            "size": [
+                470,
+                50,
+                1000
+            ],
+            "position": [
+                -280,
+                825,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-m1at8uh"
+        },
+        {
+            "id": "profile-1m9behy",
+            "name": "横床支撑杆1",
+            "type": "profile",
+            "profileSection": "3060",
+            "size": [
+                740,
+                30,
+                60
+            ],
+            "position": [
+                -5,
+                400,
+                1485
+            ],
+            "rotation": [
+                90,
+                90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "profile-1ixfy1x",
+            "name": "横床支撑杆2",
+            "type": "profile",
+            "profileSection": "3060",
+            "size": [
+                740,
+                30,
+                60
+            ],
+            "position": [
+                -5,
+                399.7,
+                515
+            ],
+            "rotation": [
+                90,
+                90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-w1umbm2"
+        },
+        {
+            "id": "panel-u1fujkw",
+            "name": "地板",
+            "type": "panel",
+            "size": [
+                1750,
+                30,
+                3000
+            ],
+            "position": [
+                0,
+                15,
+                0
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#475569",
+            "visible": true,
+            "groupId": "grp-9473zmb"
+        },
+        {
+            "id": "panel-zjj5e19",
+            "name": "左侧门柱",
+            "type": "panel",
+            "size": [
+                80,
+                1726,
+                100
+            ],
+            "position": [
+                835,
+                887,
+                -150
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#475569",
+            "visible": true,
+            "groupId": null
+        },
+        {
+            "id": "seat-double-afe8gzu",
+            "name": "第二排座椅",
+            "type": "seat-double",
+            "seatConfig": {
+                "seatWidth": 820,
+                "seatHeight": 420,
+                "seatDepth": 500,
+                "backrestHeight": 600,
+                "foldedFlat": false
+            },
+            "size": [
+                820,
+                1020,
+                500
+            ],
+            "position": [
+                385,
+                540,
+                250
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#7c2d12",
+            "visible": true
+        },
+        {
+            "id": "seat-double-ee9v0hw",
+            "name": "第一排座椅",
+            "type": "seat-double",
+            "seatConfig": {
+                "seatWidth": 820,
+                "seatHeight": 420,
+                "seatDepth": 500,
+                "backrestHeight": 600,
+                "foldedFlat": false
+            },
+            "size": [
+                820,
+                1020,
+                500
+            ],
+            "position": [
+                385,
+                540,
+                -550
+            ],
+            "rotation": [
+                -180,
+                0,
+                -180
+            ],
+            "color": "#7c2d12",
+            "visible": true
+        },
+        {
+            "id": "bathroom-b9jry0l",
+            "name": "卫生间 #1",
+            "type": "bathroom",
+            "size": [
+                900,
+                1750,
+                700
+            ],
+            "position": [
+                -430,
+                875,
+                -1150
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "bathroomConfig": {
+                "curtainState": "folded"
+            }
+        },
+        {
+            "id": "rail-ny43e4i",
+            "name": "嵌入式滑轨 #1",
+            "type": "slide-rail",
+            "slideRailConfig": {
+                "hostPanelId": "panel-u1fujkw",
+                "thicknessAxis": 1,
+                "faceSign": 1,
+                "runAxisIndex": 1,
+                "length": 2000,
+                "width": 30,
+                "offsetU": 636.7,
+                "offsetV": -500
+            },
+            "size": [
+                30,
+                14,
+                2000
+            ],
+            "position": [
+                636.7,
+                23.6,
+                -500
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#94a3b8",
+            "groupId": "grp-9473zmb",
+            "visible": true
+        },
+        {
+            "id": "slide-rail-38dz1pi",
+            "name": "嵌入式滑轨 #1 副本",
+            "type": "slide-rail",
+            "slideRailConfig": {
+                "hostPanelId": "panel-u1fujkw",
+                "thicknessAxis": 1,
+                "faceSign": 1,
+                "runAxisIndex": 1,
+                "length": 2000,
+                "width": 30,
+                "offsetU": 198.5,
+                "offsetV": -500
+            },
+            "size": [
+                30,
+                14,
+                2000
+            ],
+            "position": [
+                198.5,
+                23.6,
+                -500
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#94a3b8",
+            "groupId": "grp-9473zmb",
+            "visible": true
+        },
+        {
+            "id": "panel-nfnot5p",
+            "name": "储物柜侧板3",
+            "type": "panel",
+            "size": [
+                450,
+                750,
+                15
+            ],
+            "position": [
+                -650,
+                405,
+                -792.5
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#c99763",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "cushion-9v0uth8",
+            "name": "软垫 #1 副本",
+            "type": "cushion",
+            "size": [
+                480,
+                50,
+                1000
+            ],
+            "position": [
+                640,
+                825,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-m1at8uh"
+        },
+        {
+            "id": "panel-gfgoie9",
+            "name": "边轨",
+            "type": "panel",
+            "size": [
+                20,
+                20,
+                2300
+            ],
+            "position": [
+                -435,
+                790,
+                350
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#93c5fd",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "panel-sgkscjc",
+            "name": "边轨 副本",
+            "type": "panel",
+            "size": [
+                20,
+                20,
+                700
+            ],
+            "position": [
+                865,
+                790,
+                150
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#93c5fd",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "profile-q7iglsp",
+            "name": "铝型材 3030 #17",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                1240,
+                30,
+                30
+            ],
+            "position": [
+                225,
+                785,
+                485
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-n8hpfyx"
+        },
+        {
+            "id": "profile-credl2u",
+            "name": "铝型材 3030 #18",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                400,
+                30,
+                30
+            ],
+            "position": [
+                860,
+                785,
+                300
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-n8hpfyx"
+        },
+        {
+            "id": "profile-p4sn0ys",
+            "name": "铝型材 3030 #17 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                1240,
+                30,
+                30
+            ],
+            "position": [
+                225,
+                785,
+                115
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-n8hpfyx"
+        },
+        {
+            "id": "profile-6mz81ep",
+            "name": "铝型材 3030 #18 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                400,
+                30,
+                30
+            ],
+            "position": [
+                -410,
+                785,
+                300
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-n8hpfyx"
+        },
+        {
+            "id": "profile-93fvpef",
+            "name": "铝型材 3030 #17 副本 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                1240,
+                30,
+                30
+            ],
+            "position": [
+                225,
+                785,
+                -285
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-uw1c896"
+        },
+        {
+            "id": "profile-xg8ync6",
+            "name": "铝型材 3030 #18 副本 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                400,
+                30,
+                30
+            ],
+            "position": [
+                -410,
+                785,
+                -100
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-uw1c896"
+        },
+        {
+            "id": "profile-hw7wc8m",
+            "name": "铝型材 3030 #17 副本 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                1240,
+                30,
+                30
+            ],
+            "position": [
+                225,
+                785,
+                85
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-uw1c896"
+        },
+        {
+            "id": "profile-olqiujs",
+            "name": "铝型材 3030 #18 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                400,
+                30,
+                30
+            ],
+            "position": [
+                860,
+                785,
+                -100
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": false,
+            "groupId": "grp-uw1c896"
+        },
+        {
+            "id": "cushion-su3yqev",
+            "name": "软垫 #8",
+            "type": "cushion",
+            "size": [
+                1000,
+                50,
+                400
+            ],
+            "position": [
+                380,
+                825,
+                300
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-mcr61a4"
+        },
+        {
+            "id": "cushion-iq5cfna",
+            "name": "软垫 #8 副本",
+            "type": "cushion",
+            "size": [
+                1000,
+                50,
+                400
+            ],
+            "position": [
+                380,
+                825,
+                -100
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-8k4znlo"
+        },
+        {
+            "id": "cushion-7ogqozc",
+            "name": "软垫 #8 副本",
+            "type": "cushion",
+            "size": [
+                760,
+                50,
+                400
+            ],
+            "position": [
+                -500,
+                825,
+                300
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-mcr61a4"
+        },
+        {
+            "id": "cushion-e6asctf",
+            "name": "软垫 #8 副本 副本",
+            "type": "cushion",
+            "size": [
+                760,
+                50,
+                400
+            ],
+            "position": [
+                -500,
+                825,
+                -100
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#0f766e",
+            "visible": false,
+            "groupId": "grp-8k4znlo"
+        },
+        {
+            "id": "overhead-bag-q07fi36",
+            "name": "吊顶收纳包 #1",
+            "type": "overhead-bag",
+            "size": [
+                280,
+                300,
+                600
+            ],
+            "position": [
+                740,
+                1600,
+                920
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#8b5a2b",
+            "visible": true,
+            "groupId": "grp-h3e8aji"
+        },
+        {
+            "id": "overhead-bag-i6yo5kp",
+            "name": "吊顶收纳包 #1 副本",
+            "type": "overhead-bag",
+            "size": [
+                280,
+                300,
+                600
+            ],
+            "position": [
+                740,
+                1600,
+                320
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#8b5a2b",
+            "visible": true,
+            "groupId": "grp-h3e8aji"
+        },
+        {
+            "id": "overhead-bag-mfdr2md",
+            "name": "吊顶收纳包 #1 副本",
+            "type": "overhead-bag",
+            "size": [
+                280,
+                300,
+                600
+            ],
+            "position": [
+                -740,
+                1600,
+                920
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#8b5a2b",
+            "visible": true,
+            "groupId": "grp-h3e8aji"
+        },
+        {
+            "id": "overhead-bag-dhmb20o",
+            "name": "吊顶收纳包 #1 副本 副本",
+            "type": "overhead-bag",
+            "size": [
+                280,
+                300,
+                600
+            ],
+            "position": [
+                -740,
+                1600,
+                320
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#8b5a2b",
+            "visible": true,
+            "groupId": "grp-h3e8aji"
+        },
+        {
+            "id": "panel-yexc0hz",
+            "name": "空调位置",
+            "type": "panel",
+            "size": [
+                1760,
+                130,
+                280
+            ],
+            "position": [
+                0,
+                1685,
+                1360
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#38bdf8",
+            "visible": true
+        },
+        {
+            "id": "panel-rltr686",
+            "name": "排气扇位置",
+            "type": "panel",
+            "size": [
+                10,
+                160,
+                160
+            ],
+            "position": [
+                -875,
+                1590,
+                -1340
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#475569",
+            "visible": true
+        },
+        {
+            "id": "panel-2981qt0",
+            "name": "电池位置",
+            "type": "panel",
+            "size": [
+                400,
+                260,
+                780
+            ],
+            "position": [
+                480,
+                160.6,
+                924
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#38bdf8",
+            "visible": true,
+            "groupId": null
+        },
+        {
+            "id": "panel-7qucxvi",
+            "name": "洗衣机位置",
+            "type": "panel",
+            "size": [
+                385,
+                500,
+                445
+            ],
+            "position": [
+                -617.5,
+                280,
+                -562.5
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#38bdf8",
+            "visible": true
+        },
+        {
+            "id": "panel-5qe2l4s",
+            "name": "冰箱位置",
+            "type": "panel",
+            "size": [
+                470,
+                630,
+                451
+            ],
+            "position": [
+                -640,
+                345,
+                -92.5
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#38bdf8",
+            "visible": true
+        },
+        {
+            "id": "panel-0u7zen4",
+            "name": "储物柜侧板3 副本",
+            "type": "panel",
+            "size": [
+                450,
+                750,
+                15
+            ],
+            "position": [
+                -650,
+                405,
+                -325.5
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#c99763",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "panel-2w6sejg",
+            "name": "储物柜侧板3 副本 副本",
+            "type": "panel",
+            "size": [
+                450,
+                750,
+                15
+            ],
+            "position": [
+                -650,
+                405,
+                140.5
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#c99763",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "drawer-8i1semt",
+            "name": "抽屉 #1",
+            "type": "drawer",
+            "drawerConfig": {
+                "panelAId": "panel-0u7zen4",
+                "panelBId": "panel-2w6sejg",
+                "hasWalls": true,
+                "height": 120,
+                "depth": 450,
+                "pullSign": -1,
+                "offsetPull": 0,
+                "offsetVertical": 315,
+                "pullTravel": 432
+            },
+            "size": [
+                450,
+                120,
+                451
+            ],
+            "position": [
+                -650,
+                720,
+                -92.5
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-e6e27at",
+            "visible": true
+        },
+        {
+            "id": "drawer-2khe8rd",
+            "name": "抽屉 #2",
+            "type": "drawer",
+            "drawerConfig": {
+                "panelAId": "panel-2w6sejg",
+                "panelBId": "panel-vpxazwv",
+                "hasWalls": true,
+                "height": 200,
+                "depth": 450,
+                "pullSign": -1,
+                "offsetPull": 0,
+                "offsetVertical": 275,
+                "pullTravel": 360
+            },
+            "size": [
+                450,
+                200,
+                352
+            ],
+            "position": [
+                -650,
+                680,
+                324
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-e6e27at",
+            "visible": true
+        },
+        {
+            "id": "profile-f5s5zkm",
+            "name": "铝型材支撑1",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                750,
+                30,
+                30
+            ],
+            "position": [
+                -460,
+                405,
+                1470
+            ],
+            "rotation": [
+                0,
+                0,
+                90
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "profile-scg17a5",
+            "name": "铝型材支撑2",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                750,
+                30,
+                30
+            ],
+            "position": [
+                -460,
+                405,
+                530
+            ],
+            "rotation": [
+                0,
+                0,
+                90
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "profile-us1qv7i",
+            "name": "铝型材支撑3",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                400,
+                30,
+                30
+            ],
+            "position": [
+                -675,
+                765,
+                1470
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "profile-rqdkdev",
+            "name": "铝型材支撑4",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                400,
+                30,
+                30
+            ],
+            "position": [
+                -675,
+                765,
+                530
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "door-cx67f1g",
+            "name": "柜门 #3",
+            "type": "cabinet-door",
+            "cabinetDoorConfig": {
+                "panelAId": "panel-vpxazwv",
+                "panelBId": "cab-side-r",
+                "hingeSide": "bottom",
+                "height": 450,
+                "thickness": 15,
+                "faceSign": -1,
+                "offsetVertical": -150,
+                "offsetDepth": 0,
+                "maxOpenAngle": 110
+            },
+            "size": [
+                15,
+                450,
+                970
+            ],
+            "position": [
+                -432.5,
+                255,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-e6e27at",
+            "visible": true
+        },
+        {
+            "id": "drawer-qou1ujp",
+            "name": "抽屉 #5",
+            "type": "drawer",
+            "drawerConfig": {
+                "panelAId": "panel-vpxazwv",
+                "panelBId": "cab-side-r",
+                "hasWalls": true,
+                "height": 240,
+                "depth": 420,
+                "pullSign": -1,
+                "offsetPull": 0,
+                "offsetVertical": 195,
+                "pullTravel": 360
+            },
+            "size": [
+                420,
+                240,
+                970
+            ],
+            "position": [
+                -650,
+                600,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-e6e27at",
+            "visible": true
+        },
+        {
+            "id": "profile-6bm78zs",
+            "name": "铝型材支撑5",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                910,
+                30,
+                30
+            ],
+            "position": [
+                -460,
+                525,
+                1000
+            ],
+            "rotation": [
+                0,
+                90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "drawer-y5av14g",
+            "name": "抽屉 #5",
+            "type": "drawer",
+            "drawerConfig": {
+                "panelAId": "panel-vpxazwv",
+                "panelBId": "cab-side-r",
+                "hasWalls": false,
+                "height": 60,
+                "depth": 420,
+                "pullSign": -1,
+                "offsetPull": 0,
+                "offsetVertical": 345,
+                "pullTravel": 360
+            },
+            "size": [
+                420,
+                60,
+                970
+            ],
+            "position": [
+                -650,
+                750,
+                1000
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-e6e27at",
+            "visible": true
+        },
+        {
+            "id": "panel-reoky5v",
+            "name": "净水器位置",
+            "type": "panel",
+            "size": [
+                156,
+                391,
+                464
+            ],
+            "position": [
+                -600,
+                225.5,
+                810
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#38bdf8",
+            "visible": true
+        },
+        {
+            "id": "door-vd41h8i",
+            "name": "柜门 #4",
+            "type": "cabinet-door",
+            "cabinetDoorConfig": {
+                "panelAId": "panel-vpxazwv",
+                "panelBId": "panel-2w6sejg",
+                "hingeSide": "left",
+                "height": 430,
+                "thickness": 15,
+                "faceSign": -1,
+                "offsetVertical": -40,
+                "offsetDepth": 0,
+                "maxOpenAngle": 110
+            },
+            "size": [
+                15,
+                430,
+                352
+            ],
+            "position": [
+                -432.5,
+                365,
+                324
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-e6e27at",
+            "visible": true
+        },
+        {
+            "id": "panel-hw86hwk",
+            "name": "板材 #20",
+            "type": "panel",
+            "size": [
+                15,
+                120,
+                352
+            ],
+            "position": [
+                -432.5,
+                90,
+                324
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "panel-mfwxeut",
+            "name": "板材 #20 副本",
+            "type": "panel",
+            "size": [
+                15,
+                240,
+                452
+            ],
+            "position": [
+                -432.5,
+                660,
+                -559
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-e6e27at"
+        },
+        {
+            "id": "sock86-rmf140d",
+            "name": "房车插座 #1",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostPanelId": "panel-mfwxeut",
+                "thicknessAxis": 0,
+                "faceSign": 1,
+                "offsetU": 120,
+                "offsetV": -65.6,
+                "gbCount": 2,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                160
+            ],
+            "position": [
+                -421,
+                594.4,
+                -439
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "sock86-aeby66a",
+            "name": "房车插座 #2",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostPanelId": "panel-hw86hwk",
+                "thicknessAxis": 0,
+                "faceSign": 1,
+                "offsetU": -63.8,
+                "offsetV": 0,
+                "dcCount": 1,
+                "gbCount": 2
+            },
+            "size": [
+                10,
+                55,
+                160
+            ],
+            "position": [
+                -421,
+                90,
+                260.2
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "sock86-lb2dx6m",
+            "name": "房车插座 #5",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-left",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": 1,
+                "offsetU": 222.6,
+                "offsetV": -672.1,
+                "gbCount": 1,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                108
+            ],
+            "position": [
+                -871,
+                202.9,
+                222.6
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "socket-86-h7up9r3",
+            "name": "房车插座 #5 副本 副本",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-left",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": 1,
+                "offsetU": -561,
+                "offsetV": -293.2,
+                "gbCount": 3,
+                "dcCount": 0
+            },
+            "size": [
+                10,
+                55,
+                164
+            ],
+            "position": [
+                -871,
+                581.8,
+                -561
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "socket-86-44zopu6",
+            "name": "房车插座 #5 副本",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-left",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": 1,
+                "offsetU": 596.1,
+                "offsetV": -550,
+                "gbCount": 1,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                108
+            ],
+            "position": [
+                -871,
+                325,
+                596.1
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "socket-86-nzovrk3",
+            "name": "房车插座 #5 副本 副本",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-left",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": 1,
+                "offsetU": 1345.9,
+                "offsetV": -550,
+                "gbCount": 1,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                108
+            ],
+            "position": [
+                -871,
+                325,
+                1345.9
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "socket-86-yrdzrv9",
+            "name": "房车插座 #5 副本",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-left",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": 1,
+                "offsetU": 100.7,
+                "offsetV": 90,
+                "gbCount": 2,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                160
+            ],
+            "position": [
+                -871,
+                965,
+                100.7
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "sock86-x0rm3fp",
+            "name": "房车插座 #12",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-right",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": -1,
+                "offsetU": 1360,
+                "offsetV": -738,
+                "gbCount": 2,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                160
+            ],
+            "position": [
+                871,
+                137,
+                1360
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "socket-86-ydf5xzv",
+            "name": "房车插座 #15 副本",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-right",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": -1,
+                "offsetU": 438,
+                "offsetV": 240,
+                "gbCount": 1,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                108
+            ],
+            "position": [
+                871,
+                1115,
+                438
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "sock86-g9x56as",
+            "name": "房车插座 #17",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-right",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": -1,
+                "offsetU": -324,
+                "offsetV": -847.5,
+                "flipped": true,
+                "gbCount": 2,
+                "dcCount": 0
+            },
+            "size": [
+                10,
+                55,
+                112
+            ],
+            "position": [
+                871,
+                27.5,
+                -324
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "sock86-81ed322",
+            "name": "房车插座 #18",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-left",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": 1,
+                "offsetU": -954.1,
+                "offsetV": 683.6,
+                "gbCount": 1,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                108
+            ],
+            "position": [
+                -871,
+                1558.6,
+                -954.1
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "socket-86-racvpnb",
+            "name": "房车插座 #5 副本 副本 副本 副本 副本",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-left",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": 1,
+                "offsetU": 1328,
+                "offsetV": 118,
+                "gbCount": 2,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                160
+            ],
+            "position": [
+                -871,
+                993,
+                1328
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "socket-86-a9kmthw",
+            "name": "房车插座 #17 副本",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-right",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": -1,
+                "offsetU": 8,
+                "offsetV": -685,
+                "gbCount": 1,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                108
+            ],
+            "position": [
+                871,
+                190,
+                8
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "socket-86-ojukqya",
+            "name": "房车插座 #18 副本",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostKind": "van-left",
+                "hostPanelId": "",
+                "thicknessAxis": 0,
+                "faceSign": 1,
+                "offsetU": -391.6,
+                "offsetV": 788.4,
+                "gbCount": 1,
+                "dcCount": 1
+            },
+            "size": [
+                10,
+                55,
+                108
+            ],
+            "position": [
+                -871,
+                1663.4,
+                -391.6
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f1f5f9",
+            "groupId": "grp-1qsnkwa",
+            "visible": true
+        },
+        {
+            "id": "panel-4zjtldo",
+            "name": "微波炉位置",
+            "type": "panel",
+            "size": [
+                360,
+                290,
+                490
+            ],
+            "position": [
+                -655,
+                1595,
+                -240
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#38bdf8",
+            "visible": true
+        },
+        {
+            "id": "panel-mu7rszh",
+            "name": "板材 #22",
+            "type": "panel",
+            "size": [
+                400,
+                320,
+                15
+            ],
+            "position": [
+                -675,
+                1590,
+                12.5
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-r2sy70i"
+        },
+        {
+            "id": "panel-m1jdcdk",
+            "name": "板材 #22 副本",
+            "type": "panel",
+            "size": [
+                400,
+                320,
+                15
+            ],
+            "position": [
+                -675,
+                1590,
+                -792.5
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-r2sy70i"
+        },
+        {
+            "id": "panel-sne68b0",
+            "name": "板材 #24",
+            "type": "panel",
+            "size": [
+                400,
+                18,
+                790
+            ],
+            "position": [
+                -675,
+                1439,
+                -390
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-r2sy70i"
+        },
+        {
+            "id": "panel-dhscda6",
+            "name": "板材 #22 副本 副本",
+            "type": "panel",
+            "size": [
+                400,
+                320,
+                15
+            ],
+            "position": [
+                -675,
+                1590,
+                -492.5
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-r2sy70i"
+        },
+        {
+            "id": "door-gkp07ry",
+            "name": "柜门 #5",
+            "type": "cabinet-door",
+            "cabinetDoorConfig": {
+                "panelAId": "panel-dhscda6",
+                "panelBId": "panel-m1jdcdk",
+                "hingeSide": "top",
+                "height": 320,
+                "thickness": 18,
+                "faceSign": 1,
+                "offsetVertical": 0,
+                "offsetDepth": 0,
+                "maxOpenAngle": 110
+            },
+            "size": [
+                18,
+                320,
+                285
+            ],
+            "position": [
+                -484,
+                1590,
+                -642.5
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-r2sy70i",
+            "visible": true
+        },
+        {
+            "id": "panel-d6lwu1w",
+            "name": "板材 #26",
+            "type": "panel",
+            "size": [
+                885,
+                15,
+                1000
+            ],
+            "position": [
+                417.5,
+                322.5,
+                1000
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-ovdz53h"
+        },
+        {
+            "id": "panel-g46tuzu",
+            "name": "板材 #27",
+            "type": "panel",
+            "size": [
+                15,
+                440,
+                1000
+            ],
+            "position": [
+                432.5,
+                535,
+                1000
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-ovdz53h"
+        },
+        {
+            "id": "sink-qxajhda",
+            "name": "水槽 #1",
+            "type": "sink",
+            "sinkConfig": {
+                "hostPanelId": "cab-top",
+                "thicknessAxis": 1,
+                "outerWidth": 400,
+                "outerLength": 400,
+                "cutoutWidth": 320,
+                "cutoutLength": 380,
+                "height": 180,
+                "faucetSide": "right",
+                "showFaucet": true,
+                "offsetU": 0,
+                "offsetV": 912.8
+            },
+            "size": [
+                400,
+                180,
+                400
+            ],
+            "position": [
+                -660,
+                714,
+                -562.8
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#cbd5e1",
+            "groupId": "grp-e6e27at",
+            "visible": true
+        },
+        {
+            "id": "panel-9u9maiq",
+            "name": "板材 #26 副本",
+            "type": "panel",
+            "size": [
+                450,
+                15,
+                1000
+            ],
+            "position": [
+                650,
+                762.5,
+                1000
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-ovdz53h"
+        },
+        {
+            "id": "panel-aqf60tt",
+            "name": "板材 #27 副本",
+            "type": "panel",
+            "size": [
+                15,
+                725,
+                1000
+            ],
+            "position": [
+                867.5,
+                392.5,
+                1000
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-ovdz53h"
+        },
+        {
+            "id": "door-y5zuycw",
+            "name": "柜门 #6",
+            "type": "cabinet-door",
+            "cabinetDoorConfig": {
+                "panelAId": "panel-g46tuzu",
+                "panelBId": "panel-aqf60tt",
+                "hingeSide": "right",
+                "height": 440,
+                "thickness": 15,
+                "faceSign": 1,
+                "offsetVertical": 0,
+                "offsetDepth": 0,
+                "maxOpenAngle": 110
+            },
+            "size": [
+                420,
+                440,
+                15
+            ],
+            "position": [
+                650,
+                535,
+                1492.5
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-ovdz53h",
+            "visible": true
+        },
+        {
+            "id": "panel-vsu2aqr",
+            "name": "热水器位置",
+            "type": "panel",
+            "size": [
+                400,
+                270,
+                250
+            ],
+            "position": [
+                -666,
+                390,
+                324
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#38bdf8",
+            "visible": true
+        },
+        {
+            "id": "panel-bu51zzz",
+            "name": "板材 #30",
+            "type": "panel",
+            "size": [
+                15,
+                300,
+                1000
+            ],
+            "position": [
+                -17.5,
+                180,
+                1000
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "visible": true,
+            "groupId": "grp-ovdz53h"
+        },
+        {
+            "id": "door-fp2hf3l",
+            "name": "柜门 #5",
+            "type": "cabinet-door",
+            "cabinetDoorConfig": {
+                "panelAId": "panel-bu51zzz",
+                "panelBId": "panel-aqf60tt",
+                "hingeSide": "bottom",
+                "height": 285,
+                "thickness": 15,
+                "faceSign": 1,
+                "offsetVertical": -7.5,
+                "offsetDepth": 0,
+                "maxOpenAngle": 110
+            },
+            "size": [
+                870,
+                285,
+                15
+            ],
+            "position": [
+                425,
+                172.5,
+                1492.5
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-ovdz53h",
+            "visible": true
+        },
+        {
+            "id": "sock86-7uogeok",
+            "name": "组合插座 #15",
+            "type": "socket-86",
+            "socket86Config": {
+                "hostPanelId": "panel-aqf60tt",
+                "thicknessAxis": 0,
+                "faceSign": -1,
+                "gbCount": 2,
+                "dcCount": 1,
+                "offsetU": 374,
+                "offsetV": -256
+            },
+            "size": [
+                10,
+                55,
+                160
+            ],
+            "position": [
+                856,
+                136.5,
+                1374
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#22262c",
+            "groupId": "grp-ovdz53h",
+            "visible": true
+        },
+        {
+            "id": "panel-033wikd",
+            "name": "控制面板位置",
+            "type": "panel",
+            "size": [
+                80,
+                120,
+                1300
+            ],
+            "position": [
+                835,
+                1690,
+                -850
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#f87171",
+            "visible": true
+        },
+        {
+            "id": "profile-sturld5",
+            "name": "铝型材 3030 #5 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                1000,
+                30,
+                30
+            ],
+            "position": [
+                860,
+                785,
+                1000
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-pehvjch"
+        },
+        {
+            "id": "profile-wurup5c",
+            "name": "铝型材 3030 #29",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                590,
+                30,
+                30
+            ],
+            "position": [
+                860,
+                1095,
+                1485
+            ],
+            "rotation": [
+                0,
+                0,
+                90
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-pehvjch"
+        },
+        {
+            "id": "profile-azi4mht",
+            "name": "铝型材 3030 #29 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                590,
+                30,
+                30
+            ],
+            "position": [
+                860,
+                1095,
+                515
+            ],
+            "rotation": [
+                0,
+                0,
+                90
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-pehvjch"
+        },
+        {
+            "id": "profile-2bmaz1c",
+            "name": "铝型材 3030 #5 副本 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                1000,
+                30,
+                30
+            ],
+            "position": [
+                860,
+                1405,
+                1000
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-pehvjch"
+        },
+        {
+            "id": "profile-8df1rkg",
+            "name": "铝型材 3030 #5 副本 副本 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                1000,
+                30,
+                30
+            ],
+            "position": [
+                830,
+                1405,
+                1000
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-pehvjch"
+        },
+        {
+            "id": "profile-fnc91mq",
+            "name": "铝型材 3030 #29 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                590,
+                30,
+                30
+            ],
+            "position": [
+                830,
+                1095,
+                1485
+            ],
+            "rotation": [
+                0,
+                0,
+                90
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-pehvjch"
+        },
+        {
+            "id": "profile-e7qf7ba",
+            "name": "铝型材 3030 #5 副本 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                1000,
+                30,
+                30
+            ],
+            "position": [
+                830,
+                785,
+                1000
+            ],
+            "rotation": [
+                0,
+                -90,
+                0
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-pehvjch"
+        },
+        {
+            "id": "profile-4rm9xrt",
+            "name": "铝型材 3030 #29 副本 副本",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                590,
+                30,
+                30
+            ],
+            "position": [
+                830,
+                1095,
+                515
+            ],
+            "rotation": [
+                0,
+                0,
+                90
+            ],
+            "color": "#cbd5e1",
+            "visible": true,
+            "groupId": "grp-pehvjch"
+        },
+        {
+            "id": "door-ivuud6z",
+            "name": "柜门 #6",
+            "type": "cabinet-door",
+            "cabinetDoorConfig": {
+                "mountMode": "panel",
+                "panelAId": "cab-side-r",
+                "panelBId": "",
+                "hingeSide": "bottom",
+                "width": 380,
+                "height": 400,
+                "thickness": 15,
+                "faceSign": -1,
+                "offsetVertical": 0,
+                "offsetDepth": 0,
+                "offsetU": -10.2,
+                "offsetV": -175,
+                "maxOpenAngle": 110
+            },
+            "size": [
+                380,
+                400,
+                15
+            ],
+            "position": [
+                -639.8,
+                230,
+                1492.5
+            ],
+            "rotation": [
+                0,
+                180,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-e6e27at",
+            "visible": true
+        },
+        {
+            "id": "door-th9r56t",
+            "name": "柜门 #7",
+            "type": "cabinet-door",
+            "cabinetDoorConfig": {
+                "mountMode": "panel",
+                "panelAId": "panel-d6lwu1w",
+                "panelBId": "",
+                "hingeSide": "right",
+                "width": 400,
+                "height": 920,
+                "thickness": 15,
+                "faceSign": 1,
+                "offsetVertical": 0,
+                "offsetDepth": 0,
+                "offsetU": -226,
+                "offsetV": 0,
+                "maxOpenAngle": 110
+            },
+            "size": [
+                400,
+                15,
+                920
+            ],
+            "position": [
+                191.5,
+                322.5,
+                1000
+            ],
+            "rotation": [
+                0,
+                0,
+                0
+            ],
+            "color": "#d6a976",
+            "groupId": "grp-ovdz53h",
+            "visible": true
+        },
+        {
+            "id": "profile-82mxzwy",
+            "name": "铝型材 3030 #36",
+            "type": "profile",
+            "profileSection": "3030",
+            "size": [
+                1590,
+                30,
+                30
+            ],
+            "position": [
+                -860,
+                825.1,
+                1485
+            ],
+            "rotation": [
+                0,
+                0,
+                90
+            ],
+            "color": "#cbd5e1",
+            "visible": true
+        }
+    ],
+    "hinges": [
+        {
+            "id": "hinge-0wuckkh",
+            "name": "90° 合页连接件 #1",
+            "partAId": "profile-ae0sal5",
+            "partBId": "profile-0lq7u2n",
+            "rotatingPart": "A",
+            "pivotLocalA": [
+                215,
+                15,
+                0
+            ],
+            "axis": "z",
+            "direction": -1,
+            "minAngle": 0,
+            "maxAngle": 90,
+            "designAngle": 90,
+            "hingeKind": "90"
+        },
+        {
+            "id": "hinge-ijb29ku",
+            "name": "90° 合页连接件 #2",
+            "partAId": "profile-ae0sal5",
+            "partBId": "profile-l8xa2xx",
+            "rotatingPart": "B",
+            "pivotLocalA": [
+                -215,
+                -15,
+                0
+            ],
+            "axis": "z",
+            "direction": -1,
+            "minAngle": 0,
+            "maxAngle": 90,
+            "designAngle": 90,
+            "hingeKind": "90"
+        },
+        {
+            "id": "hinge180-hckx57t",
+            "name": "180° 旋转连接件 #1",
+            "hingeKind": "180",
+            "partAId": "profile-8df1rkg",
+            "partBId": "profile-2bmaz1c",
+            "rotatingPart": "A",
+            "pivotLocalA": [
+                0,
+                15,
+                -15
+            ],
+            "axis": "z",
+            "direction": 1,
+            "axisLocalA": [
+                1,
+                0,
+                0
+            ],
+            "edgeSide": 1,
+            "minAngle": 0,
+            "maxAngle": 180,
+            "designAngle": 0
+        }
+    ],
+    "fasteners": [
+        {
+            "id": "fast-h5tblra",
+            "kind": "link",
+            "partAId": "profile-6mz81ep",
+            "partBId": "profile-p4sn0ys",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-oa2fo1x",
+            "kind": "link",
+            "partAId": "profile-q7iglsp",
+            "partBId": "profile-6mz81ep",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-2bab2lr",
+            "kind": "link",
+            "partAId": "profile-p4sn0ys",
+            "partBId": "profile-credl2u",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-9kxrn1m",
+            "kind": "link",
+            "partAId": "profile-xg8ync6",
+            "partBId": "profile-hw7wc8m",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-oesdg6j",
+            "kind": "link",
+            "partAId": "profile-olqiujs",
+            "partBId": "profile-hw7wc8m",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-hio07h5",
+            "kind": "link",
+            "partAId": "profile-xg8ync6",
+            "partBId": "profile-93fvpef",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-s4n3rdv",
+            "kind": "link",
+            "partAId": "overhead-bag-q07fi36",
+            "partBId": "overhead-bag-i6yo5kp",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-ygcm792",
+            "kind": "link",
+            "partAId": "overhead-bag-mfdr2md",
+            "partBId": "overhead-bag-dhmb20o",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-39dawhs",
+            "kind": "link",
+            "partAId": "profile-6lfo92j",
+            "partBId": "profile-1l0fg9u",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-qmd0yfe",
+            "kind": "link",
+            "partAId": "profile-l8xa2xx",
+            "partBId": "profile-chn3zim",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-inf78ax",
+            "kind": "link",
+            "partAId": "profile-kxyv2vw",
+            "partBId": "profile-ucz8sou",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-e2d3cga",
+            "kind": "link",
+            "partAId": "profile-kxyv2vw",
+            "partBId": "profile-0lq7u2n",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-a5cltso",
+            "kind": "link",
+            "partAId": "profile-l8xa2xx",
+            "partBId": "profile-zr9d6c4",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-8z5c0wp",
+            "kind": "link",
+            "partAId": "profile-6lfo92j",
+            "partBId": "profile-zr9d6c4",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-ywrftmz",
+            "kind": "link",
+            "partAId": "profile-itydhwi",
+            "partBId": "profile-d7gvkmx",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-f3krkr6",
+            "kind": "link",
+            "partAId": "profile-itydhwi",
+            "partBId": "profile-ceg8xmp",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-hikjelt",
+            "kind": "link",
+            "partAId": "profile-ae0sal5",
+            "partBId": "profile-d7gvkmx",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-mx3xzua",
+            "kind": "link",
+            "partAId": "profile-sturld5",
+            "partBId": "profile-wurup5c",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-ajy94s3",
+            "kind": "link",
+            "partAId": "profile-azi4mht",
+            "partBId": "profile-sturld5",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-w67o4v9",
+            "kind": "link",
+            "partAId": "profile-2bmaz1c",
+            "partBId": "profile-azi4mht",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-2t3e30l",
+            "kind": "link",
+            "partAId": "profile-4rm9xrt",
+            "partBId": "profile-e7qf7ba",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-j7xthd3",
+            "kind": "link",
+            "partAId": "profile-fnc91mq",
+            "partBId": "profile-e7qf7ba",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-vn4n7ij",
+            "kind": "link",
+            "partAId": "profile-8df1rkg",
+            "partBId": "profile-4rm9xrt",
+            "label": "角码/螺丝刚性固定"
+        },
+        {
+            "id": "fast-2wslv04",
+            "kind": "link",
+            "partAId": "profile-8df1rkg",
+            "partBId": "profile-fnc91mq",
+            "label": "角码/螺丝刚性固定"
+        }
+    ],
+    "groups": [
+        {
+            "id": "grp-89brfpu",
+            "name": "沙发状态软垫",
+            "collapsed": true
+        },
+        {
+            "id": "grp-m1at8uh",
+            "name": "横床状态软垫",
+            "collapsed": true
+        },
+        {
+            "id": "grp-e6e27at",
+            "name": "边柜",
+            "collapsed": true
+        },
+        {
+            "id": "grp-9473zmb",
+            "name": "地板",
+            "collapsed": true
+        },
+        {
+            "id": "grp-w1umbm2",
+            "name": "横床机构方案一",
+            "collapsed": true
+        },
+        {
+            "id": "grp-n8hpfyx",
+            "name": "140床扩展",
+            "collapsed": true
+        },
+        {
+            "id": "grp-uw1c896",
+            "name": "180床扩展",
+            "collapsed": true
+        },
+        {
+            "id": "grp-mcr61a4",
+            "name": "140扩展软垫",
+            "collapsed": true
+        },
+        {
+            "id": "grp-8k4znlo",
+            "name": "180扩展软垫",
+            "collapsed": true
+        },
+        {
+            "id": "grp-h3e8aji",
+            "name": "吊顶收纳包",
+            "collapsed": true
+        },
+        {
+            "id": "grp-1qsnkwa",
+            "name": "插座",
+            "collapsed": true
+        },
+        {
+            "id": "grp-r2sy70i",
+            "name": "微波炉吊柜",
+            "collapsed": true
+        },
+        {
+            "id": "grp-ovdz53h",
+            "name": "横床右下储物柜",
+            "collapsed": true
+        },
+        {
+            "id": "grp-pehvjch",
+            "name": "横床机构方案二",
+            "collapsed": true
+        }
+    ],
+    "annotations": [
+        {
+            "id": "ann_t-36qgavy",
+            "kind": "text",
+            "name": "铝型材 100cm",
+            "anchorMm": [
+                856.9,
+                800,
+                1253.9
+            ],
+            "labelPosMm": [
+                856.9,
+                980,
+                1253.9
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-juarfs4"
+        },
+        {
+            "id": "ann_t-xb82e0p",
+            "kind": "text",
+            "name": "铝型材 42cm",
+            "anchorMm": [
+                636.2,
+                791.5,
+                1500
+            ],
+            "labelPosMm": [
+                636.2,
+                971.5,
+                1500
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-juarfs4"
+        },
+        {
+            "id": "ann_t-ys45hrc",
+            "kind": "text",
+            "name": "铝型材 43cm",
+            "anchorMm": [
+                414.1,
+                578.8,
+                1500
+            ],
+            "labelPosMm": [
+                548.7,
+                674.6,
+                1517.1
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-juarfs4"
+        },
+        {
+            "id": "ann_t-d2ych69",
+            "kind": "text",
+            "name": "铝型材 42cm",
+            "anchorMm": [
+                177.3,
+                322.3,
+                1500
+            ],
+            "labelPosMm": [
+                177.3,
+                502.3,
+                1500
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-juarfs4"
+        },
+        {
+            "id": "ann_t-r6tqywk",
+            "kind": "text",
+            "name": "铝型材 28cm",
+            "anchorMm": [
+                -14.5,
+                170.9,
+                1500
+            ],
+            "labelPosMm": [
+                -121.5,
+                295.8,
+                1510.8
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-juarfs4"
+        },
+        {
+            "id": "ann_t-o0o0ohs",
+            "kind": "text",
+            "name": "桌面高 77cm，深度 45cm，宽约 230cm",
+            "anchorMm": [
+                -702.6,
+                800,
+                1028.2
+            ],
+            "labelPosMm": [
+                -861.7,
+                1065.3,
+                1071.2
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-juarfs4"
+        },
+        {
+            "id": "ann_t-j0dnwvg",
+            "kind": "text",
+            "name": "与桌面齐平",
+            "anchorMm": [
+                854.6,
+                800,
+                1428.3
+            ],
+            "labelPosMm": [
+                953.6,
+                914.9,
+                1438.4
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-juarfs4"
+        },
+        {
+            "id": "ann_t-539glb8",
+            "kind": "text",
+            "name": "抽拉工作台高度约 73cm，宽 100cm",
+            "anchorMm": [
+                -265.6,
+                719,
+                1250.4
+            ],
+            "labelPosMm": [
+                -244.6,
+                955.5,
+                1180.9
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-juarfs4"
+        },
+        {
+            "id": "ann_m-41ruisx",
+            "kind": "measure",
+            "name": "边柜到沙发距离约",
+            "targetA": {
+                "kind": "part",
+                "partId": "cab-side-r"
+            },
+            "targetB": {
+                "kind": "part",
+                "partId": "profile-chn3zim"
+            },
+            "lineOffsetMm": [
+                11.1,
+                -377.4,
+                34.8
+            ],
+            "labelOffsetMm": [
+                -21.5,
+                0,
+                0
+            ],
+            "showDelta": false,
+            "customPrefix": "",
+            "color": "#e879f9",
+            "visible": false,
+            "groupId": "ag-juarfs4"
+        },
+        {
+            "id": "ann_t-k5cyrvt",
+            "kind": "text",
+            "name": "卫生间底盘宽70cm，深90cm，外R8cm，高约2cm",
+            "anchorMm": [
+                -143.6,
+                55,
+                -1144.5
+            ],
+            "labelPosMm": [
+                -143.6,
+                235,
+                -1144.5
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-o90pkew"
+        },
+        {
+            "id": "ann_m-dg11q3n",
+            "kind": "measure",
+            "name": "沙发到边柜",
+            "targetA": {
+                "kind": "part",
+                "partId": "panel-bu51zzz"
+            },
+            "targetB": {
+                "kind": "part",
+                "partId": "cab-side-r"
+            },
+            "lineOffsetMm": [
+                0,
+                0,
+                0
+            ],
+            "labelOffsetMm": [
+                0.9,
+                0,
+                0
+            ],
+            "showDelta": false,
+            "customPrefix": "",
+            "color": "#e879f9",
+            "visible": true,
+            "groupId": "ag-9icjvov"
+        },
+        {
+            "id": "ann_t-w3yx2rr",
+            "kind": "text",
+            "name": "沙发座高30cm，座深45cm，长1m",
+            "anchorMm": [
+                97,
+                330,
+                1358.3
+            ],
+            "labelPosMm": [
+                97,
+                510,
+                1358.3
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": true,
+            "groupId": "ag-9icjvov"
+        },
+        {
+            "id": "ann_t-1aprcaj",
+            "kind": "text",
+            "name": "桌面高77cm，深度45cm，厚度约2cm",
+            "anchorMm": [
+                -756.8,
+                800,
+                1158.6
+            ],
+            "labelPosMm": [
+                -695.6,
+                1043.1,
+                1103.9
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": true,
+            "groupId": "ag-9icjvov"
+        },
+        {
+            "id": "ann_t-7yhmp4l",
+            "kind": "text",
+            "name": "工作台面高度 71cm",
+            "anchorMm": [
+                -394.8,
+                732,
+                967.9
+            ],
+            "labelPosMm": [
+                -262.1,
+                914.2,
+                884.9
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": true,
+            "groupId": "ag-9icjvov"
+        },
+        {
+            "id": "ann_t-cz33rul",
+            "kind": "text",
+            "name": "2KG 洗烘一体机",
+            "anchorMm": [
+                -810,
+                324.6,
+                -618.6
+            ],
+            "labelPosMm": [
+                -814.4,
+                460.2,
+                -615.7
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-wovk8rt"
+        },
+        {
+            "id": "ann_t-1uyxfij",
+            "kind": "text",
+            "name": "车载冰箱CR65",
+            "anchorMm": [
+                -875,
+                325.8,
+                -79.2
+            ],
+            "labelPosMm": [
+                -875,
+                505.8,
+                -79.2
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-wovk8rt"
+        },
+        {
+            "id": "ann_t-fgrv77h",
+            "kind": "text",
+            "name": "15L热水器",
+            "anchorMm": [
+                -866,
+                367.4,
+                311.8
+            ],
+            "labelPosMm": [
+                -874.2,
+                467.5,
+                311.9
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-wovk8rt"
+        },
+        {
+            "id": "ann_t-opdz1x4",
+            "kind": "text",
+            "name": "净水器即热一体机",
+            "anchorMm": [
+                -678,
+                304.7,
+                839.3
+            ],
+            "labelPosMm": [
+                -678,
+                484.7,
+                839.3
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-wovk8rt"
+        },
+        {
+            "id": "ann_t-1g5lmao",
+            "kind": "text",
+            "name": "微波炉",
+            "anchorMm": [
+                -835,
+                1568.9,
+                -236.2
+            ],
+            "labelPosMm": [
+                -842.8,
+                1693.3,
+                -180.6
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-wovk8rt"
+        },
+        {
+            "id": "ann_t-vh8rufn",
+            "kind": "text",
+            "name": "空调",
+            "anchorMm": [
+                -880,
+                1663.2,
+                1367.4
+            ],
+            "labelPosMm": [
+                -925.5,
+                1541.9,
+                1330.8
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-wovk8rt"
+        },
+        {
+            "id": "ann_m-1ppt3x7",
+            "kind": "measure",
+            "name": "沙发到边柜",
+            "targetA": {
+                "kind": "part",
+                "partId": "seat-double-ee9v0hw"
+            },
+            "targetB": {
+                "kind": "part",
+                "partId": "panel-nfnot5p"
+            },
+            "lineOffsetMm": [
+                3.3,
+                80.9,
+                10.5
+            ],
+            "labelOffsetMm": [
+                10.9,
+                0,
+                0
+            ],
+            "showDelta": false,
+            "customPrefix": "",
+            "color": "#e879f9",
+            "visible": false,
+            "groupId": "ag-o90pkew"
+        },
+        {
+            "id": "ann_t-q4wg96j",
+            "kind": "text",
+            "name": "中控台位置",
+            "anchorMm": [
+                875,
+                1662.6,
+                -1334.6
+            ],
+            "labelPosMm": [
+                713.5,
+                1539.9,
+                -1441.5
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-o90pkew"
+        },
+        {
+            "id": "ann_t-c68y1od",
+            "kind": "text",
+            "name": "柜门",
+            "anchorMm": [
+                -672.7,
+                149.5,
+                1500
+            ],
+            "labelPosMm": [
+                -884.3,
+                229.1,
+                1730.9
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-uycn4hb",
+            "kind": "text",
+            "name": "抽拉工作台",
+            "anchorMm": [
+                -416.1,
+                732,
+                1251.1
+            ],
+            "labelPosMm": [
+                -410.6,
+                903.3,
+                1253.6
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-l6hvvjo",
+            "kind": "text",
+            "name": "抽屉",
+            "anchorMm": [
+                -300,
+                604.7,
+                1125.3
+            ],
+            "labelPosMm": [
+                -243,
+                856.9,
+                1033.5
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-h60sw7z",
+            "kind": "text",
+            "name": "柜门",
+            "anchorMm": [
+                -352.7,
+                171.8,
+                1334.6
+            ],
+            "labelPosMm": [
+                -246.3,
+                334.4,
+                1272.7
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-tc6jegr",
+            "kind": "text",
+            "name": "柜门",
+            "anchorMm": [
+                60.7,
+                412.5,
+                1136.9
+            ],
+            "labelPosMm": [
+                60.7,
+                592.5,
+                1136.9
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-5uflu4z",
+            "kind": "text",
+            "name": "柜门",
+            "anchorMm": [
+                229.4,
+                176.3,
+                1539.2
+            ],
+            "labelPosMm": [
+                72.3,
+                285.7,
+                1699.9
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-b49jhf1",
+            "kind": "text",
+            "name": "柜门",
+            "anchorMm": [
+                669.5,
+                496.4,
+                1533.6
+            ],
+            "labelPosMm": [
+                669.5,
+                676.4,
+                1533.6
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-0s7mfyu",
+            "kind": "text",
+            "name": "抽屉",
+            "anchorMm": [
+                -370,
+                720.1,
+                384
+            ],
+            "labelPosMm": [
+                -370,
+                900.1,
+                384
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-z2uvqhm",
+            "kind": "text",
+            "name": "柜门",
+            "anchorMm": [
+                -275.4,
+                304.7,
+                315.2
+            ],
+            "labelPosMm": [
+                -275.4,
+                484.7,
+                315.2
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-aykswbo",
+            "kind": "text",
+            "name": "抽屉",
+            "anchorMm": [
+                -340,
+                685.8,
+                -28.9
+            ],
+            "labelPosMm": [
+                -340,
+                865.8,
+                -28.9
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-ommkgfe",
+            "kind": "text",
+            "name": "柜门",
+            "anchorMm": [
+                -371.1,
+                1583.7,
+                -691.8
+            ],
+            "labelPosMm": [
+                -348.4,
+                1698,
+                -659.7
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-8hmw2ug"
+        },
+        {
+            "id": "ann_t-zf90n0q",
+            "kind": "text",
+            "name": "后排座椅座高 38-40cm",
+            "anchorMm": [
+                507.8,
+                450,
+                -758.8
+            ],
+            "labelPosMm": [
+                507.8,
+                630,
+                -758.8
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": false,
+            "groupId": "ag-o90pkew"
+        },
+        {
+            "id": "ann_t-4jfykdb",
+            "kind": "text",
+            "name": "铝型材天地柱",
+            "anchorMm": [
+                -845,
+                1201.7,
+                1495.6
+            ],
+            "labelPosMm": [
+                -668,
+                1313.7,
+                1372.6
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": true
+        },
+        {
+            "id": "ann_t-0apqigs",
+            "kind": "text",
+            "name": "折叠横床",
+            "anchorMm": [
+                830.5,
+                1048.2,
+                1500
+            ],
+            "labelPosMm": [
+                700.7,
+                1159.4,
+                1600.7
+            ],
+            "showLeader": true,
+            "fontSize": "md",
+            "color": "#38bdf8",
+            "visible": true
+        }
+    ],
+    "annotationGroups": [
+        {
+            "id": "ag-juarfs4",
+            "name": "（已废弃）车尾沙发横床边柜",
+            "collapsed": true
+        },
+        {
+            "id": "ag-9icjvov",
+            "name": "车尾边柜沙发",
+            "collapsed": true
+        },
+        {
+            "id": "ag-wovk8rt",
+            "name": "左侧电器",
+            "collapsed": true
+        },
+        {
+            "id": "ag-o90pkew",
+            "name": "车头视角",
+            "collapsed": true
+        },
+        {
+            "id": "ag-8hmw2ug",
+            "name": "柜门和抽屉",
+            "collapsed": true
+        }
+    ],
+    "profilePivots": [
+        {
+            "id": "pivot-tj7k96u",
+            "name": "截面旋转加工件 #1",
+            "partId": "profile-sturld5",
+            "anchor": "center",
+            "designAngle": 0
+        }
+    ],
+    "annotationFontSize": 18
 }

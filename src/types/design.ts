@@ -171,6 +171,10 @@ export type AnnotationDragTarget = 'line' | 'label' | 'anchor';
 
 export type AnnotationFontSize = 'sm' | 'md' | 'lg';
 
+export const DEFAULT_ANNOTATION_FONT_SIZE = 12;
+export const MIN_ANNOTATION_FONT_SIZE = 8;
+export const MAX_ANNOTATION_FONT_SIZE = 28;
+
 export type ScreenshotAction = 'download' | 'clipboard';
 
 export type DesignTool =
@@ -363,7 +367,8 @@ export interface TextAnnotation {
   /** 3D position of the text label badge (mm) */
   labelPosMm: Vec3;
   showLeader: boolean;
-  fontSize: AnnotationFontSize;
+  /** @deprecated Global `ProjectData.annotationFontSize` now controls all annotation label sizes uniformly */
+  fontSize?: AnnotationFontSize;
   color: string;
   visible: boolean;
 }
@@ -381,6 +386,8 @@ export interface ProjectData {
   fasteners: FastenerAnnotation[];
   annotationGroups?: AnnotationGroup[];
   annotations?: Annotation[];
+  /** Global annotation label font size in px (applies uniformly to all annotations in annotate mode) */
+  annotationFontSize?: number;
 }
 
 export const SEAT_CUSHION_THICKNESS_MM = 110;

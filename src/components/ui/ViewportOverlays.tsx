@@ -3,8 +3,10 @@ import {
   Camera,
   Copy,
   Magnet,
+  Minus,
   MousePointer2,
   Move,
+  Plus,
   RotateCw,
   RotateCcw,
   Ruler,
@@ -13,11 +15,14 @@ import {
 } from 'lucide-react';
 import { useDesignStore } from '../../store/useDesignStore';
 import {
+  MAX_ANNOTATION_FONT_SIZE,
+  MIN_ANNOTATION_FONT_SIZE,
   Part,
   ProfileSection,
   VAN_FACE_LABELS,
   VanFaceKey,
 } from '../../types/design';
+import { normalizeAnnotationFontSize } from '../../engine/annotations';
 import {
   computeShortestDistanceMm,
   getMeasureTargetName,
@@ -50,6 +55,9 @@ export const ViewportOverlays: React.FC = () => {
   const toast = useDesignStore((s) => s.toast);
   const parts = useDesignStore((s) => s.project.parts);
   const van = useDesignStore((s) => s.project.van);
+  const annotationFontSize = normalizeAnnotationFontSize(
+    useDesignStore((s) => s.project.annotationFontSize)
+  );
 
   const setActiveTool = useDesignStore((s) => s.setActiveTool);
   const addCabinetDoorOnPanel = useDesignStore((s) => s.addCabinetDoorOnPanel);
@@ -66,6 +74,7 @@ export const ViewportOverlays: React.FC = () => {
   const selectAnnotateMeasureTarget = useDesignStore(
     (s) => s.selectAnnotateMeasureTarget
   );
+  const setAnnotationFontSize = useDesignStore((s) => s.setAnnotationFontSize);
   const requestScreenshot = useDesignStore((s) => s.requestScreenshot);
 
   const pendingPartName = parts.find((p) => p.id === pendingFirstPartId)?.name;
@@ -220,6 +229,34 @@ export const ViewportOverlays: React.FC = () => {
               >
                 <Type className="w-3 h-3" />
                 文本标注
+              </button>
+            </div>
+
+            <span className="text-slate-700">|</span>
+
+            <div
+              className="flex items-center gap-1"
+              title="统一调整所有标注文字大小"
+            >
+              <span className="text-[11px] text-slate-400">字号</span>
+              <button
+                onClick={() => setAnnotationFontSize(annotationFontSize - 1)}
+                disabled={annotationFontSize <= MIN_ANNOTATION_FONT_SIZE}
+                className="p-1 rounded bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700 text-slate-200 transition"
+                title="减小标注文字大小"
+              >
+                <Minus className="w-3 h-3" />
+              </button>
+              <span className="min-w-[34px] text-center font-mono text-[11px] text-fuchsia-200">
+                {annotationFontSize}px
+              </span>
+              <button
+                onClick={() => setAnnotationFontSize(annotationFontSize + 1)}
+                disabled={annotationFontSize >= MAX_ANNOTATION_FONT_SIZE}
+                className="p-1 rounded bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700 text-slate-200 transition"
+                title="增大标注文字大小"
+              >
+                <Plus className="w-3 h-3" />
               </button>
             </div>
 

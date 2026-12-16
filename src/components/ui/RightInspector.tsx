@@ -16,8 +16,10 @@ import {
 } from 'lucide-react';
 import { useDesignStore } from '../../store/useDesignStore';
 import {
-  AnnotationFontSize,
   AxisKey,
+  DEFAULT_ANNOTATION_FONT_SIZE,
+  MAX_ANNOTATION_FONT_SIZE,
+  MIN_ANNOTATION_FONT_SIZE,
   Part,
   PROFILE_PIVOT_ANCHOR_LABELS,
   ProfilePivotAnchor,
@@ -35,6 +37,7 @@ import {
 } from '../../engine/kinematics';
 import {
   ANNOTATION_COLOR_PRESETS,
+  normalizeAnnotationFontSize,
   resolveMeasureAnnotation,
   round1Vec3,
 } from '../../engine/annotations';
@@ -139,6 +142,7 @@ export const RightInspector: React.FC = () => {
   const updateAnnotation = useDesignStore((s) => s.updateAnnotation);
   const deleteAnnotation = useDesignStore((s) => s.deleteAnnotation);
   const setAnnotationGroup = useDesignStore((s) => s.setAnnotationGroup);
+  const setAnnotationFontSize = useDesignStore((s) => s.setAnnotationFontSize);
   const requestScreenshot = useDesignStore((s) => s.requestScreenshot);
 
   const updatePart = useDesignStore((s) => s.updatePart);
@@ -194,6 +198,9 @@ export const RightInspector: React.FC = () => {
     const selectedAnn = (project.annotations ?? []).find(
       (a) => a.id === selectedAnnotationId
     );
+    const annotationFontSize = normalizeAnnotationFontSize(
+      project.annotationFontSize
+    );
 
     if (!selectedAnn) {
       return (
@@ -207,6 +214,72 @@ export const RightInspector: React.FC = () => {
             <p>在左侧列表或 3D 视口中点击任意标注即可编辑其内容、颜色及线条/标签位置。</p>
             <p className="text-[11px] text-slate-500">
               所有标注仅在标注模式下显示，不会干扰搭建与装配视图。
+            </p>
+          </div>
+
+          {/* Global Annotation Font Size */}
+          <div className="space-y-2 pt-2 border-t border-slate-800">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                标注文字大小（全局统一）
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-mono text-fuchsia-300">
+                  {annotationFontSize}px
+                </span>
+                {annotationFontSize !== DEFAULT_ANNOTATION_FONT_SIZE && (
+                  <button
+                    onClick={() =>
+                      setAnnotationFontSize(DEFAULT_ANNOTATION_FONT_SIZE)
+                    }
+                    className="text-[10px] text-slate-400 hover:text-fuchsia-300 flex items-center gap-0.5"
+                    title="恢复默认字号"
+                  >
+                    <RotateCcw className="w-2.5 h-2.5" />
+                    默认
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <input
+              type="range"
+              min={MIN_ANNOTATION_FONT_SIZE}
+              max={MAX_ANNOTATION_FONT_SIZE}
+              step={1}
+              value={annotationFontSize}
+              onPointerDown={() => commitHistorySnapshot()}
+              onTouchStart={() => commitHistorySnapshot()}
+              onChange={(e) =>
+                setAnnotationFontSize(Number(e.target.value), false)
+              }
+              className="w-full accent-fuchsia-500 cursor-pointer"
+            />
+
+            <div className="grid grid-cols-4 gap-1">
+              {(
+                [
+                  [10, '小'],
+                  [12, '中'],
+                  [16, '大'],
+                  [20, '特大'],
+                ] as Array<[number, string]>
+              ).map(([sz, lbl]) => (
+                <button
+                  key={sz}
+                  onClick={() => setAnnotationFontSize(sz)}
+                  className={`py-1 rounded text-[11px] border transition ${
+                    annotationFontSize === sz
+                      ? 'bg-fuchsia-600/25 border-fuchsia-400 text-fuchsia-100'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-slate-500 leading-relaxed">
+              统一调整所有测量标注与文本标注的文字大小，导出截图同步生效。
             </p>
           </div>
 
@@ -506,32 +579,6 @@ export const RightInspector: React.FC = () => {
         {/* Text-specific Controls */}
         {selectedAnn.kind === 'text' && (
           <>
-            <div>
-              <span className="text-[10px] text-slate-400">字体大小</span>
-              <div className="mt-1 grid grid-cols-3 gap-1">
-                {(
-                  [
-                    ['sm', '小'],
-                    ['md', '中'],
-                    ['lg', '大'],
-                  ] as Array<[AnnotationFontSize, string]>
-                ).map(([sz, lbl]) => (
-                  <button
-                    key={sz}
-                    onClick={() =>
-                      updateAnnotation(selectedAnn.id, { fontSize: sz })
-                    }
-                    className={`py-1 rounded text-xs border transition ${selectedAnn.fontSize === sz
-                        ? 'bg-sky-600/25 border-sky-400 text-sky-100'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-                      }`}
-                  >
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
