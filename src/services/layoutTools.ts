@@ -184,6 +184,15 @@ export const LAYOUT_TOOLS: RealtimeToolDefinition[] = [
           enum: ['expanded', 'folded'],
           description: '仅卫生间有效：expanded 展开浴帘，folded 折叠浴帘',
         },
+        profileSealedFaces: {
+          type: 'array',
+          items: {
+            type: 'string',
+            enum: ['posY', 'negY', 'posZ', 'negZ'],
+          },
+          description:
+            '仅铝型材有效：需要封槽的局部面列表（posY/negY/posZ/negZ），如 1 个面为 N1，2 个面为 N2，空数组为四面开槽',
+        },
       },
     },
   },
@@ -349,6 +358,7 @@ export function executeLayoutTool(
               visible: p.visible,
               groupId: p.groupId ?? null,
               profileSection: p.profileSection,
+              profileSealedFaces: p.profileSealedFaces,
               seatConfig: p.seatConfig,
               bathroomConfig: p.bathroomConfig,
             })),
@@ -509,6 +519,16 @@ export function executeLayoutTool(
             rawArgs.bathroomCurtainState === 'folded')
         ) {
           patch.bathroomConfig = { curtainState: rawArgs.bathroomCurtainState };
+        }
+        if (target.type === 'profile' && Array.isArray(rawArgs.profileSealedFaces)) {
+          const validFaces = ['posY', 'negY', 'posZ', 'negZ'] as const;
+          patch.profileSealedFaces = Array.from(
+            new Set(
+              rawArgs.profileSealedFaces.filter((f): f is (typeof validFaces)[number] =>
+                (validFaces as readonly string[]).includes(String(f))
+              )
+            )
+          );
         }
         if (Object.keys(patch).length > 0) {
           store.updatePart(target.id, patch, true, false);
