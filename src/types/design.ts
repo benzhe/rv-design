@@ -161,6 +161,23 @@ export interface PartGroup {
 
 export type ProfileSection = '2020' | '3030' | '3060' | '4040';
 
+export type ProfileSlotFace = 'posY' | 'negY' | 'posZ' | 'negZ';
+
+export const PROFILE_SLOT_FACES: readonly ProfileSlotFace[] = [
+  'posY',
+  'negY',
+  'posZ',
+  'negZ',
+];
+
+export function formatProfileSpecLabel(
+  section: ProfileSection = '3030',
+  sealedFaces?: ProfileSlotFace[]
+): string {
+  const count = sealedFaces ? new Set(sealedFaces).size : 0;
+  return count > 0 ? `${section}N${count}` : section;
+}
+
 export type AxisKey = 'x' | 'y' | 'z';
 
 export type AppMode = 'design' | 'assembly' | 'annotate';
@@ -210,6 +227,8 @@ export interface Part {
   size: Vec3;
   /** Aluminum profile cross-section spec (only for type === 'profile') */
   profileSection?: ProfileSection;
+  /** Sealed (closed) T-slot faces on an aluminum profile (only for type === 'profile', e.g. 2020N1 / 3030N2) */
+  profileSealedFaces?: ProfileSlotFace[];
   /** Seat parametric config (only for type === 'seat-single' | 'seat-double') */
   seatConfig?: SeatConfig;
   /** Embedded slide rail config (only for type === 'slide-rail') */
