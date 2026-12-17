@@ -31,6 +31,7 @@ import {
   Type,
 } from 'lucide-react';
 import { useDesignStore } from '../../store/useDesignStore';
+import { formatProfileSpecLabel } from '../../types/design';
 import { buildKinematicGraph } from '../../engine/kinematics';
 import { resolveMeasureAnnotation } from '../../engine/annotations';
 import { Annotation, Part } from '../../types/design';
@@ -173,6 +174,19 @@ export const LeftSidebar: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {p.type === 'profile' &&
+            p.profileSealedFaces &&
+            p.profileSealedFaces.length > 0 && (
+              <span
+                className="text-[9px] px-1 rounded bg-sky-500/20 text-sky-300 font-mono"
+                title={`封槽规格：${formatProfileSpecLabel(
+                  p.profileSection,
+                  p.profileSealedFaces
+                )}`}
+              >
+                N{new Set(p.profileSealedFaces).size}
+              </span>
+            )}
           {p.seatConfig?.foldedFlat && (
             <span
               className="text-[9px] px-1 rounded bg-indigo-500/25 text-indigo-200"
