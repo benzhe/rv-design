@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import * as THREE from 'three';
 import {
   Anchor,
   Camera,
@@ -18,12 +19,14 @@ import { useDesignStore } from '../../store/useDesignStore';
 import {
   AxisKey,
   DEFAULT_ANNOTATION_FONT_SIZE,
+  formatProfileSpecLabel,
   MAX_ANNOTATION_FONT_SIZE,
   MIN_ANNOTATION_FONT_SIZE,
   Part,
   PROFILE_PIVOT_ANCHOR_LABELS,
   ProfilePivotAnchor,
   ProfileSection,
+  ProfileSlotFace,
   Vec3,
 } from '../../types/design';
 import {
@@ -42,6 +45,36 @@ import {
   round1Vec3,
 } from '../../engine/annotations';
 import { getMeasureTargetName } from '../../engine/measure';
+
+const PROFILE_FACE_META: ReadonlyArray<{
+  face: ProfileSlotFace;
+  localLabel: string;
+  normal: [number, number, number];
+}> = [
+  { face: 'posY', localLabel: '+Y 面', normal: [0, 1, 0] },
+  { face: 'negY', localLabel: '-Y 面', normal: [0, -1, 0] },
+  { face: 'posZ', localLabel: '+Z 面', normal: [0, 0, 1] },
+  { face: 'negZ', localLabel: '-Z 面', normal: [0, 0, -1] },
+];
+
+function getProfileFaceWorldDirLabel(
+  rotationDeg: Vec3,
+  normal: [number, number, number]
+): string {
+  const euler = new THREE.Euler(
+    THREE.MathUtils.degToRad(rotationDeg[0]),
+    THREE.MathUtils.degToRad(rotationDeg[1]),
+    THREE.MathUtils.degToRad(rotationDeg[2]),
+    'XYZ'
+  );
+  const v = new THREE.Vector3(...normal).applyEuler(euler);
+  const ax = Math.abs(v.x);
+  const ay = Math.abs(v.y);
+  const az = Math.abs(v.z);
+  if (ay >= ax && ay >= az) return v.y >= 0 ? '朝上' : '朝下';
+  if (ax >= ay && ax >= az) return v.x >= 0 ? '朝右' : '朝左';
+  return v.z >= 0 ? '朝后' : '朝前';
+}
 
 const COLOR_PRESETS: { hex: string; label: string }[] = [
   { hex: '#d6a976', label: '浅橡木' },
@@ -1439,6 +1472,129 @@ export const RightInspector: React.FC = () => {
                   })
                 }
               />
+
+              {/* Sealed T-slot faces control (2020N1 / 3030N2 / N3 / N4) */}
+              {(() => {
+                const sec = selectedPart.profileSection ?? '3030';
+                const sealedSet = new Set<ProfileSlotFace>(
+                  selectedPart.profileSealedFaces ?? []
+                );
+                const specLabel = formatProfileSpecLabel(
+                  sec,
+                  selectedPart.profileSealedFaces
+                );
+                const isN2Opposite =
+                  sealedSet.size === 2 &&
+                  ((sealedSet.has('posY') && sealedSet.has('negY')) ||
+                    (sealedSet.has('posZ') && sealedSet.has('negZ')));
+                const specSuffix =
+                  sealedSet.size === 0
+                    ? '标准四面开槽'
+                    : sealedSet.size === 2
+                      ? isN2Opposite
+                        ? '对面封槽'
+                        : '邻面封槽'
+                      : sealedSet.size === 4
+                        ? '四面全封'
+                        : `${sealedSet.size} 面封槽`;
+
+                const toggleFace = (face: ProfileSlotFace) => {
+                  const next = new Set(sealedSet);
+                  if (next.has(face)) next.delete(face);
+                  else next.add(face);
+                  updatePart(selectedPart.id, {
+                    profileSealedFaces: Array.from(next),
+                  });
+                };
+
+                const presets: Array<{ label: string; faces: ProfileSlotFace[] }> = [
+                  { label: '全开', faces: [] },
+                  { label: 'N1', faces: ['posY'] },
+                  { label: 'N2邻', faces: ['posY', 'posZ'] },
+                  { label: 'N2对', faces: ['posY', 'negY'] },
+                  { label: 'N3', faces: ['posY', 'negY', 'posZ'] },
+                  { label: '全封', faces: ['posY', 'negY', 'posZ', 'negZ'] },
+                ];
+
+                return (
+                  <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-2 space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-300 font-medium">封槽设置</span>
+                      <span className="font-mono text-sky-300">
+                        {specLabel}
+                        <span className="text-[10px] text-slate-400 font-sans ml-1">
+                          ({specSuffix})
+                        </span>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {PROFILE_FACE_META.map(({ face, localLabel, normal }) => {
+                        const isSealed = sealedSet.has(face);
+                        const worldDir = getProfileFaceWorldDirLabel(
+                          selectedPart.rotation,
+                          normal
+                        );
+                        return (
+                          <button
+                            key={face}
+                            type="button"
+                            disabled={isAssembly}
+                            onClick={() => toggleFace(face)}
+                            className={`flex items-center justify-between px-2 py-1 rounded text-[11px] border transition disabled:opacity-50 ${
+                              isSealed
+                                ? 'bg-sky-600/25 border-sky-400 text-sky-100 font-medium'
+                                : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                            }`}
+                            title={`点击切换 ${localLabel}（当前${worldDir}）为封槽或开槽`}
+                          >
+                            <span className="font-mono">
+                              {localLabel}
+                              <span className="text-[10px] text-slate-400 font-sans ml-1">
+                                {worldDir}
+                              </span>
+                            </span>
+                            <span
+                              className={`text-[10px] ${
+                                isSealed ? 'text-sky-300' : 'text-slate-500'
+                              }`}
+                            >
+                              {isSealed ? '封槽' : '开槽'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-6 gap-1">
+                      {presets.map((preset) => {
+                        const isMatch =
+                          preset.faces.length === sealedSet.size &&
+                          preset.faces.every((f) => sealedSet.has(f));
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            disabled={isAssembly}
+                            onClick={() =>
+                              updatePart(selectedPart.id, {
+                                profileSealedFaces: preset.faces,
+                              })
+                            }
+                            className={`py-0.5 rounded text-[10px] font-mono border transition disabled:opacity-50 ${
+                              isMatch
+                                ? 'bg-sky-600/30 border-sky-400 text-sky-200'
+                                : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
               {!isAssembly && (
                 <div>
                   <span className="text-[10px] text-slate-400 block mb-1">
