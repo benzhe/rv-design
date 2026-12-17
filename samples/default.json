@@ -1451,13 +1451,13 @@
       "type": "profile",
       "profileSection": "3030",
       "size": [
-        750,
+        720,
         30,
         30
       ],
       "position": [
         -460,
-        405,
+        390,
         1470
       ],
       "rotation": [
@@ -1475,13 +1475,13 @@
       "type": "profile",
       "profileSection": "3030",
       "size": [
-        750,
+        720,
         30,
         30
       ],
       "position": [
         -460,
-        405,
+        390,
         530
       ],
       "rotation": [
@@ -1499,12 +1499,12 @@
       "type": "profile",
       "profileSection": "3030",
       "size": [
-        400,
+        450,
         30,
         30
       ],
       "position": [
-        -675,
+        -650,
         765,
         1470
       ],
@@ -1523,12 +1523,12 @@
       "type": "profile",
       "profileSection": "3030",
       "size": [
-        400,
+        449,
         30,
         30
       ],
       "position": [
-        -675,
+        -650.5,
         765,
         530
       ],
@@ -2985,7 +2985,8 @@
         0
       ],
       "color": "#cbd5e1",
-      "visible": true
+      "visible": true,
+      "groupId": "grp-e6e27at"
     },
     {
       "id": "profile-0iw7a5u",
@@ -3011,7 +3012,8 @@
       "visible": true,
       "profileSealedFaces": [
         "posY"
-      ]
+      ],
+      "groupId": "grp-e6e27at"
     }
   ],
   "hinges": [
@@ -3578,16 +3580,16 @@
     {
       "id": "ann_t-1aprcaj",
       "kind": "text",
-      "name": "桌面高77cm，深度45cm，厚度约2cm",
+      "name": "桌面高77cm，深度45cm，厚度2cm",
       "anchorMm": [
         -674.6,
         797.8,
         1151.9
       ],
       "labelPosMm": [
-        -695.6,
-        1043.1,
-        1103.9
+        -694.5,
+        1019,
+        1109.8
       ],
       "showLeader": true,
       "fontSize": "md",
@@ -4033,14 +4035,15 @@
         1495.6
       ],
       "labelPosMm": [
-        -1040.9,
-        1373.2,
-        1474.7
+        -1096.4,
+        1459.3,
+        1482.9
       ],
       "showLeader": true,
       "fontSize": "md",
       "color": "#38bdf8",
-      "visible": true
+      "visible": true,
+      "groupId": "ag-9icjvov"
     },
     {
       "id": "ann_t-0apqigs",
@@ -4059,12 +4062,13 @@
       "showLeader": true,
       "fontSize": "md",
       "color": "#38bdf8",
-      "visible": true
+      "visible": true,
+      "groupId": "ag-9icjvov"
     },
     {
       "id": "ann_t-6qinolm",
       "kind": "text",
-      "name": "桌前铝型材2020N1，槽朝外",
+      "name": "桌前铝型材2020N1，分三段，槽朝外",
       "anchorMm": [
         -425,
         788.3,
@@ -4077,12 +4081,13 @@
       ],
       "showLeader": true,
       "color": "#38bdf8",
-      "visible": true
+      "visible": true,
+      "groupId": "ag-9icjvov"
     },
     {
       "id": "ann_t-47wrwkr",
       "kind": "text",
-      "name": "桌后铝型材2020",
+      "name": "桌后铝型材2020，分三段",
       "anchorMm": [
         -864.9,
         800,
@@ -4095,7 +4100,8 @@
       ],
       "showLeader": true,
       "color": "#38bdf8",
-      "visible": true
+      "visible": true,
+      "groupId": "ag-9icjvov"
     }
   ],
   "annotationGroups": [
