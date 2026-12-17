@@ -1268,8 +1268,9 @@ export const PartMesh: React.FC<PartMeshProps> = ({
               opacity={edgeOpacity}
             />
           </mesh>
-          {/* Longitudinal T-slot grooves (double slots on 60mm wide faces of 3060, single on 20/30/40mm faces) */}
+          {/* Longitudinal T-slot grooves (double slots on 60mm wide faces of 3060, single on 20/30/40mm faces; omitted on sealed faces) */}
           {(() => {
+            const sealed = new Set(part.profileSealedFaces ?? []);
             const isWideZ = sz >= sy * 1.5;
             const isWideY = sy >= sz * 1.5;
             const grooveW = Math.min(sy, sz) * 0.26;
@@ -1278,23 +1279,39 @@ export const PartMesh: React.FC<PartMeshProps> = ({
             // +Y and -Y faces
             if (isWideZ) {
               for (const zOff of [-sz * 0.25, sz * 0.25]) {
-                grooves.push([0, sy / 2 + 0.0005, zOff, sx * 0.998, 0.001, grooveW]);
-                grooves.push([0, -sy / 2 - 0.0005, zOff, sx * 0.998, 0.001, grooveW]);
+                if (!sealed.has('posY')) {
+                  grooves.push([0, sy / 2 + 0.0005, zOff, sx * 0.998, 0.001, grooveW]);
+                }
+                if (!sealed.has('negY')) {
+                  grooves.push([0, -sy / 2 - 0.0005, zOff, sx * 0.998, 0.001, grooveW]);
+                }
               }
             } else {
-              grooves.push([0, sy / 2 + 0.0005, 0, sx * 0.998, 0.001, grooveW]);
-              grooves.push([0, -sy / 2 - 0.0005, 0, sx * 0.998, 0.001, grooveW]);
+              if (!sealed.has('posY')) {
+                grooves.push([0, sy / 2 + 0.0005, 0, sx * 0.998, 0.001, grooveW]);
+              }
+              if (!sealed.has('negY')) {
+                grooves.push([0, -sy / 2 - 0.0005, 0, sx * 0.998, 0.001, grooveW]);
+              }
             }
 
             // +Z and -Z faces
             if (isWideY) {
               for (const yOff of [-sy * 0.25, sy * 0.25]) {
-                grooves.push([0, yOff, sz / 2 + 0.0005, sx * 0.998, grooveW, 0.001]);
-                grooves.push([0, yOff, -sz / 2 - 0.0005, sx * 0.998, grooveW, 0.001]);
+                if (!sealed.has('posZ')) {
+                  grooves.push([0, yOff, sz / 2 + 0.0005, sx * 0.998, grooveW, 0.001]);
+                }
+                if (!sealed.has('negZ')) {
+                  grooves.push([0, yOff, -sz / 2 - 0.0005, sx * 0.998, grooveW, 0.001]);
+                }
               }
             } else {
-              grooves.push([0, 0, sz / 2 + 0.0005, sx * 0.998, grooveW, 0.001]);
-              grooves.push([0, 0, -sz / 2 - 0.0005, sx * 0.998, grooveW, 0.001]);
+              if (!sealed.has('posZ')) {
+                grooves.push([0, 0, sz / 2 + 0.0005, sx * 0.998, grooveW, 0.001]);
+              }
+              if (!sealed.has('negZ')) {
+                grooves.push([0, 0, -sz / 2 - 0.0005, sx * 0.998, grooveW, 0.001]);
+              }
             }
 
             return grooves.map((g, idx) => (
