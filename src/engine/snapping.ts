@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { Part, VanBounds, Vec3 } from '../types/design';
+import {
+  Part,
+  PROFILE_SECTION_SIZE,
+  ProfileSection,
+  VanBounds,
+  Vec3,
+} from '../types/design';
 import { degToRad, getPartDesignMatrixMm, radToDeg } from './kinematics';
 
 export interface SnapGuide {
@@ -374,16 +380,53 @@ function roundStep(v: number, step: number): number {
 }
 
 /**
+ * Computes the half-extent (mm) of a newly drawn profile (with cross-section `newProfileSection`)
+ * oriented along `outNormalWorld`, projected onto `profileAxisWorld` (the host profile's length axis).
+ * Used so that a perpendicular profile starting on a host profile's side face end has its
+ * side face flush with the host profile's end cross-section.
+ */
+function getNewProfileHalfExtentAlongAxisMm(
+  outNormalWorld: THREE.Vector3,
+  profileAxisWorld: THREE.Vector3,
+  newProfileSection: ProfileSection = '3030'
+): number {
+  const [secY, secZ] = PROFILE_SECTION_SIZE[newProfileSection];
+  const hy = secY / 2;
+  const hz = secZ / 2;
+  if (Math.abs(hy - hz) < 1e-4) return hy;
+
+  const { rotation } = computeProfileTransformFromPoints(
+    [0, 0, 0],
+    [outNormalWorld.x * 100, outNormalWorld.y * 100, outNormalWorld.z * 100]
+  );
+  const euler = new THREE.Euler(
+    degToRad(rotation[0]),
+    degToRad(rotation[1]),
+    degToRad(rotation[2]),
+    'XYZ'
+  );
+  const rotMat = new THREE.Matrix4().makeRotationFromEuler(euler);
+  const qY = new THREE.Vector3(0, 1, 0).applyMatrix4(rotMat).normalize();
+  const qZ = new THREE.Vector3(0, 0, 1).applyMatrix4(rotMat).normalize();
+  return (
+    Math.abs(qY.dot(profileAxisWorld)) * hy +
+    Math.abs(qZ.dot(profileAxisWorld)) * hz
+  );
+}
+
+/**
  * Raycasts against all visible aluminum profiles' exact OBBs in local space.
  * - Hitting an end face snaps to that end face's cross-section center ('截面中心').
- * - Hitting any of the 4 longitudinal side faces snaps onto that side face's T-slot centerline ('型材侧面'),
- *   with key-point / grid snapping along the profile's length.
+ * - Hitting any of the 4 longitudinal side faces near either end snaps to the side-face end
+ *   flush-aligned with the profile's cross-section ('型材侧面端点（对齐截面）').
+ * - Otherwise snaps onto that side face's T-slot centerline ('型材侧面').
  */
 function findProfileSurfaceSnapMm(
   rayMm: THREE.Ray,
   parts: Part[],
   gridSnapMm: number,
-  excludeNearPoint?: THREE.Vector3
+  excludeNearPoint?: THREE.Vector3,
+  newProfileSection: ProfileSection = '3030'
 ): PointSnapResult | null {
   let bestCamDist = Infinity;
   let bestResult: PointSnapResult | null = null;
@@ -422,27 +465,61 @@ function findProfileSurfaceSnapMm(
       snapKind = 'endpoint';
       snapLabel = '截面中心';
     } else {
-      // Side face hit -> snap onto T-slot centerline of that side face
-      const step = gridSnapMm > 0 ? gridSnapMm : 10;
-      let sx = roundStep(localHit.x, step);
+      // Side face hit -> determine which side face (±Y or ±Z) and its outward normal
+      const rotMat = new THREE.Matrix4().extractRotation(mat);
+      const profileAxisWorld = new THREE.Vector3(1, 0, 0)
+        .applyMatrix4(rotMat)
+        .normalize();
+      const localNormal =
+        distY <= distZ
+          ? new THREE.Vector3(0, localHit.y >= 0 ? 1 : -1, 0)
+          : new THREE.Vector3(0, 0, localHit.z >= 0 ? 1 : -1);
+      const outNormalWorld = localNormal
+        .clone()
+        .applyMatrix4(rotMat)
+        .normalize();
 
-      // Snap to key positions along the profile length if close (ends, center, end-flush offsets for both hy & hz)
-      const keyXs = [-hx, -hx + hy, -hx + hz, 0, hx - hz, hx - hy, hx];
-      for (const kx of keyXs) {
-        if (Math.abs(localHit.x - kx) <= 18) {
-          sx = kx;
-          break;
-        }
+      const flushHalf = getNewProfileHalfExtentAlongAxisMm(
+        outNormalWorld,
+        profileAxisWorld,
+        newProfileSection
+      );
+      const endFlushNegX = Math.min(0, -hx + flushHalf);
+      const endFlushPosX = Math.max(0, hx - flushHalf);
+      const endZoneMargin = Math.max(24, flushHalf * 1.6);
+
+      let sx: number;
+      if (
+        Math.abs(localHit.x - -hx) <= endZoneMargin ||
+        Math.abs(localHit.x - endFlushNegX) <= 18
+      ) {
+        sx = endFlushNegX;
+        snapKind = 'endpoint';
+        snapLabel = '型材侧面端点（对齐截面）';
+      } else if (
+        Math.abs(localHit.x - hx) <= endZoneMargin ||
+        Math.abs(localHit.x - endFlushPosX) <= 18
+      ) {
+        sx = endFlushPosX;
+        snapKind = 'endpoint';
+        snapLabel = '型材侧面端点（对齐截面）';
+      } else if (Math.abs(localHit.x) <= 18) {
+        sx = 0;
+        snapKind = 'face';
+        snapLabel = '型材侧面中点';
+      } else {
+        const step = gridSnapMm > 0 ? gridSnapMm : 10;
+        sx = roundStep(localHit.x, step);
+        sx = Math.max(-hx, Math.min(hx, sx));
+        snapKind = 'face';
+        snapLabel = '型材侧面';
       }
-      sx = Math.max(-hx, Math.min(hx, sx));
 
       if (distY <= distZ) {
         localSnap.set(sx, localHit.y >= 0 ? hy : -hy, 0);
       } else {
         localSnap.set(sx, 0, localHit.z >= 0 ? hz : -hz);
       }
-      snapKind = 'face';
-      snapLabel = '型材侧面';
     }
 
     const worldSnap = localSnap.clone().applyMatrix4(mat);
@@ -472,7 +549,8 @@ function findProfileSurfaceSnapMm(
 
 /**
  * Resolves a 3D start point (mm) from a camera ray (in mm) with snapping to
- * existing profile cross-section centers, profile side faces, panel corners, or floor grid.
+ * existing profile cross-section centers, profile side faces (including flush side-face ends),
+ * panel corners, or floor grid.
  */
 export function resolveProfileStartPointMm(
   rayMm: THREE.Ray,
@@ -482,12 +560,31 @@ export function resolveProfileStartPointMm(
     gridSnapMm: number;
     anchorThresholdMm?: number;
     van?: VanBounds;
+    newProfileSection?: ProfileSection;
   }
 ): PointSnapResult | null {
-  const { enablePartSnap, gridSnapMm, anchorThresholdMm = 32, van } = options;
+  const {
+    enablePartSnap,
+    gridSnapMm,
+    anchorThresholdMm = 32,
+    van,
+    newProfileSection = '3030',
+  } = options;
 
   if (enablePartSnap) {
-    // 1. Direct 3D anchor snap (profile cross-section centers, panel corners)
+    // 1. Direct ray hit on an aluminum profile's end face (截面中心) or side face (including flush side-face ends)
+    const surfSnap = findProfileSurfaceSnapMm(
+      rayMm,
+      parts,
+      gridSnapMm,
+      undefined,
+      newProfileSection
+    );
+    if (surfSnap) {
+      return surfSnap;
+    }
+
+    // 2. Fallback 3D anchor snap (profile cross-section centers, panel corners) when cursor is slightly off-surface
     const anchors = collectPartAnchorPointsMm(parts);
     let bestAnchor: AnchorPoint | null = null;
     let bestScore = Infinity;
@@ -515,12 +612,6 @@ export function resolveProfileStartPointMm(
         snapKind: bestAnchor.kind,
         snapLabel: bestAnchor.label,
       };
-    }
-
-    // 2. Direct ray hit on an aluminum profile's side face (or end-face cross-section center)
-    const surfSnap = findProfileSurfaceSnapMm(rayMm, parts, gridSnapMm);
-    if (surfSnap) {
-      return surfSnap;
     }
   }
 
@@ -590,6 +681,7 @@ export function resolveProfileEndPointMm(
     van?: VanBounds;
     /** When set (e.g. Alt key = 2mm), rounds the length delta directly to this step */
     fineLengthStepMm?: number;
+    newProfileSection?: ProfileSection;
   }
 ): PointSnapResult {
   const {
@@ -599,6 +691,7 @@ export function resolveProfileEndPointMm(
     faceSnapThresholdMm = 28,
     van,
     fineLengthStepMm,
+    newProfileSection = '3030',
   } = options;
 
   const p0 = new THREE.Vector3(...startPointMm);
@@ -645,7 +738,13 @@ export function resolveProfileEndPointMm(
     }
 
     // 2. Direct ray hit on an aluminum profile's side face
-    const surfSnap = findProfileSurfaceSnapMm(rayMm, parts, gridSnapMm, p0);
+    const surfSnap = findProfileSurfaceSnapMm(
+      rayMm,
+      parts,
+      gridSnapMm,
+      p0,
+      newProfileSection
+    );
     if (surfSnap) {
       const pt = [...surfSnap.pointMm] as Vec3;
       // If almost aligned along a cardinal axis from startPointMm, snap perpendicular coords cleanly

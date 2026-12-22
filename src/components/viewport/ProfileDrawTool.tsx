@@ -64,20 +64,25 @@ export const ProfileDrawTool: React.FC = () => {
       const rayMm = makeRayMm(clientX, clientY);
       const state = useDesignStore.getState();
       const startPt = state.profileDrawStartMm;
+      const activeZoneParts = state.project.parts.filter(
+        (p) => (p.zoneId ?? null) === state.activeZoneId
+      );
 
       let res: PointSnapResult | null;
       if (!startPt) {
-        res = resolveProfileStartPointMm(rayMm, state.project.parts, {
+        res = resolveProfileStartPointMm(rayMm, activeZoneParts, {
           enablePartSnap: altKey ? false : state.enablePartSnap,
           gridSnapMm: altKey ? 2 : state.snapMm,
-          van: state.project.van,
+          van: state.activeZoneId === null ? state.project.van : undefined,
+          newProfileSection: state.newProfileSection,
         });
       } else {
-        res = resolveProfileEndPointMm(startPt, rayMm, state.project.parts, {
+        res = resolveProfileEndPointMm(startPt, rayMm, activeZoneParts, {
           enablePartSnap: altKey ? false : state.enablePartSnap,
           gridSnapMm: altKey ? 2 : state.snapMm,
-          van: state.project.van,
+          van: state.activeZoneId === null ? state.project.van : undefined,
           fineLengthStepMm: altKey ? 2 : undefined,
+          newProfileSection: state.newProfileSection,
         });
       }
 
@@ -159,7 +164,7 @@ export const ProfileDrawTool: React.FC = () => {
 
   return (
     <group>
-      {/* Start point marker */}
+      {/* Start point marker (semi-transparent sphere) */}
       {profileDrawStartMm && (
         <mesh
           position={[
@@ -170,11 +175,16 @@ export const ProfileDrawTool: React.FC = () => {
           raycast={() => null}
         >
           <sphereGeometry args={[0.02, 16, 16]} />
-          <meshBasicMaterial color="#38bdf8" />
+          <meshBasicMaterial
+            color="#38bdf8"
+            transparent
+            opacity={0.45}
+            depthWrite={false}
+          />
         </mesh>
       )}
 
-      {/* Current hover snap marker + label */}
+      {/* Current hover snap marker + label (semi-transparent sphere) */}
       {hoverSnap && (
         <group
           position={[
@@ -187,6 +197,9 @@ export const ProfileDrawTool: React.FC = () => {
             <sphereGeometry args={[hoverSnap.snapped ? 0.022 : 0.016, 16, 16]} />
             <meshBasicMaterial
               color={hoverSnap.snapped ? '#34d399' : '#38bdf8'}
+              transparent
+              opacity={0.45}
+              depthWrite={false}
             />
           </mesh>
           <Html position={[0, 0.055, 0]} center style={{ pointerEvents: 'none' }}>
