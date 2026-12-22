@@ -6,6 +6,7 @@ import {
   Bath,
   Box,
   Camera,
+  CheckSquare,
   ChevronDown,
   ChevronRight,
   Columns3,
@@ -50,6 +51,7 @@ export const LeftSidebar: React.FC = () => {
   const mode = useDesignStore((s) => s.mode);
   const activeTool = useDesignStore((s) => s.activeTool);
   const selectedPartId = useDesignStore((s) => s.selectedPartId);
+  const selectedPartIds = useDesignStore((s) => s.selectedPartIds);
   const selectedHingeId = useDesignStore((s) => s.selectedHingeId);
   const selectedProfilePivotId = useDesignStore((s) => s.selectedProfilePivotId);
   const activeZoneId = useDesignStore((s) => s.activeZoneId);
@@ -65,6 +67,8 @@ export const LeftSidebar: React.FC = () => {
   const quickCreateLinkedAccessoryPart = useDesignStore(
     (s) => s.quickCreateLinkedAccessoryPart
   );
+  const setSelectedPartIds = useDesignStore((s) => s.setSelectedPartIds);
+  const togglePartSelection = useDesignStore((s) => s.togglePartSelection);
   const addPart = useDesignStore((s) => s.addPart);
   const selectPart = useDesignStore((s) => s.selectPart);
   const handlePartClickInDesign = useDesignStore((s) => s.handlePartClickInDesign);
@@ -87,6 +91,8 @@ export const LeftSidebar: React.FC = () => {
   const [editingZoneId, setEditingZoneId] = useState<string | null>(null);
   const [zoneNameDraft, setZoneNameDraft] = useState('');
   const [quickCreatePartId, setQuickCreatePartId] = useState<string | null>(null);
+  const [multiSelectMode, setMultiSelectMode] = useState(false);
+  const [lastClickedPartId, setLastClickedPartId] = useState<string | null>(null);
   const [dragOverGroupId, setDragOverGroupId] = useState<string | 'ungrouped' | null>(
     null
   );
@@ -142,13 +148,29 @@ export const LeftSidebar: React.FC = () => {
     [project.partLinks]
   );
 
-  const linkedHighlightPartId = selectedPartId
-    ? linkedPartMap.get(selectedPartId) ?? null
-    : null;
+  const selectedPartIdSet = useMemo(() => {
+    const s = new Set(selectedPartIds);
+    if (selectedPartId) s.add(selectedPartId);
+    return s;
+  }, [selectedPartIds, selectedPartId]);
+
+  const linkedHighlightIdSet = useMemo(() => {
+    const s = new Set<string>();
+    for (const id of selectedPartIdSet) {
+      const partner = linkedPartMap.get(id);
+      if (partner) s.add(partner);
+    }
+    return s;
+  }, [selectedPartIdSet, linkedPartMap]);
 
   const zoneParts = useMemo(
     () => project.parts.filter((p) => (p.zoneId ?? null) === activeZoneId),
     [project.parts, activeZoneId]
+  );
+
+  const selectedZoneParts = useMemo(
+    () => zoneParts.filter((p) => selectedPartIdSet.has(p.id)),
+    [zoneParts, selectedPartIdSet]
   );
 
   const zoneHinges = useMemo(
@@ -179,6 +201,19 @@ export const LeftSidebar: React.FC = () => {
     [zoneParts, validGroupIds]
   );
 
+  const orderedZonePartIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const grp of groups) {
+      for (const p of zoneParts) {
+        if (p.groupId === grp.id) ids.push(p.id);
+      }
+    }
+    for (const p of ungroupedParts) ids.push(p.id);
+    return ids;
+  }, [groups, zoneParts, ungroupedParts]);
+
+  const showCheckboxes = multiSelectMode || selectedZoneParts.length > 1;
+
   const commitZoneRename = (zoneId: string) => {
     if (zoneNameDraft.trim()) {
       updateAccessoryZone(zoneId, { name: zoneNameDraft.trim() });
@@ -202,8 +237,8 @@ export const LeftSidebar: React.FC = () => {
   };
 
   const renderPartRow = (p: Part, indented = false) => {
-    const isSelected = selectedPartId === p.id;
-    const isLinkedHighlight = linkedHighlightPartId === p.id;
+    const isSelected = selectedPartIdSet.has(p.id);
+    const isLinkedHighlight = linkedHighlightIdSet.has(p.id);
     const linkedPartnerId = linkedPartMap.get(p.id);
     const linkedPartner = linkedPartnerId
       ? partsById.get(linkedPartnerId)
@@ -224,14 +259,35 @@ export const LeftSidebar: React.FC = () => {
             e.dataTransfer.setData('text/plain', p.id);
             e.dataTransfer.effectAllowed = 'move';
           }}
-          onClick={() => {
+          onClick={(e) => {
             if (mode === 'design' && activeTool === 'measure') {
               handlePartClickInDesign(p.id);
-            } else {
-              selectPart(p.id);
+              return;
             }
+            if (e.shiftKey && lastClickedPartId) {
+              const a = orderedZonePartIds.indexOf(lastClickedPartId);
+              const b = orderedZonePartIds.indexOf(p.id);
+              if (a !== -1 && b !== -1) {
+                const start = Math.min(a, b);
+                const end = Math.max(a, b);
+                const rangeIds = orderedZonePartIds.slice(start, end + 1);
+                if (e.ctrlKey || e.metaKey || multiSelectMode) {
+                  setSelectedPartIds([...selectedPartIds, ...rangeIds]);
+                } else {
+                  setSelectedPartIds(rangeIds);
+                }
+                return;
+              }
+            }
+            if (e.ctrlKey || e.metaKey || multiSelectMode) {
+              togglePartSelection(p.id);
+              setLastClickedPartId(p.id);
+              return;
+            }
+            selectPart(p.id);
+            setLastClickedPartId(p.id);
           }}
-          className={`group flex items-center justify-between py-1 rounded text-xs cursor-pointer transition ${
+          className={`group flex items-center justify-between py-1 rounded text-xs cursor-pointer transition select-none ${
             indented ? 'pl-5 pr-2' : 'px-2'
           } ${
             isSelected
@@ -242,6 +298,18 @@ export const LeftSidebar: React.FC = () => {
           }`}
         >
           <div className="flex items-center gap-1.5 min-w-0">
+            {showCheckboxes && (
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onClick={(e) => e.stopPropagation()}
+                onChange={() => {
+                  togglePartSelection(p.id);
+                  setLastClickedPartId(p.id);
+                }}
+                className="accent-sky-500 w-3 h-3 shrink-0 cursor-pointer"
+              />
+            )}
             {renderPartIcon(p)}
             <span
               className={`truncate ${
@@ -1383,18 +1451,45 @@ export const LeftSidebar: React.FC = () => {
 
         {/* Parts section with Grouping */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className="flex items-center justify-between mb-1.5 gap-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">
               {activeZone ? `${activeZone.name}构件` : '车厢构件'} ({zoneParts.length})
             </span>
-            <button
-              onClick={() => addGroup()}
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] text-sky-300 transition"
-              title="新建构件分组（支持拖拽构件到分组）"
-            >
-              <FolderPlus className="w-3 h-3" />
-              <span>新建分组</span>
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              {zoneParts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (multiSelectMode) {
+                      setMultiSelectMode(false);
+                    } else {
+                      setMultiSelectMode(true);
+                    }
+                  }}
+                  className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] border transition ${
+                    multiSelectMode || selectedZoneParts.length > 1
+                      ? 'bg-sky-600/25 border-sky-500/60 text-sky-200'
+                      : 'bg-slate-800/80 border-transparent hover:bg-slate-700 text-slate-300'
+                  }`}
+                  title="切换多选模式（也支持 Ctrl / Shift + 点击多选，批量操作在右侧属性面板）"
+                >
+                  <CheckSquare className="w-3 h-3" />
+                  <span>
+                    {selectedZoneParts.length > 1
+                      ? `已选 ${selectedZoneParts.length}`
+                      : '多选'}
+                  </span>
+                </button>
+              )}
+              <button
+                onClick={() => addGroup()}
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-[10px] text-sky-300 transition"
+                title="新建构件分组（支持拖拽构件到分组）"
+              >
+                <FolderPlus className="w-3 h-3" />
+                <span>分组</span>
+              </button>
+            </div>
           </div>
 
           {zoneParts.length === 0 && groups.length === 0 ? (

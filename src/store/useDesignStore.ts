@@ -245,6 +245,7 @@ export interface DesignStore {
   enablePartSnap: boolean;
 
   selectedPartId: string | null;
+  selectedPartIds: string[];
   selectedHingeId: string | null;
   selectedProfilePivotId: string | null;
 
@@ -294,6 +295,14 @@ export interface DesignStore {
   setIsDraggingAssembly: (v: boolean) => void;
 
   selectPart: (id: string | null) => void;
+  setSelectedPartIds: (ids: string[]) => void;
+  togglePartSelection: (id: string) => void;
+  batchSetPartsVisible: (ids: string[], visible: boolean) => void;
+  batchDeleteParts: (ids: string[]) => void;
+  batchQuickCreateLinkedAccessoryParts: (
+    vanPartIds: string[],
+    targetZoneId?: string
+  ) => string[];
   selectHinge: (id: string | null) => void;
   selectProfilePivot: (id: string | null) => void;
 
@@ -498,6 +507,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     enablePartSnap: true,
 
     selectedPartId: null,
+    selectedPartIds: [],
     selectedHingeId: null,
     selectedProfilePivotId: null,
 
@@ -781,14 +791,243 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     selectPart: (id) => {
       set({
         selectedPartId: id,
+        selectedPartIds: id ? [id] : [],
         selectedHingeId: null,
         selectedProfilePivotId: null,
       });
     },
+    setSelectedPartIds: (ids) => {
+      const unique = Array.from(new Set(ids));
+      set({
+        selectedPartIds: unique,
+        selectedPartId: unique.length > 0 ? unique[unique.length - 1] : null,
+        selectedHingeId: null,
+        selectedProfilePivotId: null,
+      });
+    },
+    togglePartSelection: (id) => {
+      const cur = get().selectedPartIds;
+      const exists = cur.includes(id);
+      const next = exists ? cur.filter((x) => x !== id) : [...cur, id];
+      set({
+        selectedPartIds: next,
+        selectedPartId: next.length > 0 ? next[next.length - 1] : null,
+        selectedHingeId: null,
+        selectedProfilePivotId: null,
+      });
+    },
+    batchSetPartsVisible: (ids, visible) => {
+      const idSet = new Set(ids);
+      if (idSet.size === 0) return;
+      pushAndMutate((draft) => {
+        for (const p of draft.parts) {
+          if (idSet.has(p.id)) {
+            p.visible = visible;
+          }
+        }
+      });
+      get().showToast(
+        `${visible ? '已显示' : '已隐藏'} ${idSet.size} 个构件`,
+        'info'
+      );
+    },
+    batchDeleteParts: (ids) => {
+      const initialIds = new Set(ids);
+      if (initialIds.size === 0) return;
+      let removedCount = 0;
+      pushAndMutate((draft) => {
+        const removedIds = new Set<string>(initialIds);
+        // Cascade-remove hosted parts whose host panels are being deleted
+        for (const p of draft.parts) {
+          if (
+            p.type === 'slide-rail' &&
+            p.slideRailConfig?.hostPanelId &&
+            removedIds.has(p.slideRailConfig.hostPanelId)
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'socket-86' &&
+            p.socket86Config?.hostPanelId &&
+            removedIds.has(p.socket86Config.hostPanelId)
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'sink' &&
+            p.sinkConfig?.hostPanelId &&
+            removedIds.has(p.sinkConfig.hostPanelId)
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'drawer' &&
+            p.drawerConfig &&
+            (removedIds.has(p.drawerConfig.panelAId) ||
+              removedIds.has(p.drawerConfig.panelBId))
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'cabinet-door' &&
+            p.cabinetDoorConfig &&
+            (removedIds.has(p.cabinetDoorConfig.panelAId) ||
+              removedIds.has(p.cabinetDoorConfig.panelBId))
+          ) {
+            removedIds.add(p.id);
+          }
+        }
+        removedCount = draft.parts.filter((p) => removedIds.has(p.id)).length;
+        draft.parts = draft.parts.filter((p) => !removedIds.has(p.id));
+        draft.hinges = draft.hinges.filter(
+          (h) => !removedIds.has(h.partAId) && !removedIds.has(h.partBId)
+        );
+        if (draft.profilePivots) {
+          draft.profilePivots = draft.profilePivots.filter(
+            (pv) => !removedIds.has(pv.partId)
+          );
+        }
+        if (draft.annotations) {
+          draft.annotations = draft.annotations.filter((a) => {
+            if (a.kind !== 'measure') return true;
+            if (a.targetA.kind === 'part' && removedIds.has(a.targetA.partId))
+              return false;
+            if (a.targetB.kind === 'part' && removedIds.has(a.targetB.partId))
+              return false;
+            return true;
+          });
+        }
+        draft.fasteners = draft.fasteners.filter(
+          (f) =>
+            !removedIds.has(f.partAId) &&
+            !(f.partBId && removedIds.has(f.partBId))
+        );
+        if (draft.partLinks) {
+          draft.partLinks = draft.partLinks.filter(
+            (l) =>
+              !removedIds.has(l.vanPartId) &&
+              !removedIds.has(l.accessoryPartId)
+          );
+        }
+      });
+
+      const remainingIds = new Set(get().project.parts.map((p) => p.id));
+      const nextSelectedIds = get().selectedPartIds.filter((id) =>
+        remainingIds.has(id)
+      );
+      const curSel = get().selectedPartId;
+      set({
+        selectedPartIds: nextSelectedIds,
+        selectedPartId:
+          curSel && remainingIds.has(curSel)
+            ? curSel
+            : nextSelectedIds[nextSelectedIds.length - 1] ?? null,
+      });
+      get().showToast(`已删除 ${removedCount} 个构件`, 'info');
+    },
+    batchQuickCreateLinkedAccessoryParts: (vanPartIds, targetZoneId) => {
+      const cur = get().project;
+      const linkedVanIds = new Set(
+        (cur.partLinks ?? []).map((l) => l.vanPartId)
+      );
+      const eligibleParts: Part[] = [];
+      let skippedLinked = 0;
+      for (const pid of vanPartIds) {
+        const p = cur.parts.find((x) => x.id === pid);
+        if (!p || p.zoneId) continue;
+        if (linkedVanIds.has(p.id)) {
+          skippedLinked += 1;
+          continue;
+        }
+        eligibleParts.push(p);
+      }
+
+      if (eligibleParts.length === 0) {
+        get().showToast(
+          skippedLinked > 0
+            ? '选中的车厢构件均已建立绑定（一对一关系）'
+            : '没有可创建到配件区的车厢构件',
+          'warn'
+        );
+        return [];
+      }
+
+      const createdIds: string[] = [];
+      let resolvedZoneId = targetZoneId;
+      let resolvedZoneName = '';
+
+      pushAndMutate((draft) => {
+        if (!draft.accessoryZones) draft.accessoryZones = [];
+        let targetZone = resolvedZoneId
+          ? draft.accessoryZones.find((z) => z.id === resolvedZoneId)
+          : draft.accessoryZones[0];
+
+        if (!targetZone) {
+          const zId = uid('zone');
+          targetZone = {
+            id: zId,
+            name: `配件区 ${draft.accessoryZones.length + 1}`,
+            visible: true,
+            floorColor: DEFAULT_ACCESSORY_ZONE_FLOOR_COLOR,
+            width: draft.van.width,
+            height: draft.van.height,
+            length: draft.van.length,
+          };
+          draft.accessoryZones.push(targetZone);
+        } else if (!targetZone.visible) {
+          targetZone.visible = true;
+        }
+
+        resolvedZoneId = targetZone.id;
+        resolvedZoneName = targetZone.name;
+
+        const layouts = computeAccessoryZoneLayouts(
+          draft.van,
+          draft.accessoryZones,
+          getAccessoryZoneSpacingMm(draft)
+        );
+        const layout = layouts.get(targetZone.id)!;
+        if (!draft.partLinks) draft.partLinks = [];
+
+        for (const vp of eligibleParts) {
+          const newId = uid(vp.type);
+          const clone = buildAccessoryCloneFromVanPart(vp, layout, newId);
+          draft.parts.push(clone);
+          draft.partLinks.push({
+            vanPartId: vp.id,
+            accessoryPartId: newId,
+          });
+          createdIds.push(newId);
+        }
+      });
+
+      set((s) => ({
+        selectedPartIds: createdIds,
+        selectedPartId: createdIds[createdIds.length - 1] ?? null,
+        selectedHingeId: null,
+        selectedProfilePivotId: null,
+        activeZoneId: resolvedZoneId ?? null,
+        cameraFocusZoneId: resolvedZoneId ?? null,
+        cameraFocusZoneTick: s.cameraFocusZoneTick + 1,
+      }));
+      const skipNote =
+        skippedLinked > 0 ? `（跳过 ${skippedLinked} 个已绑定构件）` : '';
+      get().showToast(
+        `已在「${resolvedZoneName}」批量创建并绑定 ${createdIds.length} 个构件${skipNote}`,
+        'success'
+      );
+      return createdIds;
+    },
     selectHinge: (id) =>
-      set({ selectedHingeId: id, selectedPartId: null, selectedProfilePivotId: null }),
+      set({
+        selectedHingeId: id,
+        selectedPartId: null,
+        selectedPartIds: [],
+        selectedProfilePivotId: null,
+      }),
     selectProfilePivot: (id) =>
-      set({ selectedProfilePivotId: id, selectedPartId: null, selectedHingeId: null }),
+      set({
+        selectedProfilePivotId: id,
+        selectedPartId: null,
+        selectedPartIds: [],
+        selectedHingeId: null,
+      }),
 
     setProjectName: (name) => {
       pushAndMutate((draft) => {
@@ -885,6 +1124,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       set({
         activeZoneId: zoneId,
         selectedPartId: nextSelectedPartId,
+        selectedPartIds: nextSelectedPartId ? [nextSelectedPartId] : [],
         selectedHingeId: null,
         selectedProfilePivotId: null,
         pendingFirstPartId: null,
@@ -2736,6 +2976,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         if (clickedZoneId === null && activeZoneId !== null) {
           set({
             selectedPartId: partId,
+            selectedPartIds: [partId],
             selectedHingeId: null,
             selectedProfilePivotId: null,
           });
@@ -2746,6 +2987,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       if (activeTool === 'select') {
         set({
           selectedPartId: partId,
+          selectedPartIds: [partId],
           selectedHingeId: null,
           selectedProfilePivotId: null,
         });
@@ -3844,6 +4086,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         activeTool: 'select',
         pendingFirstPartId: null,
         selectedPartId: null,
+        selectedPartIds: [],
         selectedHingeId: null,
         selectedProfilePivotId: null,
         activeZoneId: null,

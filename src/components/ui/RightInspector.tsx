@@ -4,6 +4,7 @@ import {
   Anchor,
   ArrowRightFromLine,
   Camera,
+  CheckSquare,
   Copy,
   Crosshair,
   Eye,
@@ -19,6 +20,7 @@ import {
   Trash2,
   Type,
   Unlink,
+  X,
 } from 'lucide-react';
 import { useDesignStore } from '../../store/useDesignStore';
 import {
@@ -175,6 +177,7 @@ export const RightInspector: React.FC = () => {
   const project = useDesignStore((s) => s.project);
   const mode = useDesignStore((s) => s.mode);
   const selectedPartId = useDesignStore((s) => s.selectedPartId);
+  const selectedPartIds = useDesignStore((s) => s.selectedPartIds);
   const selectedHingeId = useDesignStore((s) => s.selectedHingeId);
   const selectedProfilePivotId = useDesignStore((s) => s.selectedProfilePivotId);
   const selectedAnnotationId = useDesignStore((s) => s.selectedAnnotationId);
@@ -196,6 +199,13 @@ export const RightInspector: React.FC = () => {
   const unlinkPart = useDesignStore((s) => s.unlinkPart);
   const quickCreateLinkedAccessoryPart = useDesignStore(
     (s) => s.quickCreateLinkedAccessoryPart
+  );
+  const setSelectedPartIds = useDesignStore((s) => s.setSelectedPartIds);
+  const togglePartSelection = useDesignStore((s) => s.togglePartSelection);
+  const batchSetPartsVisible = useDesignStore((s) => s.batchSetPartsVisible);
+  const batchDeleteParts = useDesignStore((s) => s.batchDeleteParts);
+  const batchQuickCreateLinkedAccessoryParts = useDesignStore(
+    (s) => s.batchQuickCreateLinkedAccessoryParts
   );
 
   const [linkCandidateId, setLinkCandidateId] = useState<string>('');
@@ -1261,6 +1271,205 @@ export const RightInspector: React.FC = () => {
                 </p>
               </>
             )}
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
+  // === Multi-Select Batch Inspector ===
+  const multiSelectedParts = useMemo(() => {
+    if (selectedPartIds.length <= 1) return [];
+    const idSet = new Set(selectedPartIds);
+    return project.parts.filter((p) => idSet.has(p.id));
+  }, [selectedPartIds, project.parts]);
+
+  if (multiSelectedParts.length > 1) {
+    const isAssembly = mode === 'assembly';
+    const selectedIds = multiSelectedParts.map((p) => p.id);
+    const activeZoneParts = project.parts.filter(
+      (p) => (p.zoneId ?? null) === activeZoneId
+    );
+    const allVisible = multiSelectedParts.every((p) => p.visible);
+    const allHidden = multiSelectedParts.every((p) => !p.visible);
+    const eligibleVanParts =
+      activeZoneId === null
+        ? multiSelectedParts.filter(
+            (p) => !p.zoneId && !linkedPartMap.has(p.id)
+          )
+        : [];
+    const resolvedTargetZoneId =
+      quickTargetZoneId &&
+      accessoryZones.some((z) => z.id === quickTargetZoneId)
+        ? quickTargetZoneId
+        : accessoryZones[0]?.id ?? '';
+
+    return (
+      <aside className="w-72 bg-slate-900/95 border-l border-slate-800 p-3.5 overflow-y-auto shrink-0 space-y-4 z-10">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+            <CheckSquare className="w-3.5 h-3.5" />
+            <span>批量操作（已选 {multiSelectedParts.length} 项）</span>
+          </div>
+          <div className="flex items-center gap-2 text-[11px]">
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedPartIds(activeZoneParts.map((p) => p.id))
+              }
+              className="text-slate-400 hover:text-sky-300"
+            >
+              全选
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedPartIds([])}
+              className="text-slate-400 hover:text-slate-100"
+            >
+              清空
+            </button>
+          </div>
+        </div>
+
+        {/* Quick create to accessory zone (van cabin + design mode) */}
+        {activeZoneId === null && !isAssembly && (
+          <div className="bg-slate-950/75 rounded-lg p-2.5 border border-emerald-500/40 space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-emerald-300 flex items-center gap-1">
+                <ArrowRightFromLine className="w-3.5 h-3.5" />
+                快速创建到配件区
+              </span>
+              <span className="text-[10px] text-slate-400">
+                可创建 {eligibleVanParts.length} 项
+              </span>
+            </div>
+
+            {accessoryZones.length > 1 && (
+              <select
+                value={resolvedTargetZoneId}
+                onChange={(e) => setQuickTargetZoneId(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-emerald-500"
+              >
+                {accessoryZones.map((z) => (
+                  <option key={z.id} value={z.id}>
+                    目标：{z.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              disabled={eligibleVanParts.length === 0}
+              onClick={() =>
+                batchQuickCreateLinkedAccessoryParts(
+                  selectedIds,
+                  resolvedTargetZoneId || undefined
+                )
+              }
+              className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-xs text-emerald-100 disabled:opacity-40 transition"
+            >
+              <ArrowRightFromLine className="w-3.5 h-3.5" />
+              <span>
+                {eligibleVanParts.length > 0
+                  ? `批量创建并绑定 (${eligibleVanParts.length})`
+                  : '所选构件均已绑定'}
+              </span>
+            </button>
+          </div>
+        )}
+
+        {/* Visibility & Delete batch actions */}
+        <div className="space-y-2">
+          <span className="text-[11px] font-semibold text-slate-300 block">
+            显示与删除
+          </span>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              disabled={allVisible}
+              onClick={() => batchSetPartsVisible(selectedIds, true)}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 disabled:opacity-40 transition"
+            >
+              <Eye className="w-3.5 h-3.5 text-sky-300" />
+              <span>全部显示</span>
+            </button>
+            <button
+              type="button"
+              disabled={allHidden}
+              onClick={() => batchSetPartsVisible(selectedIds, false)}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 disabled:opacity-40 transition"
+            >
+              <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+              <span>全部隐藏</span>
+            </button>
+          </div>
+
+          {!isAssembly && (
+            <button
+              type="button"
+              onClick={() => batchDeleteParts(selectedIds)}
+              className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded bg-rose-950/60 hover:bg-rose-900/75 border border-rose-500/45 text-xs text-rose-200 transition"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>批量删除选中构件 ({multiSelectedParts.length})</span>
+            </button>
+          )}
+        </div>
+
+        {/* Selected items list */}
+        <div className="space-y-1.5 pt-2 border-t border-slate-800">
+          <div className="flex items-center justify-between text-[11px] text-slate-400">
+            <span>已选构件列表</span>
+            <span className="text-[10px] text-slate-500">点击名称单选</span>
+          </div>
+          <div className="space-y-1 max-h-72 overflow-y-auto pr-0.5">
+            {multiSelectedParts.map((p) => {
+              const isLinked = linkedPartMap.has(p.id);
+              return (
+                <div
+                  key={p.id}
+                  className="group flex items-center justify-between gap-1.5 px-2 py-1 rounded bg-slate-950/70 border border-slate-800/90 text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectPart(p.id)}
+                    className="flex items-center gap-1.5 min-w-0 flex-1 text-left hover:text-sky-200"
+                    title="点击切换为单独选中此构件"
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-sm border border-white/15 shrink-0"
+                      style={{ backgroundColor: p.color }}
+                    />
+                    <span
+                      className={`truncate ${
+                        !p.visible
+                          ? 'line-through text-slate-500'
+                          : 'text-slate-200'
+                      }`}
+                    >
+                      {p.name}
+                    </span>
+                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {isLinked && (
+                      <span title="已绑定配件区构件">
+                        <Link2 className="w-3 h-3 text-emerald-400" />
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => togglePartSelection(p.id)}
+                      className="p-0.5 text-slate-500 hover:text-slate-200"
+                      title="移出多选"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </aside>

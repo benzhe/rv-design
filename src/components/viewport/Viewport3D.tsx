@@ -207,6 +207,7 @@ const SceneContent: React.FC = () => {
   const snapMm = useDesignStore((s) => s.snapMm);
   const enablePartSnap = useDesignStore((s) => s.enablePartSnap);
   const selectedPartId = useDesignStore((s) => s.selectedPartId);
+  const selectedPartIds = useDesignStore((s) => s.selectedPartIds);
   const selectedHingeId = useDesignStore((s) => s.selectedHingeId);
   const selectedProfilePivotId = useDesignStore((s) => s.selectedProfilePivotId);
   const activeZoneId = useDesignStore((s) => s.activeZoneId);
@@ -297,9 +298,20 @@ const SceneContent: React.FC = () => {
     [project.partLinks]
   );
 
-  const linkedHighlightPartId = selectedPartId
-    ? linkedPartMap.get(selectedPartId) ?? null
-    : null;
+  const selectedPartIdSet = useMemo(() => {
+    const s = new Set(selectedPartIds);
+    if (selectedPartId) s.add(selectedPartId);
+    return s;
+  }, [selectedPartIds, selectedPartId]);
+
+  const linkedHighlightIdSet = useMemo(() => {
+    const s = new Set<string>();
+    for (const id of selectedPartIdSet) {
+      const partner = linkedPartMap.get(id);
+      if (partner) s.add(partner);
+    }
+    return s;
+  }, [selectedPartIdSet, linkedPartMap]);
 
   const isPartHosted = (part?: (typeof project.parts)[number]): boolean => {
     if (!part) return false;
@@ -1116,7 +1128,8 @@ const SceneContent: React.FC = () => {
         if (!isPartVisibleInScene(part, zonesById)) return null;
         const partZoneId = part.zoneId ?? null;
         const isInActiveZone = partZoneId === activeZoneId;
-        const isLinkedHighlight = linkedHighlightPartId === part.id;
+        const isLinkedHighlight = linkedHighlightIdSet.has(part.id);
+        const isPartSelected = selectedPartIdSet.has(part.id);
         const isDimmed = !isInActiveZone && !isLinkedHighlight;
         // Inactive accessory zones are non-interactive (only double-click switches zone).
         // Inactive van cabin parts remain clickable in design mode so user can quick-create them into the active accessory zone.
@@ -1138,7 +1151,7 @@ const SceneContent: React.FC = () => {
             mode={mode}
             positionMm={solvedPose ? solvedPose.positionMm : part.position}
             quaternion={solvedPose ? solvedPose.quaternion : undefined}
-            isSelected={selectedPartId === part.id}
+            isSelected={isPartSelected}
             isLinkedHighlight={isLinkedHighlight}
             dimmed={isDimmed}
             interactive={isInteractive}
@@ -1200,11 +1213,12 @@ const SceneContent: React.FC = () => {
         );
       })}
 
-      {/* Design-mode Transform Gizmo (only for parts in the active workspace) */}
+      {/* Design-mode Transform Gizmo (only for single-selected part in the active workspace) */}
       {mode === 'design' &&
         activeTool === 'select' &&
         !endCapDragging &&
         selectedPartId &&
+        selectedPartIds.length <= 1 &&
         selectedObject &&
         (partsById.get(selectedPartId)?.zoneId ?? null) === activeZoneId && (
         <TransformControls
@@ -1551,10 +1565,11 @@ const SceneContent: React.FC = () => {
         visible={showFasteners}
       />
 
-      {/* Cross-section end-cap length handles for selected aluminum profile (active workspace only) */}
+      {/* Cross-section end-cap length handles for selected aluminum profile (active workspace, single-select only) */}
       {mode === 'design' &&
         activeTool === 'select' &&
         selectedPartId &&
+        selectedPartIds.length <= 1 &&
         partsById.get(selectedPartId)?.type === 'profile' &&
         (partsById.get(selectedPartId)?.zoneId ?? null) === activeZoneId && (
           <ProfileEndHandles
@@ -1567,6 +1582,7 @@ const SceneContent: React.FC = () => {
       {mode === 'design' &&
         activeTool === 'select' &&
         selectedPartId &&
+        selectedPartIds.length <= 1 &&
         (partsById.get(selectedPartId)?.zoneId ?? null) === activeZoneId &&
         (() => {
           const sp = partsById.get(selectedPartId);
