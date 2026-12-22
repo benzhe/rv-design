@@ -157,7 +157,32 @@ export interface PartGroup {
   id: string;
   name: string;
   collapsed?: boolean;
+  /** Optional accessory zone ID (null/undefined = main van cabin) */
+  zoneId?: string | null;
 }
+
+export interface AccessoryZone {
+  id: string;
+  name: string;
+  visible: boolean;
+  /** Floor display color hex */
+  floorColor?: string;
+  /** Width (X) in mm */
+  width: number;
+  /** Height (Y) in mm */
+  height: number;
+  /** Length (Z) in mm */
+  length: number;
+}
+
+export const DEFAULT_ACCESSORY_ZONE_FLOOR_COLOR = '#14b8a6';
+
+export interface PartLink {
+  vanPartId: string;
+  accessoryPartId: string;
+}
+
+export const DEFAULT_ACCESSORY_ZONE_SPACING_MM = 1000;
 
 export type ProfileSection = '2020' | '3030' | '3060' | '4040';
 
@@ -245,6 +270,8 @@ export interface Part {
   bathroomConfig?: BathroomConfig;
   /** Optional outliner group ID */
   groupId?: string | null;
+  /** Optional accessory zone ID (null/undefined = main van cabin) */
+  zoneId?: string | null;
   /** Display color hex */
   color: string;
   /** Visibility toggle */
@@ -407,6 +434,12 @@ export interface ProjectData {
   annotations?: Annotation[];
   /** Global annotation label font size in px (applies uniformly to all annotations in annotate mode) */
   annotationFontSize?: number;
+  /** Accessory zones arranged to the right (+X) of the van cabin */
+  accessoryZones?: AccessoryZone[];
+  /** Uniform horizontal spacing (mm) between van right wall and first zone, and between adjacent zones */
+  accessoryZoneSpacingMm?: number;
+  /** Strict 1-to-1 links between van cabin parts and accessory zone parts */
+  partLinks?: PartLink[];
 }
 
 export const SEAT_CUSHION_THICKNESS_MM = 110;

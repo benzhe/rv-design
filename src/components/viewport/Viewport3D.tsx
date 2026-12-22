@@ -31,7 +31,15 @@ import { M_TO_MM, MM_TO_M, Vec3 } from '../../types/design';
 import { SnapGuide, snapPartPositionMm } from '../../engine/snapping';
 import { computeShortestDistanceMm } from '../../engine/measure';
 import { VanReferenceBox } from './VanReferenceBox';
+import { AccessoryZoneBoxes } from './AccessoryZoneBoxes';
 import { PartMesh } from './PartMesh';
+import {
+  buildLinkedPartMap,
+  computeAccessoryZoneLayouts,
+  getAccessoryZoneSpacingMm,
+  getZoneHeightForPart,
+  isPartVisibleInScene,
+} from '../../engine/accessoryZones';
 import { HingeVisual } from './HingeVisual';
 import { ProfilePivotVisual } from './ProfilePivotVisual';
 import { FastenerBadges } from './FastenerBadges';
@@ -120,20 +128,36 @@ const CameraRig: React.FC<{
   orbitRef: React.RefObject<OrbitControlsImpl | null>;
 }> = ({ orbitRef }) => {
   const { camera } = useThree();
+  const project = useDesignStore((s) => s.project);
+  const activeZoneId = useDesignStore((s) => s.activeZoneId);
   const cameraPreset = useDesignStore((s) => s.cameraPreset);
   const cameraPresetTick = useDesignStore((s) => s.cameraPresetTick);
+  const cameraFocusZoneId = useDesignStore((s) => s.cameraFocusZoneId);
+  const cameraFocusZoneTick = useDesignStore((s) => s.cameraFocusZoneTick);
+
+  const getZoneCenterXM = (zoneId: string | null) => {
+    if (!zoneId) return 0;
+    const layouts = computeAccessoryZoneLayouts(
+      project.van,
+      project.accessoryZones ?? [],
+      getAccessoryZoneSpacingMm(project)
+    );
+    const lay = layouts.get(zoneId);
+    return lay ? lay.centerX * MM_TO_M : 0;
+  };
 
   useEffect(() => {
     if (cameraPresetTick === 0) return;
-    const target = new THREE.Vector3(0, 0.55, 0);
+    const cx = getZoneCenterXM(activeZoneId);
+    const target = new THREE.Vector3(cx, 0.55, 0);
     if (cameraPreset === 'iso') {
-      camera.position.set(2.4, 2.0, 2.7);
+      camera.position.set(cx + 2.4, 2.0, 2.7);
     } else if (cameraPreset === 'top') {
-      camera.position.set(0, 4.2, 0.01);
+      camera.position.set(cx, 4.2, 0.01);
     } else if (cameraPreset === 'front') {
-      camera.position.set(0, 0.85, 3.6);
+      camera.position.set(cx, 0.85, 3.6);
     } else if (cameraPreset === 'side') {
-      camera.position.set(3.6, 0.85, 0);
+      camera.position.set(cx + 3.6, 0.85, 0);
     }
     camera.lookAt(target);
     if (orbitRef.current) {
@@ -141,6 +165,18 @@ const CameraRig: React.FC<{
       orbitRef.current.update();
     }
   }, [cameraPreset, cameraPresetTick, camera, orbitRef]);
+
+  useEffect(() => {
+    if (cameraFocusZoneTick === 0) return;
+    const cx = getZoneCenterXM(cameraFocusZoneId);
+    const target = new THREE.Vector3(cx, 0.55, 0);
+    camera.position.set(cx + 2.4, 2.0, 2.7);
+    camera.lookAt(target);
+    if (orbitRef.current) {
+      orbitRef.current.target.copy(target);
+      orbitRef.current.update();
+    }
+  }, [cameraFocusZoneId, cameraFocusZoneTick, camera, orbitRef]);
 
   return null;
 };
@@ -173,6 +209,8 @@ const SceneContent: React.FC = () => {
   const selectedPartId = useDesignStore((s) => s.selectedPartId);
   const selectedHingeId = useDesignStore((s) => s.selectedHingeId);
   const selectedProfilePivotId = useDesignStore((s) => s.selectedProfilePivotId);
+  const activeZoneId = useDesignStore((s) => s.activeZoneId);
+  const setActiveZone = useDesignStore((s) => s.setActiveZone);
   const pendingFirstPartId = useDesignStore((s) => s.pendingFirstPartId);
   const pendingMeasureTarget = useDesignStore((s) => s.pendingMeasureTarget);
   const measurePair = useDesignStore((s) => s.measurePair);
@@ -248,6 +286,51 @@ const SceneContent: React.FC = () => {
     return m;
   }, [project.parts]);
 
+  const zonesById = useMemo(() => {
+    const m = new Map<string, NonNullable<typeof project.accessoryZones>[number]>();
+    for (const z of project.accessoryZones ?? []) m.set(z.id, z);
+    return m;
+  }, [project.accessoryZones]);
+
+  const linkedPartMap = useMemo(
+    () => buildLinkedPartMap(project.partLinks),
+    [project.partLinks]
+  );
+
+  const linkedHighlightPartId = selectedPartId
+    ? linkedPartMap.get(selectedPartId) ?? null
+    : null;
+
+  const isPartHosted = (part?: (typeof project.parts)[number]): boolean => {
+    if (!part) return false;
+    if (part.type === 'slide-rail' && part.slideRailConfig) {
+      return partsById.has(part.slideRailConfig.hostPanelId);
+    }
+    if (part.type === 'socket-86' && part.socket86Config) {
+      return (
+        part.socket86Config.hostKind === 'van-left' ||
+        part.socket86Config.hostKind === 'van-right' ||
+        partsById.has(part.socket86Config.hostPanelId)
+      );
+    }
+    if (part.type === 'sink' && part.sinkConfig) {
+      return partsById.has(part.sinkConfig.hostPanelId);
+    }
+    if (part.type === 'drawer' && part.drawerConfig) {
+      return (
+        partsById.has(part.drawerConfig.panelAId) &&
+        partsById.has(part.drawerConfig.panelBId)
+      );
+    }
+    if (part.type === 'cabinet-door' && part.cabinetDoorConfig) {
+      return part.cabinetDoorConfig.mountMode === 'panel'
+        ? partsById.has(part.cabinetDoorConfig.panelAId)
+        : partsById.has(part.cabinetDoorConfig.panelAId) &&
+            partsById.has(part.cabinetDoorConfig.panelBId);
+    }
+    return false;
+  };
+
   const cutoutsByHostId = useMemo(() => {
     const m = new Map<string, PanelCutoutRect[]>();
     for (const p of project.parts) {
@@ -275,20 +358,32 @@ const SceneContent: React.FC = () => {
     return m;
   }, [project.parts, partsById]);
 
-  // Current part center positions (mm) for fastener badges
+  // Current part center positions (mm) for fastener badges (only visible parts in active zone)
   const partPositionsMm = useMemo(() => {
     const map = new Map<string, Vec3>();
     if (mode === 'assembly' && solvedAssembly) {
       for (const [id, pose] of solvedAssembly.partPoses.entries()) {
-        map.set(id, pose.positionMm);
+        const p = partsById.get(id);
+        if (
+          p &&
+          isPartVisibleInScene(p, zonesById) &&
+          (p.zoneId ?? null) === activeZoneId
+        ) {
+          map.set(id, pose.positionMm);
+        }
       }
     } else {
       for (const p of project.parts) {
-        map.set(p.id, p.position);
+        if (
+          isPartVisibleInScene(p, zonesById) &&
+          (p.zoneId ?? null) === activeZoneId
+        ) {
+          map.set(p.id, p.position);
+        }
       }
     }
     return map;
-  }, [mode, solvedAssembly, project.parts]);
+  }, [mode, solvedAssembly, project.parts, partsById, zonesById, activeZoneId]);
 
   // Global pointermove / pointerup listeners for Assembly Mode dragging
   useEffect(() => {
@@ -969,7 +1064,7 @@ const SceneContent: React.FC = () => {
         }
         target={[0, 0.55, 0]}
         minDistance={0.5}
-        maxDistance={12}
+        maxDistance={32}
         maxPolarAngle={Math.PI * 0.495}
       />
 
@@ -986,7 +1081,7 @@ const SceneContent: React.FC = () => {
           sectionSize={0.5}
           sectionThickness={1}
           sectionColor="#334155"
-          fadeDistance={10}
+          fadeDistance={26}
           infiniteGrid
         />
       )}
@@ -1013,8 +1108,22 @@ const SceneContent: React.FC = () => {
       {/* Van interior reference boundary */}
       <VanReferenceBox van={project.van} />
 
+      {/* Accessory zone reference boundaries */}
+      <AccessoryZoneBoxes />
+
       {/* Parts */}
       {project.parts.map((part) => {
+        if (!isPartVisibleInScene(part, zonesById)) return null;
+        const partZoneId = part.zoneId ?? null;
+        const isInActiveZone = partZoneId === activeZoneId;
+        const isLinkedHighlight = linkedHighlightPartId === part.id;
+        const isDimmed = !isInActiveZone && !isLinkedHighlight;
+        // Inactive accessory zones are non-interactive (only double-click switches zone).
+        // Inactive van cabin parts remain clickable in design mode so user can quick-create them into the active accessory zone.
+        const isInteractive =
+          isInActiveZone ||
+          (mode === 'design' && partZoneId === null && activeZoneId !== null);
+
         const gid = kinematicGraph.partToGroupId.get(part.id);
         const group = gid ? kinematicGraph.groupsById.get(gid) : undefined;
         const solvedPose =
@@ -1030,6 +1139,12 @@ const SceneContent: React.FC = () => {
             positionMm={solvedPose ? solvedPose.positionMm : part.position}
             quaternion={solvedPose ? solvedPose.quaternion : undefined}
             isSelected={selectedPartId === part.id}
+            isLinkedHighlight={isLinkedHighlight}
+            dimmed={isDimmed}
+            interactive={isInteractive}
+            onDoubleClickZone={
+              !isInActiveZone ? () => setActiveZone(partZoneId) : undefined
+            }
             isPendingFirst={
               pendingFirstPartId === part.id ||
               (pendingMeasureTarget?.kind === 'part' &&
@@ -1085,20 +1200,17 @@ const SceneContent: React.FC = () => {
         );
       })}
 
-      {/* Design-mode Transform Gizmo */}
+      {/* Design-mode Transform Gizmo (only for parts in the active workspace) */}
       {mode === 'design' &&
         activeTool === 'select' &&
         !endCapDragging &&
         selectedPartId &&
-        selectedObject && (
+        selectedObject &&
+        (partsById.get(selectedPartId)?.zoneId ?? null) === activeZoneId && (
         <TransformControls
           object={selectedObject}
           mode={
-            partsById.get(selectedPartId)?.type === 'slide-rail' ||
-            partsById.get(selectedPartId)?.type === 'socket-86' ||
-            partsById.get(selectedPartId)?.type === 'sink' ||
-            partsById.get(selectedPartId)?.type === 'drawer' ||
-            partsById.get(selectedPartId)?.type === 'cabinet-door'
+            isPartHosted(partsById.get(selectedPartId))
               ? 'translate'
               : gizmoMode
           }
@@ -1127,13 +1239,7 @@ const SceneContent: React.FC = () => {
               p.z * M_TO_MM,
             ];
 
-            if (
-              curPart?.type === 'slide-rail' ||
-              curPart?.type === 'socket-86' ||
-              curPart?.type === 'sink' ||
-              curPart?.type === 'drawer' ||
-              curPart?.type === 'cabinet-door'
-            ) {
+            if (isPartHosted(curPart)) {
               updatePart(selectedPartId, { position: rawPosMm }, false, false);
               const clamped = useDesignStore
                 .getState()
@@ -1175,11 +1281,11 @@ const SceneContent: React.FC = () => {
               setActiveSnapGuides(snapped.guides);
 
               if (curPart.type === 'overhead-bag') {
+                const zH = getZoneHeightForPart(curPart, project);
                 finalPosMm[1] =
-                  Math.round((project.van.height - curPart.size[1] / 2) * 10) /
-                  10;
+                  Math.round((zH - curPart.size[1] / 2) * 10) / 10;
               } else if (curPart.type === 'bathroom') {
-                finalPosMm[1] = Math.round((project.van.height / 2) * 10) / 10;
+                finalPosMm[1] = Math.round((curPart.size[1] / 2) * 10) / 10;
               }
 
               // Apply snapped coordinates back to the live Three.js object so gizmo feels magnetic
@@ -1267,12 +1373,20 @@ const SceneContent: React.FC = () => {
           );
         })}
 
-      {/* 90° Hinges */}
+      {/* 90° Hinges (only in active workspace) */}
       {showHinges &&
         project.hinges.map((hinge) => {
           const partA = partsById.get(hinge.partAId);
           const partB = partsById.get(hinge.partBId);
-          if (!partA?.visible || !partB?.visible) return null;
+          if (
+            !partA ||
+            !partB ||
+            !isPartVisibleInScene(partA, zonesById) ||
+            !isPartVisibleInScene(partB, zonesById) ||
+            (partA.zoneId ?? null) !== activeZoneId
+          ) {
+            return null;
+          }
 
           if (mode === 'assembly' && solvedAssembly) {
             const hp = solvedAssembly.hingePoses.get(hinge.id);
@@ -1313,11 +1427,17 @@ const SceneContent: React.FC = () => {
           );
         })}
 
-      {/* Aluminum Profile Cross-Section Pivots (截面旋转加工件) */}
+      {/* Aluminum Profile Cross-Section Pivots (only in active workspace) */}
       {showHinges &&
         (project.profilePivots ?? []).map((pivot) => {
           const part = partsById.get(pivot.partId);
-          if (!part || !part.visible) return null;
+          if (
+            !part ||
+            !isPartVisibleInScene(part, zonesById) ||
+            (part.zoneId ?? null) !== activeZoneId
+          ) {
+            return null;
+          }
 
           if (mode === 'assembly' && solvedAssembly) {
             const pp = solvedAssembly.profilePivotPoses.get(pivot.id);
@@ -1431,11 +1551,12 @@ const SceneContent: React.FC = () => {
         visible={showFasteners}
       />
 
-      {/* Cross-section end-cap length handles for selected aluminum profile */}
+      {/* Cross-section end-cap length handles for selected aluminum profile (active workspace only) */}
       {mode === 'design' &&
         activeTool === 'select' &&
         selectedPartId &&
-        partsById.get(selectedPartId)?.type === 'profile' && (
+        partsById.get(selectedPartId)?.type === 'profile' &&
+        (partsById.get(selectedPartId)?.zoneId ?? null) === activeZoneId && (
           <ProfileEndHandles
             part={partsById.get(selectedPartId)!}
             onDraggingChange={setEndCapDragging}
@@ -1446,6 +1567,7 @@ const SceneContent: React.FC = () => {
       {mode === 'design' &&
         activeTool === 'select' &&
         selectedPartId &&
+        (partsById.get(selectedPartId)?.zoneId ?? null) === activeZoneId &&
         (() => {
           const sp = partsById.get(selectedPartId);
           if (

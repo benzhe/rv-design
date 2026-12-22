@@ -9,6 +9,7 @@ import {
 } from '../../types/design';
 import { useDesignStore } from '../../store/useDesignStore';
 import { DEFAULT_VAN_BOUNDS } from '../../data/presets';
+import { FloorLabelMesh } from './FloorLabelMesh';
 
 interface VanReferenceBoxProps {
   van: VanBounds;
@@ -18,6 +19,8 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
   const mode = useDesignStore((s) => s.mode);
   const activeTool = useDesignStore((s) => s.activeTool);
   const annotateTool = useDesignStore((s) => s.annotateTool);
+  const activeZoneId = useDesignStore((s) => s.activeZoneId);
+  const setActiveZone = useDesignStore((s) => s.setActiveZone);
   const pendingMeasureTarget = useDesignStore((s) => s.pendingMeasureTarget);
   const pendingAnnotateMeasureTarget = useDesignStore(
     (s) => s.pendingAnnotateMeasureTarget
@@ -128,6 +131,8 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
 
   const showFrame = van.visible;
   const showWheelArch = van.wheelArchVisible ?? true;
+  const isVanActive = activeZoneId === null;
+  const disableFloorRaycast = mode === 'annotate' && annotateTool === 'add-text';
   if (!showFrame && !showWheelArch && !isMeasuring && !isAddingSocket) {
     return null;
   }
@@ -167,23 +172,32 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
             <meshBasicMaterial
               color="#38bdf8"
               transparent
-              opacity={0.03}
+              opacity={isVanActive ? 0.03 : 0.012}
               depthWrite={false}
             />
-            <Edges color="#38bdf8" threshold={15} transparent opacity={0.45} />
+            <Edges
+              color="#38bdf8"
+              threshold={15}
+              transparent
+              opacity={isVanActive ? 0.45 : 0.16}
+            />
           </mesh>
 
-          {/* Floor subtle highlight */}
+          {/* Floor subtle highlight (double-click to switch to van cabin) */}
           <mesh
             position={[0, -h / 2 + 0.001, 0]}
             rotation={[-Math.PI / 2, 0, 0]}
-            raycast={() => null}
+            raycast={disableFloorRaycast ? () => null : undefined}
+            onDoubleClick={(e) => {
+              e.stopPropagation();
+              setActiveZone(null);
+            }}
           >
             <planeGeometry args={[w, l]} />
             <meshBasicMaterial
               color="#0ea5e9"
               transparent
-              opacity={0.06}
+              opacity={isVanActive ? 0.07 : 0.025}
               depthWrite={false}
             />
           </mesh>
@@ -198,7 +212,7 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
             key={side}
             geometry={wheelArchGeometry}
             position={[side * (w / 2 - waW / 2), -h / 2, waZ]}
-            castShadow
+            castShadow={isVanActive}
             receiveShadow
             raycast={() => null}
           >
@@ -207,22 +221,32 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
               roughness={0.75}
               metalness={0.18}
               side={THREE.DoubleSide}
+              transparent={!isVanActive}
+              opacity={isVanActive ? 1 : 0.22}
+              depthWrite={isVanActive}
             />
-            <Edges color="#64748b" threshold={15} />
+            <Edges
+              color="#64748b"
+              threshold={15}
+              transparent={!isVanActive}
+              opacity={isVanActive ? 1 : 0.25}
+            />
           </mesh>
         ))}
 
-      {/* Front direction indicator */}
+      {/* Front direction indicator printed flat on the front floor */}
       {showFrame && (
-        <Html
-          position={[0, -h / 2 + 0.02, -l / 2 - 0.14]}
-          center
-          style={{ pointerEvents: 'none' }}
-        >
-          <div className="px-2 py-0.5 rounded bg-sky-950/80 border border-sky-500/40 text-[10px] text-sky-300 whitespace-nowrap tracking-wide">
-            ▲ 车头方向 ({van.length} × {van.width} × {van.height} mm)
-          </div>
-        </Html>
+        <FloorLabelMesh
+          text="▲ 车头方向"
+          subtext={`${van.length} × ${van.width} × ${van.height} mm`}
+          color="#7dd3fc"
+          position={[0, -h / 2 + 0.004, -l / 2 - 0.18]}
+          widthM={Math.max(1.1, Math.min(w * 0.95, 1.8))}
+          opacity={isVanActive ? 0.92 : 0.32}
+          onDoubleClick={
+            disableFloorRaycast ? undefined : () => setActiveZone(null)
+          }
+        />
       )}
 
       {/* Clickable 6 van-face targets when Ruler tool is active */}

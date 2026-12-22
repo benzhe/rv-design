@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Edges, RoundedBox } from '@react-three/drei';
 import { ThreeEvent } from '@react-three/fiber';
@@ -28,6 +28,9 @@ interface PartMeshProps {
   positionMm: [number, number, number];
   quaternion?: [number, number, number, number];
   isSelected: boolean;
+  isLinkedHighlight?: boolean;
+  dimmed?: boolean;
+  interactive?: boolean;
   isPendingFirst: boolean;
   isFixedToVan: boolean;
   hasParentHinge: boolean;
@@ -39,6 +42,7 @@ interface PartMeshProps {
   onDesignClick: (partId: string) => void;
   onAssemblyPointerDown: (partId: string, e: ThreeEvent<PointerEvent>) => void;
   onAnnotateClick?: (partId: string, hitPointMm: Vec3) => void;
+  onDoubleClickZone?: () => void;
   meshRef?: (obj: THREE.Object3D | null) => void;
 }
 
@@ -48,6 +52,9 @@ export const PartMesh: React.FC<PartMeshProps> = ({
   positionMm,
   quaternion,
   isSelected,
+  isLinkedHighlight = false,
+  dimmed = false,
+  interactive = true,
   isPendingFirst,
   isFixedToVan,
   hasParentHinge,
@@ -59,9 +66,52 @@ export const PartMesh: React.FC<PartMeshProps> = ({
   onDesignClick,
   onAssemblyPointerDown,
   onAnnotateClick,
+  onDoubleClickZone,
   meshRef,
 }) => {
   const [hovered, setHovered] = useState(false);
+  const contentGroupRef = useRef<THREE.Group | null>(null);
+
+  useEffect(() => {
+    if (!interactive && hovered) {
+      setHovered(false);
+    }
+  }, [interactive, hovered]);
+
+  useEffect(() => {
+    const root = contentGroupRef.current;
+    if (!root) return;
+    const targetOpacity = isSelected ? 0.52 : 0.22;
+    root.traverse((obj) => {
+      const meshLike = obj as THREE.Mesh;
+      if (!meshLike.isMesh && !(obj as THREE.LineSegments).isLineSegments) return;
+      const mats = Array.isArray(meshLike.material)
+        ? (meshLike.material as THREE.Material[])
+        : [meshLike.material as THREE.Material];
+      for (const mat of mats) {
+        if (!mat) continue;
+        if (dimmed) {
+          if (mat.userData.__origOpacity === undefined) {
+            mat.userData.__origOpacity = mat.opacity;
+            mat.userData.__origTransparent = mat.transparent;
+            mat.userData.__origDepthWrite = mat.depthWrite;
+          }
+          mat.transparent = true;
+          mat.opacity = Math.min(mat.userData.__origOpacity ?? 1, targetOpacity);
+          mat.depthWrite = false;
+          mat.needsUpdate = true;
+        } else if (mat.userData.__origOpacity !== undefined) {
+          mat.opacity = mat.userData.__origOpacity;
+          mat.transparent = mat.userData.__origTransparent;
+          mat.depthWrite = mat.userData.__origDepthWrite;
+          delete mat.userData.__origOpacity;
+          delete mat.userData.__origTransparent;
+          delete mat.userData.__origDepthWrite;
+          mat.needsUpdate = true;
+        }
+      }
+    });
+  }, [dimmed, isSelected, part.type, part.color, part.size, part.bathroomConfig?.curtainState, part.seatConfig?.foldedFlat]);
 
   const sx = Math.max(part.size[0], 1) * MM_TO_M;
   const sy = Math.max(part.size[1], 1) * MM_TO_M;
@@ -210,21 +260,25 @@ export const PartMesh: React.FC<PartMeshProps> = ({
     ? '#f59e0b'
     : isSelected
       ? '#38bdf8'
-      : hovered
-        ? mode === 'assembly'
-          ? isDrawerOrDoor
-            ? '#38bdf8'
-            : hasProfilePivot && !isFixedToVan
-              ? '#c084fc'
-              : hasParentHinge && !isFixedToVan
-                ? '#fbbf24'
-                : '#64748b'
-          : '#93c5fd'
-        : '#1e293b';
+      : isLinkedHighlight
+        ? '#34d399'
+        : hovered
+          ? mode === 'assembly'
+            ? isDrawerOrDoor
+              ? '#38bdf8'
+              : hasProfilePivot && !isFixedToVan
+                ? '#c084fc'
+                : hasParentHinge && !isFixedToVan
+                  ? '#fbbf24'
+                  : '#64748b'
+            : '#93c5fd'
+          : '#1e293b';
 
-  const edgeOpacity = isPendingFirst || isSelected ? 1 : hovered ? 0.9 : 0.35;
+  const edgeOpacity =
+    isPendingFirst || isSelected || isLinkedHighlight ? 1 : hovered ? 0.9 : 0.35;
 
   const handlePointerOver = (e: ThreeEvent<PointerEvent>) => {
+    if (!interactive) return;
     e.stopPropagation();
     setHovered(true);
     if (mode === 'assembly') {
@@ -235,12 +289,14 @@ export const PartMesh: React.FC<PartMeshProps> = ({
   };
 
   const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
+    if (!interactive) return;
     e.stopPropagation();
     setHovered(false);
     document.body.style.cursor = 'auto';
   };
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
+    if (!interactive) return;
     e.stopPropagation();
     if (mode === 'design') {
       onDesignClick(part.id);
@@ -254,6 +310,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
   };
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    if (!interactive) return;
     if (mode === 'assembly') {
       e.stopPropagation();
       onAssemblyPointerDown(part.id, e);
@@ -264,21 +321,25 @@ export const PartMesh: React.FC<PartMeshProps> = ({
     ? '#b45309'
     : isSelected
       ? '#0369a1'
-      : hovered && mode === 'assembly' && canRotateInAssembly
-        ? isDrawerOrDoor
-          ? '#0c4a6e'
-          : hasProfilePivot && !hasParentHinge
-            ? '#581c87'
-            : '#78350f'
-        : '#000000';
+      : isLinkedHighlight
+        ? '#10b981'
+        : hovered && mode === 'assembly' && canRotateInAssembly
+          ? isDrawerOrDoor
+            ? '#0c4a6e'
+            : hasProfilePivot && !hasParentHinge
+              ? '#581c87'
+              : '#78350f'
+          : '#000000';
 
   const emissiveIntensity = isPendingFirst
     ? 0.35
     : isSelected
       ? 0.22
-      : hovered
-        ? 0.14
-        : 0;
+      : isLinkedHighlight
+        ? 0.32
+        : hovered
+          ? 0.14
+          : 0;
 
   return (
     <group
@@ -287,6 +348,17 @@ export const PartMesh: React.FC<PartMeshProps> = ({
       rotation={eulerRot}
       quaternion={quatObj}
     >
+      <group
+        ref={contentGroupRef}
+        onDoubleClick={
+          onDoubleClickZone
+            ? (e) => {
+                e.stopPropagation();
+                onDoubleClickZone();
+              }
+            : undefined
+        }
+      >
       {part.type === 'sink' ? (
         (() => {
           const cfg = part.sinkConfig;
@@ -1020,7 +1092,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
               emissive={emissive}
               emissiveIntensity={emissiveIntensity}
             />
-            {(isSelected || hovered || isPendingFirst) && (
+            {(isSelected || isLinkedHighlight || hovered || isPendingFirst) && (
               <Edges color={edgeColor} threshold={25} />
             )}
           </RoundedBox>
@@ -1065,7 +1137,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
           color={part.color}
           emissive={emissive}
           emissiveIntensity={emissiveIntensity}
-          isHighlighted={isSelected || hovered || isPendingFirst}
+          isHighlighted={isSelected || isLinkedHighlight || hovered || isPendingFirst}
           edgeColor={edgeColor}
           onPointerOver={handlePointerOver}
           onPointerOut={handlePointerOut}
@@ -1121,7 +1193,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
                   emissive={emissive}
                   emissiveIntensity={emissiveIntensity}
                 />
-                {(isSelected || hovered || isPendingFirst) && (
+                {(isSelected || isLinkedHighlight || hovered || isPendingFirst) && (
                   <Edges color={edgeColor} threshold={20} />
                 )}
               </mesh>
@@ -1148,7 +1220,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
                     emissive={emissive}
                     emissiveIntensity={emissiveIntensity}
                   />
-                  {(isSelected || hovered || isPendingFirst) && (
+                  {(isSelected || isLinkedHighlight || hovered || isPendingFirst) && (
                     <Edges color={edgeColor} threshold={25} />
                   )}
                 </RoundedBox>
@@ -1181,7 +1253,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
                       emissive={emissive}
                       emissiveIntensity={emissiveIntensity}
                     />
-                    {(isSelected || hovered || isPendingFirst) && (
+                    {(isSelected || isLinkedHighlight || hovered || isPendingFirst) && (
                       <Edges color={edgeColor} threshold={25} />
                     )}
                   </RoundedBox>
@@ -1210,7 +1282,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
                       emissive={emissive}
                       emissiveIntensity={emissiveIntensity}
                     />
-                    {(isSelected || hovered || isPendingFirst) && (
+                    {(isSelected || isLinkedHighlight || hovered || isPendingFirst) && (
                       <Edges color={edgeColor} threshold={25} />
                     )}
                   </RoundedBox>
@@ -1238,7 +1310,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
             emissive={emissive}
             emissiveIntensity={emissiveIntensity}
           />
-          {(isSelected || hovered || isPendingFirst) && (
+          {(isSelected || isLinkedHighlight || hovered || isPendingFirst) && (
             <Edges color={edgeColor} threshold={25} />
           )}
         </RoundedBox>
@@ -1354,6 +1426,7 @@ export const PartMesh: React.FC<PartMeshProps> = ({
           />
         </mesh>
       )}
+      </group>
     </group>
   );
 };

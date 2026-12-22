@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { create } from 'zustand';
 import {
+  AccessoryZone,
   AnnotateTool,
   Annotation,
   AnnotationDragTarget,
@@ -9,6 +10,8 @@ import {
   CameraViewPreset,
   CabinetDoorConfig,
   computeSeatBoundingSizeMm,
+  DEFAULT_ACCESSORY_ZONE_FLOOR_COLOR,
+  DEFAULT_ACCESSORY_ZONE_SPACING_MM,
   DesignTool,
   DrawerConfig,
   FastenerAnnotation,
@@ -17,6 +20,7 @@ import {
   MeasureTarget,
   Part,
   PartGroup,
+  PartLink,
   PartType,
   PROFILE_SECTION_SIZE,
   ProfilePivot,
@@ -33,6 +37,14 @@ import {
   VanFaceKey,
   Vec3,
 } from '../types/design';
+import {
+  buildAccessoryCloneFromVanPart,
+  comparePartKeyAttributes,
+  computeAccessoryZoneLayouts,
+  getAccessoryZoneSpacingMm,
+  getZoneHeightForPart,
+  syncKeyAttributesToLinkedPartner,
+} from '../engine/accessoryZones';
 import {
   createEmptyProject,
   createSampleProject,
@@ -60,6 +72,7 @@ import {
   getPanelPlanarAxes,
   getPartDesignMatrixMm,
   getProfilePivotWorldPoseMm,
+  getSocketPanelSpec,
   isHorizontalPanel,
   projectWorldPosToCabinetDoorOffsets,
   projectWorldPosToDrawerOffsets,
@@ -98,6 +111,26 @@ function getInitialModeFromUrl(): AppMode {
 }
 
 function normalizeProjectHinges(project: ProjectData): ProjectData {
+  const partIds = new Set((project.parts || []).map((p) => p.id));
+  const rawLinks = Array.isArray(project.partLinks) ? project.partLinks : [];
+  const usedVanIds = new Set<string>();
+  const usedAccIds = new Set<string>();
+  const validLinks: PartLink[] = [];
+  for (const l of rawLinks) {
+    if (
+      l &&
+      partIds.has(l.vanPartId) &&
+      partIds.has(l.accessoryPartId) &&
+      l.vanPartId !== l.accessoryPartId &&
+      !usedVanIds.has(l.vanPartId) &&
+      !usedAccIds.has(l.accessoryPartId)
+    ) {
+      usedVanIds.add(l.vanPartId);
+      usedAccIds.add(l.accessoryPartId);
+      validLinks.push({ vanPartId: l.vanPartId, accessoryPartId: l.accessoryPartId });
+    }
+  }
+
   return {
     ...project,
     van: {
@@ -105,12 +138,30 @@ function normalizeProjectHinges(project: ProjectData): ProjectData {
       ...project.van,
     },
     groups: Array.isArray(project.groups) ? project.groups : [],
+    accessoryZones: Array.isArray(project.accessoryZones)
+      ? project.accessoryZones.map((z) => ({
+        id: z.id,
+        name: z.name || '配件区',
+        visible: z.visible ?? true,
+        floorColor: z.floorColor || DEFAULT_ACCESSORY_ZONE_FLOOR_COLOR,
+        width: Math.max(200, z.width || DEFAULT_VAN_BOUNDS.width),
+        height: Math.max(200, z.height || DEFAULT_VAN_BOUNDS.height),
+        length: Math.max(200, z.length || DEFAULT_VAN_BOUNDS.length),
+      }))
+      : [],
+    accessoryZoneSpacingMm:
+      typeof project.accessoryZoneSpacingMm === 'number' &&
+        Number.isFinite(project.accessoryZoneSpacingMm) &&
+        project.accessoryZoneSpacingMm >= 0
+        ? project.accessoryZoneSpacingMm
+        : DEFAULT_ACCESSORY_ZONE_SPACING_MM,
+    partLinks: validLinks,
     profilePivots: Array.isArray(project.profilePivots)
       ? project.profilePivots.map((pv) => ({
-          ...pv,
-          anchor: pv.anchor ?? 'center',
-          designAngle: clamp(pv.designAngle ?? 0, -180, 180),
-        }))
+        ...pv,
+        anchor: pv.anchor ?? 'center',
+        designAngle: clamp(pv.designAngle ?? 0, -180, 180),
+      }))
       : [],
     hinges: (project.hinges || []).map((h) => {
       const is180 = h.hingeKind === '180' || h.maxAngle === 180;
@@ -197,6 +248,11 @@ export interface DesignStore {
   selectedHingeId: string | null;
   selectedProfilePivotId: string | null;
 
+  // Active workspace zone (null = main van cabin, string = AccessoryZone.id)
+  activeZoneId: string | null;
+  cameraFocusZoneId: string | null;
+  cameraFocusZoneTick: number;
+
   showFasteners: boolean;
   showHinges: boolean;
 
@@ -244,6 +300,20 @@ export interface DesignStore {
   // Project mutations (with undo history)
   setProjectName: (name: string) => void;
   updateVanBounds: (patch: Partial<VanBounds>) => void;
+
+  // Accessory zones & part links
+  setActiveZone: (zoneId: string | null) => void;
+  focusCameraOnZone: (zoneId: string | null) => void;
+  addAccessoryZone: (name?: string) => string;
+  updateAccessoryZone: (zoneId: string, patch: Partial<AccessoryZone>) => void;
+  setAccessoryZoneSpacing: (spacingMm: number) => void;
+  deleteAccessoryZone: (zoneId: string) => void;
+  linkParts: (partAId: string, partBId: string) => boolean;
+  unlinkPart: (partId: string) => void;
+  quickCreateLinkedAccessoryPart: (
+    vanPartId: string,
+    targetZoneId?: string
+  ) => string | null;
 
   addPart: (type: PartType, options?: Partial<Part>) => string;
   updatePart: (
@@ -430,6 +500,10 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     selectedPartId: null,
     selectedHingeId: null,
     selectedProfilePivotId: null,
+
+    activeZoneId: null,
+    cameraFocusZoneId: null,
+    cameraFocusZoneTick: 0,
 
     showFasteners: true,
     showHinges: true,
@@ -644,8 +718,27 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       const sec = get().newProfileSection;
       const [sy, sz] = PROFILE_SECTION_SIZE[sec];
       const id = uid('profile');
+      const curProject = get().project;
+      const layouts = computeAccessoryZoneLayouts(
+        curProject.van,
+        curProject.accessoryZones ?? [],
+        getAccessoryZoneSpacingMm(curProject)
+      );
+      let inferredZoneId: string | null = get().activeZoneId;
+      for (const [zId, lay] of layouts.entries()) {
+        if (startMm[0] >= lay.minX - 200 && startMm[0] <= lay.maxX + 200) {
+          inferredZoneId = zId;
+          break;
+        }
+      }
+      if (
+        startMm[0] >= -curProject.van.width / 2 - 200 &&
+        startMm[0] <= curProject.van.width / 2 + 200
+      ) {
+        inferredZoneId = null;
+      }
       const count =
-        get().project.parts.filter((p) => p.type === 'profile').length + 1;
+        curProject.parts.filter((p) => p.type === 'profile').length + 1;
       const part: Part = {
         id,
         name: `铝型材 ${sec} #${count}`,
@@ -654,13 +747,19 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         size: [length, sy, sz],
         position,
         rotation,
+        zoneId: inferredZoneId,
         color: '#cbd5e1',
         visible: true,
       };
       pushAndMutate((draft) => {
         draft.parts.push(part);
       });
-      set({ selectedPartId: id, selectedHingeId: null, profileDrawStartMm: null });
+      set({
+        selectedPartId: id,
+        selectedHingeId: null,
+        profileDrawStartMm: null,
+        activeZoneId: inferredZoneId,
+      });
       get().showToast(
         `已创建 ${part.name}（长度 ${Math.round(length)} mm），可继续绘制或按 Esc 退出`,
         'success'
@@ -679,8 +778,13 @@ export const useDesignStore = create<DesignStore>((set, get) => {
 
     setIsDraggingAssembly: (isDraggingAssembly) => set({ isDraggingAssembly }),
 
-    selectPart: (id) =>
-      set({ selectedPartId: id, selectedHingeId: null, selectedProfilePivotId: null }),
+    selectPart: (id) => {
+      set({
+        selectedPartId: id,
+        selectedHingeId: null,
+        selectedProfilePivotId: null,
+      });
+    },
     selectHinge: (id) =>
       set({ selectedHingeId: id, selectedPartId: null, selectedProfilePivotId: null }),
     selectProfilePivot: (id) =>
@@ -694,12 +798,42 @@ export const useDesignStore = create<DesignStore>((set, get) => {
 
     updateVanBounds: (patch) => {
       pushAndMutate((draft) => {
+        const spacing = getAccessoryZoneSpacingMm(draft);
+        const oldLayouts = computeAccessoryZoneLayouts(
+          draft.van,
+          draft.accessoryZones ?? [],
+          spacing
+        );
         draft.van = { ...draft.van, ...patch };
+        if (patch.width !== undefined && (draft.accessoryZones?.length ?? 0) > 0) {
+          const newLayouts = computeAccessoryZoneLayouts(
+            draft.van,
+            draft.accessoryZones ?? [],
+            spacing
+          );
+          for (const p of draft.parts) {
+            if (!p.zoneId) continue;
+            const oldL = oldLayouts.get(p.zoneId);
+            const newL = newLayouts.get(p.zoneId);
+            if (oldL && newL) {
+              const dx = newL.centerX - oldL.centerX;
+              if (Math.abs(dx) > 1e-4) {
+                p.position = [
+                  Math.round((p.position[0] + dx) * 10) / 10,
+                  p.position[1],
+                  p.position[2],
+                ];
+              }
+            }
+          }
+        }
         if (patch.height !== undefined) {
           for (const p of draft.parts) {
+            if (p.zoneId) continue;
             if (p.type === 'bathroom') {
               p.size = [p.size[0], draft.van.height, p.size[2]];
               p.position = [p.position[0], draft.van.height / 2, p.position[2]];
+              syncKeyAttributesToLinkedPartner(draft, p.id);
             } else if (p.type === 'overhead-bag') {
               p.position = [
                 p.position[0],
@@ -730,9 +864,390 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       });
     },
 
+    setActiveZone: (zoneId) => {
+      if (zoneId === get().activeZoneId) return;
+      let label = '车厢';
+      if (zoneId !== null) {
+        const found = (get().project.accessoryZones ?? []).find(
+          (z) => z.id === zoneId
+        );
+        if (!found) return;
+        label = found.name;
+      }
+      const selId = get().selectedPartId;
+      let nextSelectedPartId = selId;
+      if (selId) {
+        const sel = get().project.parts.find((p) => p.id === selId);
+        if (sel && (sel.zoneId ?? null) !== zoneId) {
+          nextSelectedPartId = null;
+        }
+      }
+      set({
+        activeZoneId: zoneId,
+        selectedPartId: nextSelectedPartId,
+        selectedHingeId: null,
+        selectedProfilePivotId: null,
+        pendingFirstPartId: null,
+      });
+      get().showToast(`已切换至「${label}」`, 'info');
+    },
+
+    focusCameraOnZone: (zoneId) => {
+      set((s) => ({
+        cameraFocusZoneId: zoneId,
+        cameraFocusZoneTick: s.cameraFocusZoneTick + 1,
+      }));
+    },
+
+    addAccessoryZone: (name) => {
+      const id = uid('zone');
+      const cur = get().project;
+      const count = (cur.accessoryZones?.length ?? 0) + 1;
+      const zoneName = name?.trim() || `配件区 ${count}`;
+      const newZone: AccessoryZone = {
+        id,
+        name: zoneName,
+        visible: true,
+        floorColor: DEFAULT_ACCESSORY_ZONE_FLOOR_COLOR,
+        width: cur.van.width,
+        height: cur.van.height,
+        length: cur.van.length,
+      };
+      pushAndMutate((draft) => {
+        if (!draft.accessoryZones) draft.accessoryZones = [];
+        draft.accessoryZones.push(newZone);
+      });
+      set((s) => ({
+        activeZoneId: id,
+        selectedPartId: null,
+        selectedHingeId: null,
+        selectedProfilePivotId: null,
+        cameraFocusZoneId: id,
+        cameraFocusZoneTick: s.cameraFocusZoneTick + 1,
+      }));
+      get().showToast(`已新增「${zoneName}」`, 'success');
+      return id;
+    },
+
+    updateAccessoryZone: (zoneId, patch) => {
+      pushAndMutate((draft) => {
+        const zones = draft.accessoryZones ?? [];
+        const zone = zones.find((z) => z.id === zoneId);
+        if (!zone) return;
+
+        const spacing = getAccessoryZoneSpacingMm(draft);
+        const oldLayouts = computeAccessoryZoneLayouts(draft.van, zones, spacing);
+
+        if (patch.name !== undefined) zone.name = patch.name;
+        if (patch.visible !== undefined) zone.visible = patch.visible;
+        if (patch.floorColor !== undefined) zone.floorColor = patch.floorColor;
+        if (patch.width !== undefined) zone.width = Math.max(200, patch.width);
+        if (patch.height !== undefined) zone.height = Math.max(200, patch.height);
+        if (patch.length !== undefined) zone.length = Math.max(200, patch.length);
+
+        const newLayouts = computeAccessoryZoneLayouts(draft.van, zones, spacing);
+        for (const p of draft.parts) {
+          if (!p.zoneId) continue;
+          const oldL = oldLayouts.get(p.zoneId);
+          const newL = newLayouts.get(p.zoneId);
+          if (oldL && newL) {
+            const dx = newL.centerX - oldL.centerX;
+            if (Math.abs(dx) > 1e-4) {
+              p.position = [
+                Math.round((p.position[0] + dx) * 10) / 10,
+                p.position[1],
+                p.position[2],
+              ];
+            }
+          }
+          if (p.zoneId === zoneId && patch.height !== undefined) {
+            if (p.type === 'overhead-bag') {
+              p.position = [
+                p.position[0],
+                Math.round((zone.height - p.size[1] / 2) * 10) / 10,
+                p.position[2],
+              ];
+            }
+          }
+        }
+      });
+
+      if (patch.visible === false) {
+        const selId = get().selectedPartId;
+        if (selId) {
+          const sel = get().project.parts.find((p) => p.id === selId);
+          if (sel?.zoneId === zoneId) {
+            set({ selectedPartId: null });
+          }
+        }
+      }
+    },
+
+    setAccessoryZoneSpacing: (spacingMm) => {
+      const clamped = Math.max(0, Math.round(spacingMm));
+      pushAndMutate((draft) => {
+        const zones = draft.accessoryZones ?? [];
+        const oldSpacing = getAccessoryZoneSpacingMm(draft);
+        const oldLayouts = computeAccessoryZoneLayouts(draft.van, zones, oldSpacing);
+        draft.accessoryZoneSpacingMm = clamped;
+        const newLayouts = computeAccessoryZoneLayouts(draft.van, zones, clamped);
+        for (const p of draft.parts) {
+          if (!p.zoneId) continue;
+          const oldL = oldLayouts.get(p.zoneId);
+          const newL = newLayouts.get(p.zoneId);
+          if (oldL && newL) {
+            const dx = newL.centerX - oldL.centerX;
+            if (Math.abs(dx) > 1e-4) {
+              p.position = [
+                Math.round((p.position[0] + dx) * 10) / 10,
+                p.position[1],
+                p.position[2],
+              ];
+            }
+          }
+        }
+      });
+    },
+
+    deleteAccessoryZone: (zoneId) => {
+      const zone = (get().project.accessoryZones ?? []).find((z) => z.id === zoneId);
+      if (!zone) return;
+      pushAndMutate((draft) => {
+        const oldZones = draft.accessoryZones ?? [];
+        const spacing = getAccessoryZoneSpacingMm(draft);
+        const oldLayouts = computeAccessoryZoneLayouts(draft.van, oldZones, spacing);
+
+        const removedPartIds = new Set<string>(
+          draft.parts.filter((p) => p.zoneId === zoneId).map((p) => p.id)
+        );
+        draft.accessoryZones = oldZones.filter((z) => z.id !== zoneId);
+        draft.parts = draft.parts.filter((p) => !removedPartIds.has(p.id));
+        draft.groups = (draft.groups ?? []).filter((g) => g.zoneId !== zoneId);
+        draft.hinges = draft.hinges.filter(
+          (h) => !removedPartIds.has(h.partAId) && !removedPartIds.has(h.partBId)
+        );
+        if (draft.profilePivots) {
+          draft.profilePivots = draft.profilePivots.filter(
+            (pv) => !removedPartIds.has(pv.partId)
+          );
+        }
+        draft.fasteners = draft.fasteners.filter(
+          (f) =>
+            !removedPartIds.has(f.partAId) &&
+            !(f.partBId && removedPartIds.has(f.partBId))
+        );
+        if (draft.partLinks) {
+          draft.partLinks = draft.partLinks.filter(
+            (l) =>
+              !removedPartIds.has(l.vanPartId) &&
+              !removedPartIds.has(l.accessoryPartId)
+          );
+        }
+        if (draft.annotations) {
+          draft.annotations = draft.annotations.filter((a) => {
+            if (a.kind !== 'measure') return true;
+            if (a.targetA.kind === 'part' && removedPartIds.has(a.targetA.partId))
+              return false;
+            if (a.targetB.kind === 'part' && removedPartIds.has(a.targetB.partId))
+              return false;
+            return true;
+          });
+        }
+
+        const newLayouts = computeAccessoryZoneLayouts(
+          draft.van,
+          draft.accessoryZones,
+          spacing
+        );
+        for (const p of draft.parts) {
+          if (!p.zoneId) continue;
+          const oldL = oldLayouts.get(p.zoneId);
+          const newL = newLayouts.get(p.zoneId);
+          if (oldL && newL) {
+            const dx = newL.centerX - oldL.centerX;
+            if (Math.abs(dx) > 1e-4) {
+              p.position = [
+                Math.round((p.position[0] + dx) * 10) / 10,
+                p.position[1],
+                p.position[2],
+              ];
+            }
+          }
+        }
+      });
+
+      const nextState: Partial<DesignStore> = {};
+      if (get().activeZoneId === zoneId) {
+        nextState.activeZoneId = null;
+      }
+      const selId = get().selectedPartId;
+      if (selId && !get().project.parts.some((p) => p.id === selId)) {
+        nextState.selectedPartId = null;
+      }
+      if (Object.keys(nextState).length > 0) set(nextState);
+      get().showToast(`已删除配件区「${zone.name}」`, 'info');
+    },
+
+    linkParts: (partAId, partBId) => {
+      const { project } = get();
+      const pA = project.parts.find((p) => p.id === partAId);
+      const pB = project.parts.find((p) => p.id === partBId);
+      if (!pA || !pB) {
+        get().showToast('关联失败：构件不存在', 'warn');
+        return false;
+      }
+      if (pA.id === pB.id) {
+        get().showToast('不能将构件与自身关联', 'warn');
+        return false;
+      }
+
+      const aIsAcc = Boolean(pA.zoneId);
+      const bIsAcc = Boolean(pB.zoneId);
+      if (aIsAcc === bIsAcc) {
+        get().showToast('只能在「车厢构件」与「配件区构件」之间建立关联', 'warn');
+        return false;
+      }
+
+      const vanPart = aIsAcc ? pB : pA;
+      const accPart = aIsAcc ? pA : pB;
+
+      const links = project.partLinks ?? [];
+      if (
+        links.some(
+          (l) =>
+            l.vanPartId === vanPart.id || l.accessoryPartId === accPart.id
+        )
+      ) {
+        get().showToast('关联失败：构件已存在一对一绑定关系，请先解除原绑定', 'warn');
+        return false;
+      }
+
+      const cmp = comparePartKeyAttributes(vanPart, accPart);
+      if (!cmp.equal) {
+        get().showToast(
+          `禁止关联：关键属性不一致（${cmp.diffs.join('、')}）`,
+          'warn'
+        );
+        return false;
+      }
+
+      pushAndMutate((draft) => {
+        if (!draft.partLinks) draft.partLinks = [];
+        draft.partLinks.push({
+          vanPartId: vanPart.id,
+          accessoryPartId: accPart.id,
+        });
+      });
+      get().showToast(`已建立关联：「${vanPart.name}」⇄「${accPart.name}」`, 'success');
+      return true;
+    },
+
+    unlinkPart: (partId) => {
+      const existed = (get().project.partLinks ?? []).some(
+        (l) => l.vanPartId === partId || l.accessoryPartId === partId
+      );
+      if (!existed) return;
+      pushAndMutate((draft) => {
+        draft.partLinks = (draft.partLinks ?? []).filter(
+          (l) => l.vanPartId !== partId && l.accessoryPartId !== partId
+        );
+      });
+      get().showToast('已解除构件绑定关系', 'info');
+    },
+
+    quickCreateLinkedAccessoryPart: (vanPartId, targetZoneId) => {
+      const cur = get().project;
+      const vanPart = cur.parts.find((p) => p.id === vanPartId);
+      if (!vanPart || vanPart.zoneId) {
+        get().showToast('只能从车厢构件快速创建到配件区', 'warn');
+        return null;
+      }
+
+      const existingLink = (cur.partLinks ?? []).find(
+        (l) => l.vanPartId === vanPartId
+      );
+      if (existingLink) {
+        get().showToast('该车厢构件已绑定配件区构件（一对一关系）', 'warn');
+        get().selectPart(existingLink.accessoryPartId);
+        return null;
+      }
+
+      const newId = uid(vanPart.type);
+      let resolvedZoneId = targetZoneId;
+      let resolvedZoneName = '';
+
+      pushAndMutate((draft) => {
+        if (!draft.accessoryZones) draft.accessoryZones = [];
+        let targetZone = resolvedZoneId
+          ? draft.accessoryZones.find((z) => z.id === resolvedZoneId)
+          : draft.accessoryZones[0];
+
+        if (!targetZone) {
+          const zId = uid('zone');
+          targetZone = {
+            id: zId,
+            name: `配件区 ${draft.accessoryZones.length + 1}`,
+            visible: true,
+            floorColor: DEFAULT_ACCESSORY_ZONE_FLOOR_COLOR,
+            width: draft.van.width,
+            height: draft.van.height,
+            length: draft.van.length,
+          };
+          draft.accessoryZones.push(targetZone);
+        } else if (!targetZone.visible) {
+          targetZone.visible = true;
+        }
+
+        resolvedZoneId = targetZone.id;
+        resolvedZoneName = targetZone.name;
+
+        const layouts = computeAccessoryZoneLayouts(
+          draft.van,
+          draft.accessoryZones,
+          getAccessoryZoneSpacingMm(draft)
+        );
+        const layout = layouts.get(targetZone.id)!;
+        const clone = buildAccessoryCloneFromVanPart(vanPart, layout, newId);
+        draft.parts.push(clone);
+
+        if (!draft.partLinks) draft.partLinks = [];
+        draft.partLinks.push({
+          vanPartId: vanPart.id,
+          accessoryPartId: newId,
+        });
+      });
+
+      set((s) => ({
+        selectedPartId: newId,
+        selectedHingeId: null,
+        selectedProfilePivotId: null,
+        activeZoneId: resolvedZoneId ?? null,
+        cameraFocusZoneId: resolvedZoneId ?? null,
+        cameraFocusZoneTick: s.cameraFocusZoneTick + 1,
+      }));
+      get().showToast(
+        `已在「${resolvedZoneName}」创建「${vanPart.name}」并建立绑定`,
+        'success'
+      );
+      return newId;
+    },
+
     addPart: (type, options) => {
       const id = uid(type);
-      const count = get().project.parts.filter((p) => p.type === type).length + 1;
+      const curProject = get().project;
+      const count = curProject.parts.filter((p) => p.type === type).length + 1;
+      const targetZoneId =
+        options?.zoneId !== undefined ? options.zoneId : get().activeZoneId;
+      const zoneLayout = targetZoneId
+        ? computeAccessoryZoneLayouts(
+          curProject.van,
+          curProject.accessoryZones ?? [],
+          getAccessoryZoneSpacingMm(curProject)
+        ).get(targetZoneId)
+        : undefined;
+      const zoneCenterX = zoneLayout ? zoneLayout.centerX : 0;
+      const zoneWidth = zoneLayout ? zoneLayout.zone.width : curProject.van.width;
+      const zoneHeight = zoneLayout ? zoneLayout.zone.height : curProject.van.height;
 
       let part: Part;
       if (type === 'panel') {
@@ -741,8 +1256,9 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           name: `板材 #${count}`,
           type: 'panel',
           size: [600, 18, 450],
-          position: [0, 450, 0],
+          position: [zoneCenterX, 450, 0],
           rotation: [0, 0, 0],
+          zoneId: targetZoneId,
           color: '#d6a976',
           visible: true,
           ...options,
@@ -756,8 +1272,9 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           type: 'profile',
           profileSection: sec,
           size: [600, sy, sz],
-          position: [0, 400, 0],
+          position: [zoneCenterX, 400, 0],
           rotation: [0, 0, 0],
+          zoneId: targetZoneId,
           color: '#cbd5e1',
           visible: true,
           ...options,
@@ -779,30 +1296,30 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           type,
           seatConfig: cfg,
           size,
-          position: [0, size[1] / 2, 400],
+          position: [zoneCenterX, size[1] / 2, 400],
           rotation: [0, 0, 0],
+          zoneId: targetZoneId,
           color: '#334155',
           visible: true,
           ...options,
         };
       } else if (type === 'bathroom') {
-        const vanH = get().project.van.height;
         part = {
           id,
           name: `卫生间 #${count}`,
           type: 'bathroom',
           bathroomConfig: { curtainState: 'expanded' },
-          size: [850, vanH, 850],
-          position: [0, vanH / 2, 0],
+          size: [850, zoneHeight, 850],
+          position: [zoneCenterX, zoneHeight / 2, 0],
           rotation: [0, 0, 0],
+          zoneId: targetZoneId,
           color: '#e2e8f0',
           visible: true,
           ...options,
         };
-        part.size = [part.size[0], vanH, part.size[2]];
-        part.position = [part.position[0], vanH / 2, part.position[2]];
+        part.size = [part.size[0], zoneHeight, part.size[2]];
+        part.position = [part.position[0], zoneHeight / 2, part.position[2]];
       } else if (type === 'overhead-bag') {
-        const van = get().project.van;
         const bagW = 360;
         const bagH = 320;
         const bagD = 900;
@@ -812,11 +1329,12 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           type: 'overhead-bag',
           size: [bagW, bagH, bagD],
           position: [
-            Math.round((-van.width / 2 + bagW / 2) * 10) / 10,
-            Math.round((van.height - bagH / 2) * 10) / 10,
+            Math.round((zoneCenterX - zoneWidth / 2 + bagW / 2) * 10) / 10,
+            Math.round((zoneHeight - bagH / 2) * 10) / 10,
             0,
           ],
           rotation: [0, 0, 0],
+          zoneId: targetZoneId,
           color: '#475569',
           visible: true,
           ...options,
@@ -824,7 +1342,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         part.rotation = [0, part.rotation[1], 0];
         part.position = [
           part.position[0],
-          Math.round((van.height - part.size[1] / 2) * 10) / 10,
+          Math.round((zoneHeight - part.size[1] / 2) * 10) / 10,
           part.position[2],
         ];
       } else {
@@ -833,8 +1351,9 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           name: `软垫 #${count}`,
           type: 'cushion',
           size: [600, 80, 450],
-          position: [0, 500, 0],
+          position: [zoneCenterX, 500, 0],
           rotation: [0, 0, 0],
+          zoneId: targetZoneId,
           color: '#475569',
           visible: true,
           ...options,
@@ -854,7 +1373,19 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         const target = draft.parts.find((p) => p.id === id);
         if (!target) return;
 
-        if (target.type === 'cabinet-door' && target.cabinetDoorConfig) {
+        const isHostedCabinetDoor =
+          target.type === 'cabinet-door' &&
+          target.cabinetDoorConfig &&
+          (target.cabinetDoorConfig.mountMode === 'panel'
+            ? Boolean(
+              draft.parts.find((p) => p.id === target.cabinetDoorConfig!.panelAId)
+            )
+            : Boolean(
+              draft.parts.find((p) => p.id === target.cabinetDoorConfig!.panelAId) &&
+              draft.parts.find((p) => p.id === target.cabinetDoorConfig!.panelBId)
+            ));
+
+        if (isHostedCabinetDoor && target.cabinetDoorConfig) {
           if (target.cabinetDoorConfig.mountMode === 'panel') {
             const host = draft.parts.find(
               (p) => p.id === target.cabinetDoorConfig!.panelAId
@@ -912,66 +1443,97 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           if (patch.color !== undefined) target.color = patch.color;
           if (patch.visible !== undefined) target.visible = patch.visible;
           if (patch.groupId !== undefined) target.groupId = patch.groupId;
+          if (patch.name !== undefined || patch.color !== undefined) {
+            syncKeyAttributesToLinkedPartner(draft, id);
+          }
           return;
         }
 
-        if (target.type === 'drawer' && target.drawerConfig) {
+        const isHostedDrawer =
+          target.type === 'drawer' &&
+          target.drawerConfig &&
+          Boolean(
+            draft.parts.find((p) => p.id === target.drawerConfig!.panelAId) &&
+            draft.parts.find((p) => p.id === target.drawerConfig!.panelBId)
+          );
+
+        if (isHostedDrawer && target.drawerConfig) {
           const panelA = draft.parts.find(
             (p) => p.id === target.drawerConfig!.panelAId
-          );
+          )!;
           const panelB = draft.parts.find(
             (p) => p.id === target.drawerConfig!.panelBId
-          );
-          if (panelA && panelB) {
-            const nextCfg = { ...target.drawerConfig };
-            if (patch.position) {
-              const { offsetPull, offsetVertical } =
-                projectWorldPosToDrawerOffsets(panelA, panelB, patch.position);
-              nextCfg.offsetPull = offsetPull;
-              nextCfg.offsetVertical = offsetVertical;
-            }
-            const solved = computeDrawerBetweenPanels(panelA, panelB, nextCfg);
-            target.drawerConfig = solved.config;
-            target.position = solved.position;
-            target.rotation = solved.rotation;
-            target.size = solved.size;
+          )!;
+          const nextCfg = { ...target.drawerConfig };
+          if (patch.position) {
+            const { offsetPull, offsetVertical } =
+              projectWorldPosToDrawerOffsets(panelA, panelB, patch.position);
+            nextCfg.offsetPull = offsetPull;
+            nextCfg.offsetVertical = offsetVertical;
           }
+          const solved = computeDrawerBetweenPanels(panelA, panelB, nextCfg);
+          target.drawerConfig = solved.config;
+          target.position = solved.position;
+          target.rotation = solved.rotation;
+          target.size = solved.size;
           if (patch.name !== undefined) target.name = patch.name;
           if (patch.color !== undefined) target.color = patch.color;
           if (patch.visible !== undefined) target.visible = patch.visible;
           if (patch.groupId !== undefined) target.groupId = patch.groupId;
+          if (patch.name !== undefined || patch.color !== undefined) {
+            syncKeyAttributesToLinkedPartner(draft, id);
+          }
           return;
         }
 
-        if (target.type === 'sink' && target.sinkConfig) {
+        const isHostedSink =
+          target.type === 'sink' &&
+          target.sinkConfig &&
+          Boolean(
+            draft.parts.find((p) => p.id === target.sinkConfig!.hostPanelId)
+          );
+
+        if (isHostedSink && target.sinkConfig) {
           const host = draft.parts.find(
             (p) => p.id === target.sinkConfig!.hostPanelId
-          );
-          if (host) {
-            const nextCfg = { ...target.sinkConfig };
-            if (patch.position) {
-              const { offsetU, offsetV } = projectWorldPosToSinkOffsets(
-                host,
-                nextCfg,
-                patch.position
-              );
-              nextCfg.offsetU = offsetU;
-              nextCfg.offsetV = offsetV;
-            }
-            const solved = computeMountedSinkPose(host, nextCfg);
-            target.sinkConfig = solved.config;
-            target.position = solved.position;
-            target.rotation = solved.rotation;
-            target.size = solved.size;
+          )!;
+          const nextCfg = { ...target.sinkConfig };
+          if (patch.position) {
+            const { offsetU, offsetV } = projectWorldPosToSinkOffsets(
+              host,
+              nextCfg,
+              patch.position
+            );
+            nextCfg.offsetU = offsetU;
+            nextCfg.offsetV = offsetV;
           }
+          const solved = computeMountedSinkPose(host, nextCfg);
+          target.sinkConfig = solved.config;
+          target.position = solved.position;
+          target.rotation = solved.rotation;
+          target.size = solved.size;
           if (patch.name !== undefined) target.name = patch.name;
           if (patch.color !== undefined) target.color = patch.color;
           if (patch.visible !== undefined) target.visible = patch.visible;
           if (patch.groupId !== undefined) target.groupId = patch.groupId;
+          if (patch.name !== undefined || patch.color !== undefined) {
+            syncKeyAttributesToLinkedPartner(draft, id);
+          }
           return;
         }
 
-        if (target.type === 'socket-86' && target.socket86Config) {
+        const isHostedSocket =
+          target.type === 'socket-86' &&
+          target.socket86Config &&
+          (target.socket86Config.hostKind === 'van-left' ||
+            target.socket86Config.hostKind === 'van-right' ||
+            Boolean(
+              draft.parts.find(
+                (p) => p.id === target.socket86Config!.hostPanelId
+              )
+            ));
+
+        if (isHostedSocket && target.socket86Config) {
           const isVanWall =
             target.socket86Config.hostKind === 'van-left' ||
             target.socket86Config.hostKind === 'van-right';
@@ -993,41 +1555,10 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           } else {
             const host = draft.parts.find(
               (p) => p.id === target.socket86Config!.hostPanelId
-            );
-            if (host) {
-              const nextCfg = { ...target.socket86Config };
-              if (patch.position) {
-                const { offsetU, offsetV } = projectWorldPosToSocket86Offsets(
-                  host,
-                  nextCfg,
-                  patch.position
-                );
-                nextCfg.offsetU = offsetU;
-                nextCfg.offsetV = offsetV;
-              }
-              const solved = computeMountedSocket86Pose(host, nextCfg);
-              target.socket86Config = solved.config;
-              target.position = solved.position;
-              target.rotation = solved.rotation;
-              target.size = solved.size;
-            }
-          }
-          if (patch.name !== undefined) target.name = patch.name;
-          if (patch.color !== undefined) target.color = patch.color;
-          if (patch.visible !== undefined) target.visible = patch.visible;
-          if (patch.groupId !== undefined) target.groupId = patch.groupId;
-          return;
-        }
-
-        if (target.type === 'slide-rail' && target.slideRailConfig) {
-          // Constrain slide-rail movement strictly onto its host panel's embedded plane
-          const host = draft.parts.find(
-            (p) => p.id === target.slideRailConfig!.hostPanelId
-          );
-          if (host) {
-            let nextCfg = { ...target.slideRailConfig };
+            )!;
+            const nextCfg = { ...target.socket86Config };
             if (patch.position) {
-              const { offsetU, offsetV } = projectWorldPosToSlideRailOffsets(
+              const { offsetU, offsetV } = projectWorldPosToSocket86Offsets(
                 host,
                 nextCfg,
                 patch.position
@@ -1035,8 +1566,8 @@ export const useDesignStore = create<DesignStore>((set, get) => {
               nextCfg.offsetU = offsetU;
               nextCfg.offsetV = offsetV;
             }
-            const solved = computeEmbeddedSlideRailPose(host, nextCfg);
-            target.slideRailConfig = solved.config;
+            const solved = computeMountedSocket86Pose(host, nextCfg);
+            target.socket86Config = solved.config;
             target.position = solved.position;
             target.rotation = solved.rotation;
             target.size = solved.size;
@@ -1045,6 +1576,48 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           if (patch.color !== undefined) target.color = patch.color;
           if (patch.visible !== undefined) target.visible = patch.visible;
           if (patch.groupId !== undefined) target.groupId = patch.groupId;
+          if (patch.name !== undefined || patch.color !== undefined) {
+            syncKeyAttributesToLinkedPartner(draft, id);
+          }
+          return;
+        }
+
+        const isHostedSlideRail =
+          target.type === 'slide-rail' &&
+          target.slideRailConfig &&
+          Boolean(
+            draft.parts.find(
+              (p) => p.id === target.slideRailConfig!.hostPanelId
+            )
+          );
+
+        if (isHostedSlideRail && target.slideRailConfig) {
+          // Constrain slide-rail movement strictly onto its host panel's embedded plane
+          const host = draft.parts.find(
+            (p) => p.id === target.slideRailConfig!.hostPanelId
+          )!;
+          const nextCfg = { ...target.slideRailConfig };
+          if (patch.position) {
+            const { offsetU, offsetV } = projectWorldPosToSlideRailOffsets(
+              host,
+              nextCfg,
+              patch.position
+            );
+            nextCfg.offsetU = offsetU;
+            nextCfg.offsetV = offsetV;
+          }
+          const solved = computeEmbeddedSlideRailPose(host, nextCfg);
+          target.slideRailConfig = solved.config;
+          target.position = solved.position;
+          target.rotation = solved.rotation;
+          target.size = solved.size;
+          if (patch.name !== undefined) target.name = patch.name;
+          if (patch.color !== undefined) target.color = patch.color;
+          if (patch.visible !== undefined) target.visible = patch.visible;
+          if (patch.groupId !== undefined) target.groupId = patch.groupId;
+          if (patch.name !== undefined || patch.color !== undefined) {
+            syncKeyAttributesToLinkedPartner(draft, id);
+          }
           return;
         }
 
@@ -1067,29 +1640,43 @@ export const useDesignStore = create<DesignStore>((set, get) => {
             : null;
 
         Object.assign(target, patch);
+        const zoneH = getZoneHeightForPart(target, draft);
         if (target.type === 'profile' && patch.profileSection) {
           const [sy, sz] = PROFILE_SECTION_SIZE[patch.profileSection];
           target.size = [target.size[0], sy, sz];
         }
         if (target.type === 'bathroom') {
-          target.size = [target.size[0], draft.van.height, target.size[2]];
+          if (!target.zoneId) {
+            target.size = [target.size[0], draft.van.height, target.size[2]];
+          }
           target.position = [
             target.position[0],
-            draft.van.height / 2,
+            Math.round((target.size[1] / 2) * 10) / 10,
             target.position[2],
           ];
         } else if (target.type === 'overhead-bag') {
           target.size = [
             Math.max(120, target.size[0]),
-            Math.max(100, Math.min(draft.van.height - 200, target.size[1])),
+            Math.max(100, Math.min(zoneH - 200, target.size[1])),
             Math.max(150, target.size[2]),
           ];
           target.rotation = [0, target.rotation[1], 0];
           target.position = [
             target.position[0],
-            Math.round((draft.van.height - target.size[1] / 2) * 10) / 10,
+            Math.round((zoneH - target.size[1] / 2) * 10) / 10,
             target.position[2],
           ];
+        }
+
+        if (
+          patch.name !== undefined ||
+          patch.color !== undefined ||
+          patch.size !== undefined ||
+          patch.profileSection !== undefined ||
+          patch.profileSealedFaces !== undefined ||
+          patch.bathroomConfig !== undefined
+        ) {
+          syncKeyAttributesToLinkedPartner(draft, id);
         }
 
         if (oldMat) {
@@ -1248,6 +1835,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           Math.round((target.position[1] + worldShift.y) * 10) / 10,
           Math.round((target.position[2] + worldShift.z) * 10) / 10,
         ];
+        syncKeyAttributesToLinkedPartner(draft, id);
       });
     },
 
@@ -1289,6 +1877,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         rotation: solved.rotation,
         color: '#94a3b8',
         groupId: host.groupId ?? null,
+        zoneId: host.zoneId ?? null,
         visible: true,
       };
 
@@ -1307,19 +1896,30 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         if (!target || target.type !== 'slide-rail' || !target.slideRailConfig) {
           return;
         }
-        const host = draft.parts.find(
-          (p) => p.id === target.slideRailConfig!.hostPanelId
-        );
-        if (!host) return;
         const nextCfg: SlideRailConfig = {
           ...target.slideRailConfig,
           ...patch,
         };
-        const solved = computeEmbeddedSlideRailPose(host, nextCfg);
-        target.slideRailConfig = solved.config;
-        target.position = solved.position;
-        target.rotation = solved.rotation;
-        target.size = solved.size;
+        const host = draft.parts.find(
+          (p) => p.id === target.slideRailConfig!.hostPanelId
+        );
+        if (host) {
+          const solved = computeEmbeddedSlideRailPose(host, nextCfg);
+          target.slideRailConfig = solved.config;
+          target.position = solved.position;
+          target.rotation = solved.rotation;
+          target.size = solved.size;
+        } else {
+          target.slideRailConfig = nextCfg;
+          const [uAxis, vAxis] = getPanelPlanarAxes(nextCfg.thicknessAxis);
+          const runAxis = nextCfg.runAxisIndex === 0 ? uAxis : vAxis;
+          const crossAxis = nextCfg.runAxisIndex === 0 ? vAxis : uAxis;
+          const nextSize: Vec3 = [...target.size] as Vec3;
+          nextSize[runAxis] = Math.max(40, nextCfg.length);
+          nextSize[crossAxis] = Math.max(12, nextCfg.width);
+          target.size = nextSize;
+        }
+        syncKeyAttributesToLinkedPartner(draft, id);
       };
 
       if (pushHistory) {
@@ -1352,6 +1952,10 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       }
       if (panelA.id === panelB.id) {
         get().showToast('请选择两个不同的支撑构件', 'warn');
+        return null;
+      }
+      if ((panelA.zoneId ?? null) !== (panelB.zoneId ?? null)) {
+        get().showToast('抽屉两侧支撑构件必须位于同一区域', 'warn');
         return null;
       }
       if (bothProfiles && !areProfilesHorizontalParallel(panelA, panelB)) {
@@ -1398,6 +2002,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         rotation: solved.rotation,
         color: '#d6a976',
         groupId: panelA.groupId ?? null,
+        zoneId: panelA.zoneId ?? null,
         visible: true,
       };
 
@@ -1424,22 +2029,31 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         if (!target || target.type !== 'drawer' || !target.drawerConfig) {
           return;
         }
+        const nextCfg: DrawerConfig = {
+          ...target.drawerConfig,
+          ...patch,
+        };
         const panelA = draft.parts.find(
           (p) => p.id === target.drawerConfig!.panelAId
         );
         const panelB = draft.parts.find(
           (p) => p.id === target.drawerConfig!.panelBId
         );
-        if (!panelA || !panelB) return;
-        const nextCfg: DrawerConfig = {
-          ...target.drawerConfig,
-          ...patch,
-        };
-        const solved = computeDrawerBetweenPanels(panelA, panelB, nextCfg);
-        target.drawerConfig = solved.config;
-        target.position = solved.position;
-        target.rotation = solved.rotation;
-        target.size = solved.size;
+        if (panelA && panelB) {
+          const solved = computeDrawerBetweenPanels(panelA, panelB, nextCfg);
+          target.drawerConfig = solved.config;
+          target.position = solved.position;
+          target.rotation = solved.rotation;
+          target.size = solved.size;
+        } else {
+          target.drawerConfig = nextCfg;
+          target.size = [
+            target.size[0],
+            Math.max(40, nextCfg.height),
+            Math.max(80, nextCfg.depth),
+          ];
+        }
+        syncKeyAttributesToLinkedPartner(draft, id);
       };
 
       if (pushHistory) {
@@ -1471,6 +2085,10 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       }
       if (panelA.id === panelB.id) {
         get().showToast('请选择两块不同的板材', 'warn');
+        return null;
+      }
+      if ((panelA.zoneId ?? null) !== (panelB.zoneId ?? null)) {
+        get().showToast('柜门两侧板材必须位于同一区域', 'warn');
         return null;
       }
 
@@ -1505,6 +2123,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         rotation: solved.rotation,
         color: '#d6a976',
         groupId: panelA.groupId ?? null,
+        zoneId: panelA.zoneId ?? null,
         visible: true,
       };
 
@@ -1606,6 +2225,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         rotation: solved.rotation,
         color: '#d6a976',
         groupId: host.groupId ?? null,
+        zoneId: host.zoneId ?? null,
         visible: true,
       };
 
@@ -1642,22 +2262,39 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         };
         if (nextCfg.mountMode === 'panel') {
           const host = draft.parts.find((p) => p.id === nextCfg.panelAId);
-          if (!host) return;
-          const solved = computeCabinetDoorOnPanel(host, nextCfg);
-          target.cabinetDoorConfig = solved.config;
-          target.position = solved.position;
-          target.rotation = solved.rotation;
-          target.size = solved.size;
+          if (host) {
+            const solved = computeCabinetDoorOnPanel(host, nextCfg);
+            target.cabinetDoorConfig = solved.config;
+            target.position = solved.position;
+            target.rotation = solved.rotation;
+            target.size = solved.size;
+          } else {
+            target.cabinetDoorConfig = nextCfg;
+            target.size = [
+              Math.max(40, nextCfg.width ?? target.size[0]),
+              Math.max(40, nextCfg.height),
+              Math.max(8, nextCfg.thickness),
+            ];
+          }
         } else {
           const panelA = draft.parts.find((p) => p.id === nextCfg.panelAId);
           const panelB = draft.parts.find((p) => p.id === nextCfg.panelBId);
-          if (!panelA || !panelB) return;
-          const solved = computeCabinetDoorBetweenPanels(panelA, panelB, nextCfg);
-          target.cabinetDoorConfig = solved.config;
-          target.position = solved.position;
-          target.rotation = solved.rotation;
-          target.size = solved.size;
+          if (panelA && panelB) {
+            const solved = computeCabinetDoorBetweenPanels(panelA, panelB, nextCfg);
+            target.cabinetDoorConfig = solved.config;
+            target.position = solved.position;
+            target.rotation = solved.rotation;
+            target.size = solved.size;
+          } else {
+            target.cabinetDoorConfig = nextCfg;
+            target.size = [
+              Math.max(40, nextCfg.width ?? target.size[0]),
+              Math.max(40, nextCfg.height),
+              Math.max(8, nextCfg.thickness),
+            ];
+          }
         }
+        syncKeyAttributesToLinkedPartner(draft, id);
       };
 
       if (pushHistory) {
@@ -1711,6 +2348,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         rotation: solved.rotation,
         color: '#22262c',
         groupId: host.groupId ?? null,
+        zoneId: host.zoneId ?? null,
         visible: true,
       };
 
@@ -1785,17 +2423,33 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           target.position = solved.position;
           target.rotation = solved.rotation;
           target.size = solved.size;
+          syncKeyAttributesToLinkedPartner(draft, id);
           return;
         }
         const host = draft.parts.find(
           (p) => p.id === target.socket86Config!.hostPanelId
         );
-        if (!host) return;
-        const solved = computeMountedSocket86Pose(host, nextCfg);
-        target.socket86Config = solved.config;
-        target.position = solved.position;
-        target.rotation = solved.rotation;
-        target.size = solved.size;
+        if (host) {
+          const solved = computeMountedSocket86Pose(host, nextCfg);
+          target.socket86Config = solved.config;
+          target.position = solved.position;
+          target.rotation = solved.rotation;
+          target.size = solved.size;
+        } else {
+          const spec = getSocketPanelSpec(nextCfg);
+          target.socket86Config = {
+            ...nextCfg,
+            gbCount: spec.gbCount,
+            dcCount: spec.dcCount,
+          };
+          const [uAxis, vAxis] = getPanelPlanarAxes(nextCfg.thicknessAxis);
+          const nextSize: Vec3 = [...target.size] as Vec3;
+          nextSize[uAxis] = spec.panelLength;
+          nextSize[vAxis] = spec.panelHeight;
+          nextSize[nextCfg.thicknessAxis] = spec.panelThick;
+          target.size = nextSize;
+        }
+        syncKeyAttributesToLinkedPartner(draft, id);
       };
 
       if (pushHistory) {
@@ -1846,6 +2500,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         rotation: solved.rotation,
         color: '#cbd5e1',
         groupId: host.groupId ?? null,
+        zoneId: host.zoneId ?? null,
         visible: true,
       };
 
@@ -1865,19 +2520,29 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       const apply = (draft: ProjectData) => {
         const target = draft.parts.find((p) => p.id === id);
         if (!target || target.type !== 'sink' || !target.sinkConfig) return;
-        const host = draft.parts.find(
-          (p) => p.id === target.sinkConfig!.hostPanelId
-        );
-        if (!host) return;
         const nextCfg: SinkConfig = {
           ...target.sinkConfig,
           ...patch,
         };
-        const solved = computeMountedSinkPose(host, nextCfg);
-        target.sinkConfig = solved.config;
-        target.position = solved.position;
-        target.rotation = solved.rotation;
-        target.size = solved.size;
+        const host = draft.parts.find(
+          (p) => p.id === target.sinkConfig!.hostPanelId
+        );
+        if (host) {
+          const solved = computeMountedSinkPose(host, nextCfg);
+          target.sinkConfig = solved.config;
+          target.position = solved.position;
+          target.rotation = solved.rotation;
+          target.size = solved.size;
+        } else {
+          target.sinkConfig = nextCfg;
+          const [uAxis, vAxis] = getPanelPlanarAxes(nextCfg.thicknessAxis);
+          const nextSize: Vec3 = [...target.size] as Vec3;
+          nextSize[uAxis] = Math.max(120, nextCfg.outerWidth);
+          nextSize[vAxis] = Math.max(120, nextCfg.outerLength);
+          nextSize[nextCfg.thicknessAxis] = Math.max(60, nextCfg.height);
+          target.size = nextSize;
+        }
+        syncKeyAttributesToLinkedPartner(draft, id);
       };
 
       if (pushHistory) {
@@ -1892,11 +2557,20 @@ export const useDesignStore = create<DesignStore>((set, get) => {
 
     addGroup: (name) => {
       const id = uid('grp');
-      const count = (get().project.groups?.length ?? 0) + 1;
+      const curZoneId = get().activeZoneId;
+      const count =
+        (get().project.groups ?? []).filter(
+          (g) => (g.zoneId ?? null) === curZoneId
+        ).length + 1;
       const grpName = name?.trim() || `分组 #${count}`;
       pushAndMutate((draft) => {
         if (!draft.groups) draft.groups = [];
-        const newGrp: PartGroup = { id, name: grpName, collapsed: false };
+        const newGrp: PartGroup = {
+          id,
+          name: grpName,
+          collapsed: false,
+          zoneId: curZoneId,
+        };
         draft.groups.push(newGrp);
       });
       get().showToast(`已新建分组「${grpName}」`, 'success');
@@ -2029,6 +2703,13 @@ export const useDesignStore = create<DesignStore>((set, get) => {
             !removedIds.has(f.partAId) &&
             !(f.partBId && removedIds.has(f.partBId))
         );
+        if (draft.partLinks) {
+          draft.partLinks = draft.partLinks.filter(
+            (l) =>
+              !removedIds.has(l.vanPartId) &&
+              !removedIds.has(l.accessoryPartId)
+          );
+        }
       });
       if (get().selectedPartId === id) {
         set({ selectedPartId: null });
@@ -2043,9 +2724,24 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     },
 
     handlePartClickInDesign: (partId) => {
-      const { activeTool, pendingFirstPartId, project } = get();
+      const { activeTool, pendingFirstPartId, project, activeZoneId } = get();
       const clicked = project.parts.find((p) => p.id === partId);
       if (!clicked) return;
+
+      const clickedZoneId = clicked.zoneId ?? null;
+      const isInactiveZone = clickedZoneId !== activeZoneId;
+      if (isInactiveZone) {
+        // Inactive accessory zones cannot be operated on (only double-click switches zone).
+        // Inactive van cabin parts can still be selected in read-only mode to quick-create into the active accessory zone.
+        if (clickedZoneId === null && activeZoneId !== null) {
+          set({
+            selectedPartId: partId,
+            selectedHingeId: null,
+            selectedProfilePivotId: null,
+          });
+        }
+        return;
+      }
 
       if (activeTool === 'select') {
         set({
@@ -3150,6 +3846,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         selectedPartId: null,
         selectedHingeId: null,
         selectedProfilePivotId: null,
+        activeZoneId: null,
         hingeAngles: {},
         profilePivotAngles: {},
         drawerPulls: {},

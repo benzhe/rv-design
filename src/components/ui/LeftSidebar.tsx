@@ -2,12 +2,15 @@ import React, { useMemo, useState } from 'react';
 import {
   Anchor,
   Armchair,
+  ArrowRightFromLine,
   Bath,
+  Box,
   Camera,
   ChevronDown,
   ChevronRight,
   Columns3,
   Copy,
+  Crosshair,
   DoorClosed,
   Droplets,
   Eye,
@@ -15,12 +18,14 @@ import {
   Folder,
   FolderPlus,
   Inbox,
+  Layers,
   Link2,
   Lock,
   MousePointer2,
   Package,
   Pencil,
   Plug,
+  Plus,
   RefreshCw,
   RotateCw,
   Ruler,
@@ -31,9 +36,13 @@ import {
   Type,
 } from 'lucide-react';
 import { useDesignStore } from '../../store/useDesignStore';
-import { formatProfileSpecLabel } from '../../types/design';
+import {
+  DEFAULT_ACCESSORY_ZONE_FLOOR_COLOR,
+  formatProfileSpecLabel,
+} from '../../types/design';
 import { buildKinematicGraph } from '../../engine/kinematics';
 import { resolveMeasureAnnotation } from '../../engine/annotations';
+import { buildLinkedPartMap } from '../../engine/accessoryZones';
 import { Annotation, Part } from '../../types/design';
 
 export const LeftSidebar: React.FC = () => {
@@ -43,10 +52,19 @@ export const LeftSidebar: React.FC = () => {
   const selectedPartId = useDesignStore((s) => s.selectedPartId);
   const selectedHingeId = useDesignStore((s) => s.selectedHingeId);
   const selectedProfilePivotId = useDesignStore((s) => s.selectedProfilePivotId);
+  const activeZoneId = useDesignStore((s) => s.activeZoneId);
   const hingeAngles = useDesignStore((s) => s.hingeAngles);
   const profilePivotAngles = useDesignStore((s) => s.profilePivotAngles);
 
   const setActiveTool = useDesignStore((s) => s.setActiveTool);
+  const setActiveZone = useDesignStore((s) => s.setActiveZone);
+  const focusCameraOnZone = useDesignStore((s) => s.focusCameraOnZone);
+  const addAccessoryZone = useDesignStore((s) => s.addAccessoryZone);
+  const updateAccessoryZone = useDesignStore((s) => s.updateAccessoryZone);
+  const deleteAccessoryZone = useDesignStore((s) => s.deleteAccessoryZone);
+  const quickCreateLinkedAccessoryPart = useDesignStore(
+    (s) => s.quickCreateLinkedAccessoryPart
+  );
   const addPart = useDesignStore((s) => s.addPart);
   const selectPart = useDesignStore((s) => s.selectPart);
   const handlePartClickInDesign = useDesignStore((s) => s.handlePartClickInDesign);
@@ -66,6 +84,9 @@ export const LeftSidebar: React.FC = () => {
 
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [groupNameDraft, setGroupNameDraft] = useState('');
+  const [editingZoneId, setEditingZoneId] = useState<string | null>(null);
+  const [zoneNameDraft, setZoneNameDraft] = useState('');
+  const [quickCreatePartId, setQuickCreatePartId] = useState<string | null>(null);
   const [dragOverGroupId, setDragOverGroupId] = useState<string | 'ungrouped' | null>(
     null
   );
@@ -110,12 +131,60 @@ export const LeftSidebar: React.FC = () => {
     [project.parts, project.hinges, project.fasteners]
   );
 
-  const groups = project.groups ?? [];
+  const accessoryZones = project.accessoryZones ?? [];
+  const activeZone = useMemo(
+    () => accessoryZones.find((z) => z.id === activeZoneId) ?? null,
+    [accessoryZones, activeZoneId]
+  );
+
+  const linkedPartMap = useMemo(
+    () => buildLinkedPartMap(project.partLinks),
+    [project.partLinks]
+  );
+
+  const linkedHighlightPartId = selectedPartId
+    ? linkedPartMap.get(selectedPartId) ?? null
+    : null;
+
+  const zoneParts = useMemo(
+    () => project.parts.filter((p) => (p.zoneId ?? null) === activeZoneId),
+    [project.parts, activeZoneId]
+  );
+
+  const zoneHinges = useMemo(
+    () =>
+      project.hinges.filter((h) => {
+        const pA = partsById.get(h.partAId);
+        return (pA?.zoneId ?? null) === activeZoneId;
+      }),
+    [project.hinges, partsById, activeZoneId]
+  );
+
+  const zonePivots = useMemo(
+    () =>
+      (project.profilePivots ?? []).filter((pv) => {
+        const p = partsById.get(pv.partId);
+        return (p?.zoneId ?? null) === activeZoneId;
+      }),
+    [project.profilePivots, partsById, activeZoneId]
+  );
+
+  const groups = useMemo(
+    () => (project.groups ?? []).filter((g) => (g.zoneId ?? null) === activeZoneId),
+    [project.groups, activeZoneId]
+  );
   const validGroupIds = useMemo(() => new Set(groups.map((g) => g.id)), [groups]);
   const ungroupedParts = useMemo(
-    () => project.parts.filter((p) => !p.groupId || !validGroupIds.has(p.groupId)),
-    [project.parts, validGroupIds]
+    () => zoneParts.filter((p) => !p.groupId || !validGroupIds.has(p.groupId)),
+    [zoneParts, validGroupIds]
   );
+
+  const commitZoneRename = (zoneId: string) => {
+    if (zoneNameDraft.trim()) {
+      updateAccessoryZone(zoneId, { name: zoneNameDraft.trim() });
+    }
+    setEditingZoneId(null);
+  };
 
   const renderPartIcon = (p: Part) => {
     if (p.type === 'panel') return <Square className="w-3 h-3 text-amber-300 shrink-0" />;
@@ -134,112 +203,183 @@ export const LeftSidebar: React.FC = () => {
 
   const renderPartRow = (p: Part, indented = false) => {
     const isSelected = selectedPartId === p.id;
+    const isLinkedHighlight = linkedHighlightPartId === p.id;
+    const linkedPartnerId = linkedPartMap.get(p.id);
+    const linkedPartner = linkedPartnerId
+      ? partsById.get(linkedPartnerId)
+      : undefined;
+    const isVanPart = !p.zoneId;
+    const showQuickPicker = quickCreatePartId === p.id;
+
     const gid = kinematicGraph.partToGroupId.get(p.id);
     const group = gid ? kinematicGraph.groupsById.get(gid) : undefined;
     const isFixed = Boolean(group?.isFixedToVan);
     const isHinged = Boolean(group?.parentHingeId);
 
     return (
-      <div
-        key={p.id}
-        draggable
-        onDragStart={(e) => {
-          e.dataTransfer.setData('text/plain', p.id);
-          e.dataTransfer.effectAllowed = 'move';
-        }}
-        onClick={() => {
-          if (mode === 'design' && activeTool === 'measure') {
-            handlePartClickInDesign(p.id);
-          } else {
-            selectPart(p.id);
-          }
-        }}
-        className={`group flex items-center justify-between py-1 rounded text-xs cursor-pointer transition ${
-          indented ? 'pl-5 pr-2' : 'px-2'
-        } ${
-          isSelected
-            ? 'bg-sky-600/25 text-sky-100 border border-sky-500/50'
-            : 'hover:bg-slate-800/70 text-slate-300 border border-transparent'
-        }`}
-      >
-        <div className="flex items-center gap-1.5 min-w-0">
-          {renderPartIcon(p)}
-          <span
-            className={`truncate ${
-              !p.visible ? 'line-through text-slate-500' : ''
-            }`}
-          >
-            {p.name}
-          </span>
-        </div>
+      <div key={p.id} className="relative">
+        <div
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData('text/plain', p.id);
+            e.dataTransfer.effectAllowed = 'move';
+          }}
+          onClick={() => {
+            if (mode === 'design' && activeTool === 'measure') {
+              handlePartClickInDesign(p.id);
+            } else {
+              selectPart(p.id);
+            }
+          }}
+          className={`group flex items-center justify-between py-1 rounded text-xs cursor-pointer transition ${
+            indented ? 'pl-5 pr-2' : 'px-2'
+          } ${
+            isSelected
+              ? 'bg-sky-600/25 text-sky-100 border border-sky-500/50'
+              : isLinkedHighlight
+                ? 'bg-emerald-600/20 text-emerald-100 border border-emerald-400/60'
+                : 'hover:bg-slate-800/70 text-slate-300 border border-transparent'
+          }`}
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            {renderPartIcon(p)}
+            <span
+              className={`truncate ${
+                !p.visible ? 'line-through text-slate-500' : ''
+              }`}
+            >
+              {p.name}
+            </span>
+          </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          {p.type === 'profile' &&
-            p.profileSealedFaces &&
-            p.profileSealedFaces.length > 0 && (
+          <div className="flex items-center gap-1 shrink-0">
+            {p.type === 'profile' &&
+              p.profileSealedFaces &&
+              p.profileSealedFaces.length > 0 && (
+                <span
+                  className="text-[9px] px-1 rounded bg-sky-500/20 text-sky-300 font-mono"
+                  title={`封槽规格：${formatProfileSpecLabel(
+                    p.profileSection,
+                    p.profileSealedFaces
+                  )}`}
+                >
+                  N{new Set(p.profileSealedFaces).size}
+                </span>
+              )}
+            {p.seatConfig?.foldedFlat && (
               <span
-                className="text-[9px] px-1 rounded bg-sky-500/20 text-sky-300 font-mono"
-                title={`封槽规格：${formatProfileSpecLabel(
-                  p.profileSection,
-                  p.profileSealedFaces
-                )}`}
+                className="text-[9px] px-1 rounded bg-indigo-500/25 text-indigo-200"
+                title="座椅已趴平"
               >
-                N{new Set(p.profileSealedFaces).size}
+                趴平
               </span>
             )}
-          {p.seatConfig?.foldedFlat && (
-            <span
-              className="text-[9px] px-1 rounded bg-indigo-500/25 text-indigo-200"
-              title="座椅已趴平"
-            >
-              趴平
-            </span>
-          )}
-          {p.bathroomConfig?.curtainState === 'folded' && (
-            <span
-              className="text-[9px] px-1 rounded bg-cyan-500/25 text-cyan-200"
-              title="浴帘已折叠"
-            >
-              折叠
-            </span>
-          )}
-          {isFixed && (
-            <span title="已固定到车体">
-              <Lock className="w-3 h-3 text-rose-400" />
-            </span>
-          )}
-          {!isFixed && isHinged && (
-            <span title="合页联动构件">
-              <RefreshCw className="w-3 h-3 text-amber-400" />
-            </span>
-          )}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              updatePart(p.id, { visible: !p.visible });
-            }}
-            className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-slate-200"
-            title={p.visible ? '隐藏' : '显示'}
-          >
-            {p.visible ? (
-              <Eye className="w-3 h-3" />
-            ) : (
-              <EyeOff className="w-3 h-3" />
+            {p.bathroomConfig?.curtainState === 'folded' && (
+              <span
+                className="text-[9px] px-1 rounded bg-cyan-500/25 text-cyan-200"
+                title="浴帘已折叠"
+              >
+                折叠
+              </span>
             )}
-          </button>
-          {mode === 'design' && (
+            {linkedPartner && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveZone(linkedPartner.zoneId ?? null);
+                  selectPart(linkedPartner.id);
+                }}
+                className="p-0.5 rounded text-emerald-400 hover:bg-emerald-500/20"
+                title={`已绑定：${linkedPartner.name}（点击跳转）`}
+              >
+                <Link2 className="w-3 h-3" />
+              </button>
+            )}
+            {isVanPart && !linkedPartner && mode === 'design' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (accessoryZones.length <= 1) {
+                    quickCreateLinkedAccessoryPart(p.id, accessoryZones[0]?.id);
+                  } else {
+                    setQuickCreatePartId(showQuickPicker ? null : p.id);
+                  }
+                }}
+                className="opacity-0 group-hover:opacity-100 p-0.5 text-emerald-400 hover:text-emerald-200 hover:bg-emerald-500/20 rounded"
+                title="快速创建到配件区并建立绑定"
+              >
+                <ArrowRightFromLine className="w-3 h-3" />
+              </button>
+            )}
+            {isFixed && (
+              <span title="已固定到车体">
+                <Lock className="w-3 h-3 text-rose-400" />
+              </span>
+            )}
+            {!isFixed && isHinged && (
+              <span title="合页联动构件">
+                <RefreshCw className="w-3 h-3 text-amber-400" />
+              </span>
+            )}
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                deletePart(p.id);
+                updatePart(p.id, { visible: !p.visible });
               }}
-              className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400"
-              title="删除构件"
+              className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-slate-200"
+              title={p.visible ? '隐藏' : '显示'}
             >
-              <Trash2 className="w-3 h-3" />
+              {p.visible ? (
+                <Eye className="w-3 h-3" />
+              ) : (
+                <EyeOff className="w-3 h-3" />
+              )}
             </button>
-          )}
+            {mode === 'design' && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deletePart(p.id);
+                }}
+                className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400"
+                title="删除构件"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Multi-zone quick-create target picker */}
+        {showQuickPicker && accessoryZones.length > 1 && (
+          <div className="mt-1 mb-1 ml-4 p-1.5 rounded bg-slate-950 border border-emerald-500/50 shadow-lg space-y-1">
+            <div className="flex items-center justify-between text-[10px] text-emerald-300 px-1">
+              <span>选择目标配件区：</span>
+              <button
+                type="button"
+                onClick={() => setQuickCreatePartId(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                取消
+              </button>
+            </div>
+            {accessoryZones.map((z) => (
+              <button
+                key={z.id}
+                type="button"
+                onClick={() => {
+                  setQuickCreatePartId(null);
+                  quickCreateLinkedAccessoryPart(p.id, z.id);
+                }}
+                className="w-full text-left px-2 py-1 rounded text-[11px] text-slate-200 hover:bg-emerald-600/30 hover:text-emerald-100 truncate transition"
+              >
+                ◆ {z.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -679,11 +819,170 @@ export const LeftSidebar: React.FC = () => {
 
   return (
     <aside className="w-64 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 overflow-hidden z-10">
+      {/* Workspace / Accessory Zone Switcher */}
+      <div className="p-2.5 border-b border-slate-800 space-y-1.5 bg-slate-950/40">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+            <Layers className="w-3 h-3 text-emerald-400" />
+            操作空间 ({1 + accessoryZones.length})
+          </span>
+          {mode === 'design' && (
+            <button
+              type="button"
+              onClick={() => addAccessoryZone()}
+              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-[10px] text-emerald-300 transition"
+              title="在车身右侧新增一个配件区"
+            >
+              <Plus className="w-3 h-3" />
+              <span>新增配件区</span>
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-1 max-h-28 overflow-y-auto pr-0.5">
+          {/* Main Van Cabin */}
+          <div
+            onClick={() => setActiveZone(null)}
+            className={`group flex items-center justify-between px-2 py-1 rounded text-xs cursor-pointer transition ${
+              activeZoneId === null
+                ? 'bg-sky-600/25 text-sky-100 border border-sky-500/50'
+                : 'hover:bg-slate-800/70 text-slate-300 border border-transparent'
+            }`}
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Box className="w-3 h-3 text-sky-400 shrink-0" />
+              <span className="truncate font-medium">车厢</span>
+              <span className="text-[10px] text-slate-500">
+                ({project.parts.filter((p) => !p.zoneId).length})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveZone(null);
+                focusCameraOnZone(null);
+              }}
+              className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-400 hover:text-sky-300"
+              title="定位视角到车厢"
+            >
+              <Crosshair className="w-3 h-3" />
+            </button>
+          </div>
+
+          {/* Accessory Zones */}
+          {accessoryZones.map((zone) => {
+            const isActive = activeZoneId === zone.id;
+            const partCount = project.parts.filter(
+              (p) => p.zoneId === zone.id
+            ).length;
+            return (
+              <div
+                key={zone.id}
+                onClick={() => setActiveZone(zone.id)}
+                className={`group flex items-center justify-between px-2 py-1 rounded text-xs cursor-pointer transition ${
+                  isActive
+                    ? 'bg-emerald-600/25 text-emerald-100 border border-emerald-500/50'
+                    : 'hover:bg-slate-800/70 text-slate-300 border border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                  <span
+                    className="w-2.5 h-2.5 rounded-sm shrink-0 border border-white/15"
+                    style={{
+                      backgroundColor: zone.visible
+                        ? zone.floorColor || DEFAULT_ACCESSORY_ZONE_FLOOR_COLOR
+                        : '#475569',
+                    }}
+                  />
+                  {editingZoneId === zone.id ? (
+                    <input
+                      autoFocus
+                      value={zoneNameDraft}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => setZoneNameDraft(e.target.value)}
+                      onBlur={() => commitZoneRename(zone.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') commitZoneRename(zone.id);
+                        if (e.key === 'Escape') setEditingZoneId(null);
+                      }}
+                      className="bg-slate-900 border border-emerald-500 rounded px-1 py-0 text-[11px] text-white outline-none w-24"
+                    />
+                  ) : (
+                    <span
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        setEditingZoneId(zone.id);
+                        setZoneNameDraft(zone.name);
+                      }}
+                      className={`truncate ${
+                        !zone.visible ? 'line-through text-slate-500' : ''
+                      }`}
+                      title="双击重命名配件区"
+                    >
+                      {zone.name}
+                    </span>
+                  )}
+                  <span className="text-[10px] text-slate-500 shrink-0">
+                    ({partCount})
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveZone(zone.id);
+                      focusCameraOnZone(zone.id);
+                    }}
+                    className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-400 hover:text-emerald-300"
+                    title="定位视角到该配件区"
+                  >
+                    <Crosshair className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      updateAccessoryZone(zone.id, { visible: !zone.visible });
+                    }}
+                    className="p-0.5 text-slate-400 hover:text-slate-100"
+                    title={zone.visible ? '在画面中隐藏该配件区' : '在画面中显示该配件区'}
+                  >
+                    {zone.visible ? (
+                      <Eye className="w-3 h-3" />
+                    ) : (
+                      <EyeOff className="w-3 h-3 text-slate-500" />
+                    )}
+                  </button>
+                  {mode === 'design' && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteAccessoryZone(zone.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400"
+                      title="删除配件区"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Toolbox (Design Mode) */}
       <div className="p-3 border-b border-slate-800">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            {mode === 'design' ? '搭建工具箱' : '装配模式说明'}
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">
+            {mode === 'design'
+              ? `搭建工具箱 · ${activeZone ? activeZone.name : '车厢'}`
+              : '装配模式说明'}
           </span>
           {mode === 'design' && activeTool !== 'select' && (
             <button
@@ -940,14 +1239,14 @@ export const LeftSidebar: React.FC = () => {
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              旋转连接件 ({project.hinges.length})
+              旋转连接件 ({zoneHinges.length})
             </span>
           </div>
-          {project.hinges.length === 0 ? (
+          {zoneHinges.length === 0 ? (
             <div className="text-[11px] text-slate-600 py-1">暂无旋转连接件</div>
           ) : (
             <div className="space-y-1">
-              {project.hinges.map((h) => {
+              {zoneHinges.map((h) => {
                 const isSelected = selectedHingeId === h.id;
                 const is180 = h.maxAngle === 180;
                 const ang =
@@ -1020,14 +1319,14 @@ export const LeftSidebar: React.FC = () => {
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              截面旋转加工件 ({(project.profilePivots ?? []).length})
+              截面旋转加工件 ({zonePivots.length})
             </span>
           </div>
-          {(project.profilePivots ?? []).length === 0 ? (
+          {zonePivots.length === 0 ? (
             <div className="text-[11px] text-slate-600 py-1">暂无截面旋转加工件</div>
           ) : (
             <div className="space-y-1">
-              {(project.profilePivots ?? []).map((pv) => {
+              {zonePivots.map((pv) => {
                 const isSelected = selectedProfilePivotId === pv.id;
                 const ang =
                   mode === 'assembly'
@@ -1086,7 +1385,7 @@ export const LeftSidebar: React.FC = () => {
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              构件清单 ({project.parts.length})
+              {activeZone ? `${activeZone.name}构件` : '车厢构件'} ({zoneParts.length})
             </span>
             <button
               onClick={() => addGroup()}
@@ -1098,7 +1397,7 @@ export const LeftSidebar: React.FC = () => {
             </button>
           </div>
 
-          {project.parts.length === 0 && groups.length === 0 ? (
+          {zoneParts.length === 0 && groups.length === 0 ? (
             <div className="text-[11px] text-slate-600 py-1">
               点击上方工具添加板材、铝型材、软垫或座椅
             </div>
@@ -1106,7 +1405,7 @@ export const LeftSidebar: React.FC = () => {
             <div className="space-y-1.5">
               {/* Group folders */}
               {groups.map((grp) => {
-                const members = project.parts.filter((p) => p.groupId === grp.id);
+                const members = zoneParts.filter((p) => p.groupId === grp.id);
                 const anyVisible = members.some((p) => p.visible);
                 const isDragOver = dragOverGroupId === grp.id;
 
