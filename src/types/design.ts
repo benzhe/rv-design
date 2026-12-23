@@ -3,6 +3,7 @@ export type Vec3 = [number, number, number];
 export type PartType =
   | 'panel'
   | 'profile'
+  | 'angle-aluminum'
   | 'cushion'
   | 'seat-single'
   | 'seat-double'
@@ -13,6 +14,15 @@ export type PartType =
   | 'socket-86'
   | 'sink'
   | 'overhead-bag';
+
+export interface AngleAluminumConfig {
+  /** 短边长度 (mm)，沿局部 Y 轴 */
+  shortLeg: number;
+  /** 长边长度 (mm)，沿局部 Z 轴 */
+  longLeg: number;
+  /** 厚度 (mm) */
+  thickness: number;
+}
 
 export interface SlideRailConfig {
   /** Host panel ID that this slide rail is embedded into */
@@ -254,6 +264,8 @@ export interface Part {
   profileSection?: ProfileSection;
   /** Sealed (closed) T-slot faces on an aluminum profile (only for type === 'profile', e.g. 2020N1 / 3030N2) */
   profileSealedFaces?: ProfileSlotFace[];
+  /** Angle aluminum (角铝) parametric config (only for type === 'angle-aluminum') */
+  angleAluminumConfig?: AngleAluminumConfig;
   /** Seat parametric config (only for type === 'seat-single' | 'seat-double') */
   seatConfig?: SeatConfig;
   /** Embedded slide rail config (only for type === 'slide-rail') */

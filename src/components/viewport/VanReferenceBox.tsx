@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
+import { ThreeEvent } from '@react-three/fiber';
 import { Edges, Html } from '@react-three/drei';
 import {
   MM_TO_M,
@@ -133,6 +134,20 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
   const showWheelArch = van.wheelArchVisible ?? true;
   const isVanActive = activeZoneId === null;
   const disableFloorRaycast = mode === 'annotate' && annotateTool === 'add-text';
+
+  const handleFloorClick = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 4) return;
+    const st = useDesignStore.getState();
+    if (st.mode === 'annotate') {
+      if (st.annotateTool === 'select') {
+        e.stopPropagation();
+        st.selectAnnotation(null);
+      }
+    } else if (st.mode === 'assembly' || st.activeTool === 'select') {
+      e.stopPropagation();
+      st.selectPart(null);
+    }
+  };
   if (!showFrame && !showWheelArch && !isMeasuring && !isAddingSocket) {
     return null;
   }
@@ -188,6 +203,7 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
             position={[0, -h / 2 + 0.001, 0]}
             rotation={[-Math.PI / 2, 0, 0]}
             raycast={disableFloorRaycast ? () => null : undefined}
+            onClick={handleFloorClick}
             onDoubleClick={(e) => {
               e.stopPropagation();
               setActiveZone(null);
@@ -243,6 +259,7 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
           position={[0, -h / 2 + 0.004, -l / 2 - 0.18]}
           widthM={Math.max(1.1, Math.min(w * 0.95, 1.8))}
           opacity={isVanActive ? 0.92 : 0.32}
+          onClick={disableFloorRaycast ? undefined : handleFloorClick}
           onDoubleClick={
             disableFloorRaycast ? undefined : () => setActiveZone(null)
           }

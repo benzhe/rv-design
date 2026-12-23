@@ -21,6 +21,7 @@ import {
 } from '../../engine/kinematics';
 import { BathroomMesh } from './BathroomMesh';
 import { SocketPanelMesh } from './SocketPanelMesh';
+import { useDesignStore } from '../../store/useDesignStore';
 
 interface PartMeshProps {
   part: Part;
@@ -233,6 +234,100 @@ export const PartMesh: React.FC<PartMeshProps> = ({
     };
   }, [cutoutPanelGeometry]);
 
+  const angleAluminumGeometry = useMemo(() => {
+    if (part.type !== 'angle-aluminum') return null;
+    const rawThickM =
+      Math.max(0.5, part.angleAluminumConfig?.thickness ?? 2) * MM_TO_M;
+    const t = Math.min(rawThickM, sy, sz);
+
+    // Explicit watertight L-prism BufferGeometry along X ∈ [-sx/2, +sx/2],
+    // shortLeg along Y ∈ [-sy/2, +sy/2], longLeg along Z ∈ [-sz/2, +sz/2].
+    // Outer L corner sits at y = -sy/2, z = -sz/2.
+    const hx = sx / 2;
+    const hy = sy / 2;
+    const hz = sz / 2;
+    const positions: number[] = [];
+
+    const pushQuad = (
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number],
+      d: [number, number, number]
+    ) => {
+      positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+    };
+
+    const pushCapRect = (y0: number, y1: number, z0: number, z1: number) => {
+      // +X cap (outward normal +X)
+      pushQuad(
+        [hx, y0, z0],
+        [hx, y1, z0],
+        [hx, y1, z1],
+        [hx, y0, z1]
+      );
+      // -X cap (outward normal -X)
+      pushQuad(
+        [-hx, y0, z0],
+        [-hx, y0, z1],
+        [-hx, y1, z1],
+        [-hx, y1, z0]
+      );
+    };
+
+    const isSolidRect = t >= sy - 1e-6 || t >= sz - 1e-6;
+    const contour: Array<[number, number]> = isSolidRect
+      ? [
+          [-hy, -hz],
+          [hy, -hz],
+          [hy, hz],
+          [-hy, hz],
+        ]
+      : [
+          [-hy, -hz],
+          [hy, -hz],
+          [hy, -hz + t],
+          [-hy + t, -hz + t],
+          [-hy + t, hz],
+          [-hy, hz],
+        ];
+
+    // End caps at +X and -X
+    if (isSolidRect) {
+      pushCapRect(-hy, hy, -hz, hz);
+    } else {
+      // Vertical leg (full Y, thickness t along Z)
+      pushCapRect(-hy, hy, -hz, -hz + t);
+      // Horizontal leg (thickness t along Y, remaining Z)
+      pushCapRect(-hy, -hy + t, -hz + t, hz);
+    }
+
+    // Extruded side walls around contour
+    for (let i = 0; i < contour.length; i++) {
+      const [y0, z0] = contour[i];
+      const [y1, z1] = contour[(i + 1) % contour.length];
+      pushQuad(
+        [-hx, y0, z0],
+        [-hx, y1, z1],
+        [hx, y1, z1],
+        [hx, y0, z0]
+      );
+    }
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(positions, 3)
+    );
+    geom.computeVertexNormals();
+    return geom;
+  }, [part.type, part.angleAluminumConfig?.thickness, sx, sy, sz]);
+
+  useEffect(() => {
+    return () => {
+      angleAluminumGeometry?.dispose();
+    };
+  }, [angleAluminumGeometry]);
+
   if (!part.visible) return null;
 
   const posM: [number, number, number] = [
@@ -350,6 +445,23 @@ export const PartMesh: React.FC<PartMeshProps> = ({
     >
       <group
         ref={contentGroupRef}
+        onClick={
+          !interactive
+            ? (e) => {
+                if (e.delta > 4) return;
+                const st = useDesignStore.getState();
+                if (st.mode === 'annotate') {
+                  if (st.annotateTool === 'select') {
+                    e.stopPropagation();
+                    st.selectAnnotation(null);
+                  }
+                } else if (st.mode === 'assembly' || st.activeTool === 'select') {
+                  e.stopPropagation();
+                  st.selectPart(null);
+                }
+              }
+            : undefined
+        }
         onDoubleClick={
           onDoubleClickZone
             ? (e) => {
@@ -1314,6 +1426,30 @@ export const PartMesh: React.FC<PartMeshProps> = ({
             <Edges color={edgeColor} threshold={25} />
           )}
         </RoundedBox>
+      ) : part.type === 'angle-aluminum' && angleAluminumGeometry ? (
+        <mesh
+          geometry={angleAluminumGeometry}
+          castShadow
+          receiveShadow
+          onPointerOver={handlePointerOver}
+          onPointerOut={handlePointerOut}
+          onClick={handleClick}
+          onPointerDown={handlePointerDown}
+        >
+          <meshStandardMaterial
+            color={part.color}
+            roughness={0.32}
+            metalness={0.72}
+            emissive={emissive}
+            emissiveIntensity={emissiveIntensity}
+          />
+          <Edges
+            color={edgeColor}
+            threshold={15}
+            transparent
+            opacity={Math.max(0.45, edgeOpacity)}
+          />
+        </mesh>
       ) : part.type === 'profile' ? (
         <group>
           {/* Main extruded aluminum body */}

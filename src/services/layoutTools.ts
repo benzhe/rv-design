@@ -40,7 +40,7 @@ export const LAYOUT_TOOLS: RealtimeToolDefinition[] = [
     type: 'function',
     name: 'add_part',
     description:
-      '向房车布局中添加一个新构件。支持板材(panel)、铝型材(profile)、软垫(cushion)、单人座椅(seat-single)、双人座椅(seat-double)、卫生间(bathroom)、吊顶收纳包(overhead-bag)。单位均为毫米(mm)和度(deg)。',
+      '向房车布局中添加一个新构件。支持板材(panel)、铝型材(profile)、角铝(angle-aluminum)、软垫(cushion)、单人座椅(seat-single)、双人座椅(seat-double)、卫生间(bathroom)、吊顶收纳包(overhead-bag)。单位均为毫米(mm)和度(deg)。',
     parameters: {
       type: 'object',
       properties: {
@@ -49,6 +49,7 @@ export const LAYOUT_TOOLS: RealtimeToolDefinition[] = [
           enum: [
             'panel',
             'profile',
+            'angle-aluminum',
             'cushion',
             'seat-single',
             'seat-double',
@@ -85,6 +86,15 @@ export const LAYOUT_TOOLS: RealtimeToolDefinition[] = [
           type: 'string',
           enum: ['2020', '3030', '3060', '4040'],
           description: '仅当 type 为 profile 时有效，铝型材截面规格',
+        },
+        angleAluminumConfig: {
+          type: 'object',
+          properties: {
+            shortLeg: { type: 'number', description: '短边长度 (mm)' },
+            longLeg: { type: 'number', description: '长边长度 (mm)' },
+            thickness: { type: 'number', description: '厚度 (mm)' },
+          },
+          description: '仅当 type 为 angle-aluminum 时有效，角铝截面与厚度参数',
         },
       },
       required: ['type'],
@@ -359,6 +369,7 @@ export function executeLayoutTool(
               groupId: p.groupId ?? null,
               profileSection: p.profileSection,
               profileSealedFaces: p.profileSealedFaces,
+              angleAluminumConfig: p.angleAluminumConfig,
               seatConfig: p.seatConfig,
               bathroomConfig: p.bathroomConfig,
             })),
@@ -371,6 +382,7 @@ export function executeLayoutTool(
         const validTypes: PartType[] = [
           'panel',
           'profile',
+          'angle-aluminum',
           'cushion',
           'seat-single',
           'seat-double',
@@ -405,6 +417,18 @@ export function executeLayoutTool(
           ['2020', '3030', '3060', '4040'].includes(rawArgs.profileSection)
         ) {
           options.profileSection = rawArgs.profileSection as ProfileSection;
+        }
+        if (
+          type === 'angle-aluminum' &&
+          rawArgs.angleAluminumConfig &&
+          typeof rawArgs.angleAluminumConfig === 'object'
+        ) {
+          const ac = rawArgs.angleAluminumConfig as Record<string, unknown>;
+          options.angleAluminumConfig = {
+            shortLeg: typeof ac.shortLeg === 'number' ? ac.shortLeg : 20,
+            longLeg: typeof ac.longLeg === 'number' ? ac.longLeg : 30,
+            thickness: typeof ac.thickness === 'number' ? ac.thickness : 2,
+          };
         }
 
         const newId = store.addPart(type, options);

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { ThreeEvent } from '@react-three/fiber';
 import {
   DEFAULT_ACCESSORY_ZONE_FLOOR_COLOR,
   MM_TO_M,
@@ -16,6 +17,20 @@ export const AccessoryZoneBoxes: React.FC = () => {
   const annotateTool = useDesignStore((s) => s.annotateTool);
   const activeZoneId = useDesignStore((s) => s.activeZoneId);
   const setActiveZone = useDesignStore((s) => s.setActiveZone);
+
+  const handleFloorClick = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 4) return;
+    const st = useDesignStore.getState();
+    if (st.mode === 'annotate') {
+      if (st.annotateTool === 'select') {
+        e.stopPropagation();
+        st.selectAnnotation(null);
+      }
+    } else if (st.mode === 'assembly' || st.activeTool === 'select') {
+      e.stopPropagation();
+      st.selectPart(null);
+    }
+  };
 
   const zones = project.accessoryZones ?? [];
   const spacingMm = getAccessoryZoneSpacingMm(project);
@@ -49,6 +64,7 @@ export const AccessoryZoneBoxes: React.FC = () => {
               position={[0, 0.002, 0]}
               rotation={[-Math.PI / 2, 0, 0]}
               raycast={disableFloorRaycast ? () => null : undefined}
+              onClick={handleFloorClick}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 setActiveZone(zone.id);
@@ -71,6 +87,7 @@ export const AccessoryZoneBoxes: React.FC = () => {
               position={[0, 0.004, -l / 2 - 0.18]}
               widthM={labelWidthM}
               opacity={isActive ? 0.95 : 0.32}
+              onClick={disableFloorRaycast ? undefined : handleFloorClick}
               onDoubleClick={
                 disableFloorRaycast ? undefined : () => setActiveZone(zone.id)
               }

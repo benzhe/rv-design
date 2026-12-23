@@ -45,6 +45,7 @@ import { ProfilePivotVisual } from './ProfilePivotVisual';
 import { FastenerBadges } from './FastenerBadges';
 import { ProfileDrawTool } from './ProfileDrawTool';
 import { ProfileEndHandles } from './ProfileEndHandles';
+import { AngleAluminumHandles } from './AngleAluminumHandles';
 import { PanelFaceHandles } from './PanelFaceHandles';
 import { AnnotationLayer } from './AnnotationLayer';
 import { getVisibleAnnotationBadges } from '../../engine/annotations';
@@ -237,6 +238,7 @@ const SceneContent: React.FC = () => {
     (s) => s.clearScreenshotRequest
   );
   const updatePart = useDesignStore((s) => s.updatePart);
+  const batchMoveParts = useDesignStore((s) => s.batchMoveParts);
   const commitHistorySnapshot = useDesignStore((s) => s.commitHistorySnapshot);
   const setHingeAngle = useDesignStore((s) => s.setHingeAngle);
   const setProfilePivotAngle = useDesignStore((s) => s.setProfilePivotAngle);
@@ -1043,6 +1045,53 @@ const SceneContent: React.FC = () => {
     setSelectedObject(partRefs.current.get(selectedPartId) ?? null);
   }, [mode, selectedPartId, project.parts]);
 
+  // Multi-select collective translation anchor (active workspace only)
+  const [multiGizmoObj, setMultiGizmoObj] = useState<THREE.Group | null>(null);
+  const multiDragStateRef = useRef<{
+    originMm: Vec3;
+    lastAppliedDeltaMm: Vec3;
+  } | null>(null);
+
+  const multiActiveSelectedParts = useMemo(() => {
+    if (selectedPartIds.length <= 1) return [];
+    const idSet = new Set(selectedPartIds);
+    return project.parts.filter(
+      (p) => idSet.has(p.id) && (p.zoneId ?? null) === activeZoneId
+    );
+  }, [selectedPartIds, project.parts, activeZoneId]);
+
+  const multiActiveSelectedIds = useMemo(
+    () => multiActiveSelectedParts.map((p) => p.id),
+    [multiActiveSelectedParts]
+  );
+
+  const multiSelectionCentroidMm = useMemo<Vec3 | null>(() => {
+    if (multiActiveSelectedParts.length <= 1) return null;
+    let sx = 0;
+    let sy = 0;
+    let sz = 0;
+    for (const p of multiActiveSelectedParts) {
+      sx += p.position[0];
+      sy += p.position[1];
+      sz += p.position[2];
+    }
+    const n = multiActiveSelectedParts.length;
+    return [
+      Math.round((sx / n) * 10) / 10,
+      Math.round((sy / n) * 10) / 10,
+      Math.round((sz / n) * 10) / 10,
+    ];
+  }, [multiActiveSelectedParts]);
+
+  useEffect(() => {
+    if (!multiGizmoObj || !multiSelectionCentroidMm || gizmoDragging) return;
+    multiGizmoObj.position.set(
+      multiSelectionCentroidMm[0] * MM_TO_M,
+      multiSelectionCentroidMm[1] * MM_TO_M,
+      multiSelectionCentroidMm[2] * MM_TO_M
+    );
+  }, [multiGizmoObj, multiSelectionCentroidMm, gizmoDragging]);
+
   const snapValue = (v: number) =>
     snapMm > 0 ? Math.round(v / snapMm) * snapMm : Math.round(v * 10) / 10;
 
@@ -1326,6 +1375,78 @@ const SceneContent: React.FC = () => {
         />
       )}
 
+      {/* Invisible anchor group for multi-select collective translation gizmo */}
+      <group ref={setMultiGizmoObj} />
+
+      {/* Design-mode Multi-Select Transform Gizmo (collective translation for 2+ selected parts) */}
+      {mode === 'design' &&
+        activeTool === 'select' &&
+        !endCapDragging &&
+        multiActiveSelectedParts.length > 1 &&
+        multiSelectionCentroidMm &&
+        multiGizmoObj && (
+          <TransformControls
+            object={multiGizmoObj}
+            mode="translate"
+            size={0.85}
+            translationSnap={snapMm > 0 ? snapMm * MM_TO_M : null}
+            onMouseDown={() => {
+              setGizmoDragging(true);
+              setActiveSnapGuides([]);
+              commitHistorySnapshot();
+              const pos = multiGizmoObj.position;
+              multiDragStateRef.current = {
+                originMm: [pos.x * M_TO_MM, pos.y * M_TO_MM, pos.z * M_TO_MM],
+                lastAppliedDeltaMm: [0, 0, 0],
+              };
+            }}
+            onMouseUp={() => {
+              setGizmoDragging(false);
+              setActiveSnapGuides([]);
+              multiDragStateRef.current = null;
+            }}
+            onObjectChange={() => {
+              const drag = multiDragStateRef.current;
+              if (!drag || !multiGizmoObj) return;
+              const p = multiGizmoObj.position;
+              const rawDelta: Vec3 = [
+                p.x * M_TO_MM - drag.originMm[0],
+                p.y * M_TO_MM - drag.originMm[1],
+                p.z * M_TO_MM - drag.originMm[2],
+              ];
+              const snappedDelta: Vec3 = [
+                snapValue(rawDelta[0]),
+                snapValue(rawDelta[1]),
+                snapValue(rawDelta[2]),
+              ];
+
+              multiGizmoObj.position.set(
+                (drag.originMm[0] + snappedDelta[0]) * MM_TO_M,
+                (drag.originMm[1] + snappedDelta[1]) * MM_TO_M,
+                (drag.originMm[2] + snappedDelta[2]) * MM_TO_M
+              );
+
+              const stepDelta: Vec3 = [
+                Math.round((snappedDelta[0] - drag.lastAppliedDeltaMm[0]) * 10) /
+                  10,
+                Math.round((snappedDelta[1] - drag.lastAppliedDeltaMm[1]) * 10) /
+                  10,
+                Math.round((snappedDelta[2] - drag.lastAppliedDeltaMm[2]) * 10) /
+                  10,
+              ];
+
+              if (
+                Math.abs(stepDelta[0]) > 1e-6 ||
+                Math.abs(stepDelta[1]) > 1e-6 ||
+                Math.abs(stepDelta[2]) > 1e-6
+              ) {
+                batchMoveParts(multiActiveSelectedIds, stepDelta, false);
+                drag.lastAppliedDeltaMm = snappedDelta;
+              }
+            }}
+          />
+        )}
+
       {/* Visual snap guide lines while dragging in Design Mode */}
       {gizmoDragging &&
         activeSnapGuides.map((g, idx) => {
@@ -1573,6 +1694,19 @@ const SceneContent: React.FC = () => {
         partsById.get(selectedPartId)?.type === 'profile' &&
         (partsById.get(selectedPartId)?.zoneId ?? null) === activeZoneId && (
           <ProfileEndHandles
+            part={partsById.get(selectedPartId)!}
+            onDraggingChange={setEndCapDragging}
+          />
+        )}
+
+      {/* Length + short-leg / long-leg drag handles for selected angle aluminum (active workspace, single-select only) */}
+      {mode === 'design' &&
+        activeTool === 'select' &&
+        selectedPartId &&
+        selectedPartIds.length <= 1 &&
+        partsById.get(selectedPartId)?.type === 'angle-aluminum' &&
+        (partsById.get(selectedPartId)?.zoneId ?? null) === activeZoneId && (
+          <AngleAluminumHandles
             part={partsById.get(selectedPartId)!}
             onDraggingChange={setEndCapDragging}
           />

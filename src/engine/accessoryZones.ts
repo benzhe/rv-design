@@ -142,6 +142,21 @@ export function comparePartKeyAttributes(
       }
       break;
     }
+    case 'angle-aluminum': {
+      if (!approxEq(a.size[0], b.size[0])) diffs.push('长度');
+      const ca = a.angleAluminumConfig;
+      const cb = b.angleAluminumConfig;
+      if (
+        !approxEq(ca?.shortLeg ?? a.size[1], cb?.shortLeg ?? b.size[1]) ||
+        !approxEq(ca?.longLeg ?? a.size[2], cb?.longLeg ?? b.size[2])
+      ) {
+        diffs.push('角铝边长');
+      }
+      if (!approxEq(ca?.thickness ?? 2, cb?.thickness ?? 2, 0.05)) {
+        diffs.push('厚度');
+      }
+      break;
+    }
     case 'seat-single':
     case 'seat-double': {
       const sa = a.seatConfig;
@@ -315,6 +330,13 @@ export function syncKeyAttributesToLinkedPartner(
       partner.profileSection = source.profileSection;
       partner.profileSealedFaces = source.profileSealedFaces
         ? [...source.profileSealedFaces]
+        : undefined;
+      partner.size = [...source.size] as Vec3;
+      break;
+    }
+    case 'angle-aluminum': {
+      partner.angleAluminumConfig = source.angleAluminumConfig
+        ? { ...source.angleAluminumConfig }
         : undefined;
       partner.size = [...source.size] as Vec3;
       break;
@@ -570,6 +592,69 @@ export function buildAccessoryCloneFromVanPart(
 
   clone.position = [
     Math.round((layout.centerX + relX) * 10) / 10,
+    Math.round(posY * 10) / 10,
+    Math.round(relZ * 10) / 10,
+  ];
+
+  return clone;
+}
+
+export function buildVanCloneFromAccessoryPart(
+  accessoryPart: Part,
+  layout: AccessoryZoneLayout | undefined,
+  van: VanBounds,
+  newId: string
+): Part {
+  const clone: Part = JSON.parse(JSON.stringify(accessoryPart));
+  clone.id = newId;
+  clone.zoneId = null;
+  clone.groupId = null;
+  clone.visible = true;
+
+  // Detach host panel references so host-dependent parts stand freely in the van cabin
+  if (clone.slideRailConfig) {
+    clone.slideRailConfig.hostPanelId = '';
+  }
+  if (clone.drawerConfig) {
+    clone.drawerConfig.panelAId = '';
+    clone.drawerConfig.panelBId = '';
+  }
+  if (clone.cabinetDoorConfig) {
+    clone.cabinetDoorConfig.panelAId = '';
+    clone.cabinetDoorConfig.panelBId = '';
+  }
+  if (clone.socket86Config) {
+    clone.socket86Config.hostKind = 'panel';
+    clone.socket86Config.hostPanelId = '';
+  }
+  if (clone.sinkConfig) {
+    clone.sinkConfig.hostPanelId = '';
+  }
+
+  const halfW = van.width / 2;
+  const halfL = van.length / 2;
+  const srcRelX = layout ? accessoryPart.position[0] - layout.centerX : 0;
+  const relX = clamp(
+    srcRelX,
+    -Math.max(0, halfW - 40),
+    Math.max(0, halfW - 40)
+  );
+  const relZ = clamp(
+    accessoryPart.position[2],
+    -Math.max(0, halfL - 40),
+    Math.max(0, halfL - 40)
+  );
+  const minY = Math.min(van.height / 2, accessoryPart.size[1] / 2);
+  const maxY = Math.max(minY, van.height - accessoryPart.size[1] / 2);
+  let posY = clamp(accessoryPart.position[1], minY, maxY);
+  if (clone.type === 'bathroom') {
+    posY = clone.size[1] / 2;
+  } else if (clone.type === 'overhead-bag') {
+    posY = van.height - clone.size[1] / 2;
+  }
+
+  clone.position = [
+    Math.round(relX * 10) / 10,
     Math.round(posY * 10) / 10,
     Math.round(relZ * 10) / 10,
   ];

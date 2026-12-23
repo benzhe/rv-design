@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Anchor,
   Armchair,
+  ArrowLeftFromLine,
   ArrowRightFromLine,
   Bath,
   Box,
@@ -11,6 +12,7 @@ import {
   ChevronRight,
   Columns3,
   Copy,
+  CornerDownRight,
   Crosshair,
   DoorClosed,
   Droplets,
@@ -67,8 +69,12 @@ export const LeftSidebar: React.FC = () => {
   const quickCreateLinkedAccessoryPart = useDesignStore(
     (s) => s.quickCreateLinkedAccessoryPart
   );
+  const quickCreateLinkedVanPart = useDesignStore(
+    (s) => s.quickCreateLinkedVanPart
+  );
   const setSelectedPartIds = useDesignStore((s) => s.setSelectedPartIds);
   const togglePartSelection = useDesignStore((s) => s.togglePartSelection);
+  const batchSetPartsGroup = useDesignStore((s) => s.batchSetPartsGroup);
   const addPart = useDesignStore((s) => s.addPart);
   const selectPart = useDesignStore((s) => s.selectPart);
   const handlePartClickInDesign = useDesignStore((s) => s.handlePartClickInDesign);
@@ -83,11 +89,17 @@ export const LeftSidebar: React.FC = () => {
   const renameGroup = useDesignStore((s) => s.renameGroup);
   const toggleGroupCollapsed = useDesignStore((s) => s.toggleGroupCollapsed);
   const toggleGroupVisibility = useDesignStore((s) => s.toggleGroupVisibility);
+  const duplicateGroup = useDesignStore((s) => s.duplicateGroup);
   const deleteGroup = useDesignStore((s) => s.deleteGroup);
   const setPartGroup = useDesignStore((s) => s.setPartGroup);
 
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [groupNameDraft, setGroupNameDraft] = useState('');
+  const [pendingDeleteGroup, setPendingDeleteGroup] = useState<{
+    id: string;
+    name: string;
+    memberCount: number;
+  } | null>(null);
   const [editingZoneId, setEditingZoneId] = useState<string | null>(null);
   const [zoneNameDraft, setZoneNameDraft] = useState('');
   const [quickCreatePartId, setQuickCreatePartId] = useState<string | null>(null);
@@ -224,6 +236,7 @@ export const LeftSidebar: React.FC = () => {
   const renderPartIcon = (p: Part) => {
     if (p.type === 'panel') return <Square className="w-3 h-3 text-amber-300 shrink-0" />;
     if (p.type === 'profile') return <Columns3 className="w-3 h-3 text-sky-300 shrink-0" />;
+    if (p.type === 'angle-aluminum') return <CornerDownRight className="w-3 h-3 text-slate-300 shrink-0" />;
     if (p.type === 'seat-single') return <Armchair className="w-3 h-3 text-indigo-300 shrink-0" />;
     if (p.type === 'seat-double') return <Sofa className="w-3 h-3 text-purple-300 shrink-0" />;
     if (p.type === 'bathroom') return <Bath className="w-3 h-3 text-cyan-300 shrink-0" />;
@@ -334,6 +347,14 @@ export const LeftSidebar: React.FC = () => {
                   N{new Set(p.profileSealedFaces).size}
                 </span>
               )}
+            {p.type === 'angle-aluminum' && p.angleAluminumConfig && (
+              <span
+                className="text-[9px] px-1 rounded bg-slate-700/70 text-slate-300 font-mono"
+                title={`角铝规格：短边 ${p.angleAluminumConfig.shortLeg} × 长边 ${p.angleAluminumConfig.longLeg} × 厚 ${p.angleAluminumConfig.thickness} mm`}
+              >
+                {p.angleAluminumConfig.shortLeg}×{p.angleAluminumConfig.longLeg}
+              </span>
+            )}
             {p.seatConfig?.foldedFlat && (
               <span
                 className="text-[9px] px-1 rounded bg-indigo-500/25 text-indigo-200"
@@ -379,6 +400,19 @@ export const LeftSidebar: React.FC = () => {
                 title="快速创建到配件区并建立绑定"
               >
                 <ArrowRightFromLine className="w-3 h-3" />
+              </button>
+            )}
+            {!isVanPart && !linkedPartner && mode === 'design' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  quickCreateLinkedVanPart(p.id);
+                }}
+                className="opacity-0 group-hover:opacity-100 p-0.5 text-emerald-400 hover:text-emerald-200 hover:bg-emerald-500/20 rounded"
+                title="一键复制到车厢并建立绑定"
+              >
+                <ArrowLeftFromLine className="w-3 h-3" />
               </button>
             )}
             {isFixed && (
@@ -1217,6 +1251,14 @@ export const LeftSidebar: React.FC = () => {
                 <Droplets className="w-3.5 h-3.5 text-cyan-200 shrink-0" />
                 <span className="text-[10px]">水槽</span>
               </button>
+              <button
+                onClick={() => addPart('angle-aluminum')}
+                className="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-sky-400/50 text-slate-200 transition"
+                title="添加角铝（可设置长度、短边长度、长边长度与厚度）"
+              >
+                <CornerDownRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                <span className="text-[10px]">角铝</span>
+              </button>
             </div>
 
             {/* Connector & Fastener tools */}
@@ -1503,6 +1545,26 @@ export const LeftSidebar: React.FC = () => {
                 const members = zoneParts.filter((p) => p.groupId === grp.id);
                 const anyVisible = members.some((p) => p.visible);
                 const isDragOver = dragOverGroupId === grp.id;
+                const memberIds = members.map((p) => p.id);
+                const allMembersSelected =
+                  memberIds.length > 0 &&
+                  memberIds.every((id) => selectedPartIdSet.has(id));
+
+                const handleSelectGroup = (e: React.MouseEvent) => {
+                  if (memberIds.length === 0) return;
+                  if (e.ctrlKey || e.metaKey || multiSelectMode) {
+                    if (allMembersSelected) {
+                      const memberSet = new Set(memberIds);
+                      setSelectedPartIds(
+                        selectedPartIds.filter((id) => !memberSet.has(id))
+                      );
+                    } else {
+                      setSelectedPartIds([...selectedPartIds, ...memberIds]);
+                    }
+                    return;
+                  }
+                  setSelectedPartIds(memberIds);
+                };
 
                 return (
                   <div
@@ -1518,19 +1580,43 @@ export const LeftSidebar: React.FC = () => {
                       e.preventDefault();
                       setDragOverGroupId(null);
                       const draggedPartId = e.dataTransfer.getData('text/plain');
-                      if (draggedPartId) setPartGroup(draggedPartId, grp.id);
+                      if (!draggedPartId) return;
+                      if (
+                        selectedPartIdSet.has(draggedPartId) &&
+                        selectedZoneParts.length > 1
+                      ) {
+                        batchSetPartsGroup(
+                          selectedZoneParts.map((p) => p.id),
+                          grp.id
+                        );
+                      } else {
+                        setPartGroup(draggedPartId, grp.id);
+                      }
                     }}
                     className={`rounded border transition ${
                       isDragOver
                         ? 'border-sky-400 bg-sky-500/15'
-                        : 'border-slate-800/80 bg-slate-950/40'
+                        : allMembersSelected
+                          ? 'border-sky-500/60 bg-sky-600/15'
+                          : 'border-slate-800/80 bg-slate-950/40'
                     }`}
                   >
                     {/* Group Header */}
-                    <div className="group flex items-center justify-between px-1.5 py-1 text-xs">
+                    <div
+                      onClick={handleSelectGroup}
+                      className="group flex items-center justify-between px-1.5 py-1 text-xs cursor-pointer select-none"
+                      title={
+                        memberIds.length > 0
+                          ? '点击选中该分组内所有构件（按住 Ctrl/Cmd 可多选）'
+                          : '空分组'
+                      }
+                    >
                       <div className="flex items-center gap-1 min-w-0 flex-1">
                         <button
-                          onClick={() => toggleGroupCollapsed(grp.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleGroupCollapsed(grp.id);
+                          }}
                           className="p-0.5 text-slate-400 hover:text-slate-200"
                         >
                           {grp.collapsed ? (
@@ -1544,6 +1630,7 @@ export const LeftSidebar: React.FC = () => {
                           <input
                             autoFocus
                             value={groupNameDraft}
+                            onClick={(e) => e.stopPropagation()}
                             onChange={(e) => setGroupNameDraft(e.target.value)}
                             onBlur={() => commitGroupRename(grp.id)}
                             onKeyDown={(e) => {
@@ -1554,12 +1641,17 @@ export const LeftSidebar: React.FC = () => {
                           />
                         ) : (
                           <span
-                            onDoubleClick={() => {
+                            onDoubleClick={(e) => {
+                              e.stopPropagation();
                               setEditingGroupId(grp.id);
                               setGroupNameDraft(grp.name);
                             }}
-                            className="truncate font-medium text-slate-200 cursor-pointer"
-                            title="双击重命名分组"
+                            className={`truncate font-medium cursor-pointer ${
+                              allMembersSelected
+                                ? 'text-sky-100'
+                                : 'text-slate-200'
+                            }`}
+                            title="单击选中整组，双击重命名分组"
                           >
                             {grp.name}
                           </span>
@@ -1569,7 +1661,19 @@ export const LeftSidebar: React.FC = () => {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-0.5 shrink-0">
+                      <div
+                        className="flex items-center gap-0.5 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {mode === 'design' && (
+                          <button
+                            onClick={() => duplicateGroup(grp.id)}
+                            className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-sky-300"
+                            title="整体复制分组（含组内构件与内部连接）"
+                          >
+                            <Copy className="w-3 h-3" />
+                          </button>
+                        )}
                         <button
                           onClick={() => {
                             setEditingGroupId(grp.id);
@@ -1592,9 +1696,19 @@ export const LeftSidebar: React.FC = () => {
                           )}
                         </button>
                         <button
-                          onClick={() => deleteGroup(grp.id)}
+                          onClick={() => {
+                            if (members.length === 0) {
+                              deleteGroup(grp.id, false);
+                            } else {
+                              setPendingDeleteGroup({
+                                id: grp.id,
+                                name: grp.name,
+                                memberCount: members.length,
+                              });
+                            }
+                          }}
                           className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400"
-                          title="删除分组（保留构件）"
+                          title="删除分组"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -1630,7 +1744,18 @@ export const LeftSidebar: React.FC = () => {
                   e.preventDefault();
                   setDragOverGroupId(null);
                   const draggedPartId = e.dataTransfer.getData('text/plain');
-                  if (draggedPartId) setPartGroup(draggedPartId, null);
+                  if (!draggedPartId) return;
+                  if (
+                    selectedPartIdSet.has(draggedPartId) &&
+                    selectedZoneParts.length > 1
+                  ) {
+                    batchSetPartsGroup(
+                      selectedZoneParts.map((p) => p.id),
+                      null
+                    );
+                  } else {
+                    setPartGroup(draggedPartId, null);
+                  }
                 }}
                 className={`rounded transition ${
                   dragOverGroupId === 'ungrouped'
@@ -1651,6 +1776,73 @@ export const LeftSidebar: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Delete Group Confirmation Modal */}
+      {pendingDeleteGroup && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-[2px]"
+          onClick={() => setPendingDeleteGroup(null)}
+        >
+          <div
+            className="w-80 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl p-4 space-y-3.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-slate-100">
+                删除分组「{pendingDeleteGroup.name}」
+              </h3>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                该分组内包含{' '}
+                <span className="text-sky-300 font-mono font-medium">
+                  {pendingDeleteGroup.memberCount}
+                </span>{' '}
+                个构件，请选择删除方式：
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  deleteGroup(pendingDeleteGroup.id, false);
+                  setPendingDeleteGroup(null);
+                }}
+                className="w-full px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-100 transition text-left"
+              >
+                <div>仅删除分组（保留构件）</div>
+                <div className="text-[10px] text-slate-400 font-normal mt-0.5">
+                  组内构件将保留并移回「未分组」
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  deleteGroup(pendingDeleteGroup.id, true);
+                  setPendingDeleteGroup(null);
+                }}
+                className="w-full px-3 py-2 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/50 text-xs font-medium text-rose-200 transition text-left"
+              >
+                <div>删除分组及所有构件</div>
+                <div className="text-[10px] text-rose-300/80 font-normal mt-0.5">
+                  同时删除组内全部 {pendingDeleteGroup.memberCount}{' '}
+                  个构件（支持 Ctrl+Z 撤销）
+                </div>
+              </button>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteGroup(null)}
+                className="px-3 py-1 rounded text-xs text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
   );
 };

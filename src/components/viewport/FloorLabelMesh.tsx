@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { ThreeEvent } from '@react-three/fiber';
 
 interface FloorLabelMeshProps {
   text: string;
@@ -8,6 +9,7 @@ interface FloorLabelMeshProps {
   position: [number, number, number];
   widthM?: number;
   opacity?: number;
+  onClick?: (e: ThreeEvent<MouseEvent>) => void;
   onDoubleClick?: () => void;
 }
 
@@ -22,6 +24,7 @@ export const FloorLabelMesh: React.FC<FloorLabelMeshProps> = ({
   position,
   widthM = 1.5,
   opacity = 0.9,
+  onClick,
   onDoubleClick,
 }) => {
   const aspect = subtext ? 4.4 : 6.0;
@@ -75,7 +78,8 @@ export const FloorLabelMesh: React.FC<FloorLabelMeshProps> = ({
     <mesh
       position={position}
       rotation={[-Math.PI / 2, 0, 0]}
-      raycast={onDoubleClick ? undefined : () => null}
+      raycast={onDoubleClick || onClick ? undefined : () => null}
+      onClick={onClick}
       onDoubleClick={
         onDoubleClick
           ? (e) => {

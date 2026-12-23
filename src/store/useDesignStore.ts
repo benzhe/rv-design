@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { create } from 'zustand';
 import {
   AccessoryZone,
+  AngleAluminumConfig,
   AnnotateTool,
   Annotation,
   AnnotationDragTarget,
@@ -39,6 +40,7 @@ import {
 } from '../types/design';
 import {
   buildAccessoryCloneFromVanPart,
+  buildVanCloneFromAccessoryPart,
   comparePartKeyAttributes,
   computeAccessoryZoneLayouts,
   getAccessoryZoneSpacingMm,
@@ -298,11 +300,18 @@ export interface DesignStore {
   setSelectedPartIds: (ids: string[]) => void;
   togglePartSelection: (id: string) => void;
   batchSetPartsVisible: (ids: string[], visible: boolean) => void;
+  batchSetPartsGroup: (ids: string[], groupId: string | null) => void;
+  batchMoveParts: (
+    ids: string[],
+    deltaMm: Vec3,
+    pushHistory?: boolean
+  ) => void;
   batchDeleteParts: (ids: string[]) => void;
   batchQuickCreateLinkedAccessoryParts: (
     vanPartIds: string[],
     targetZoneId?: string
   ) => string[];
+  batchQuickCreateLinkedVanParts: (accessoryPartIds: string[]) => string[];
   selectHinge: (id: string | null) => void;
   selectProfilePivot: (id: string | null) => void;
 
@@ -323,6 +332,7 @@ export interface DesignStore {
     vanPartId: string,
     targetZoneId?: string
   ) => string | null;
+  quickCreateLinkedVanPart: (accessoryPartId: string) => string | null;
 
   addPart: (type: PartType, options?: Partial<Part>) => string;
   updatePart: (
@@ -375,7 +385,8 @@ export interface DesignStore {
   renameGroup: (groupId: string, name: string) => void;
   toggleGroupCollapsed: (groupId: string) => void;
   toggleGroupVisibility: (groupId: string) => void;
-  deleteGroup: (groupId: string) => void;
+  duplicateGroup: (groupId: string) => string | null;
+  deleteGroup: (groupId: string, deleteParts?: boolean) => void;
   setPartGroup: (partId: string, groupId: string | null) => void;
 
   handlePartClickInDesign: (partId: string) => void;
@@ -476,6 +487,169 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     const past = [...get().past.slice(-(MAX_HISTORY - 1)), cloneProject(prev)];
     saveToStorage(next);
     set({ project: next, past, future: [] });
+  };
+
+  /**
+   * When cross-zone copying parts (van <-> accessory zone), if all members of a
+   * source group are included in `selectedIdSet`, also clone that group into
+   * `targetZoneId`, assign cloned members to it, remap internal host panel
+   * bindings, and clone internal hinges / profile pivots / link fasteners.
+   */
+  const copyGroupsAndInternalRelations = (
+    draft: ProjectData,
+    selectedIdSet: Set<string>,
+    idMap: Map<string, string>,
+    targetZoneId: string | null
+  ) => {
+    if (idMap.size === 0) return;
+    if (!draft.groups) draft.groups = [];
+
+    const partsById = new Map<string, Part>();
+    for (const p of draft.parts) partsById.set(p.id, p);
+
+    const srcGroupIds = new Set<string>();
+    for (const srcId of idMap.keys()) {
+      const srcPart = partsById.get(srcId);
+      if (srcPart?.groupId) srcGroupIds.add(srcPart.groupId);
+    }
+
+    const groupIdMap = new Map<string, string>();
+    for (const srcGid of srcGroupIds) {
+      const srcGroup = draft.groups.find((g) => g.id === srcGid);
+      if (!srcGroup) continue;
+      const allMembers = draft.parts.filter((p) => p.groupId === srcGid);
+      if (
+        allMembers.length > 0 &&
+        allMembers.every((m) => selectedIdSet.has(m.id))
+      ) {
+        const newGid = uid('grp');
+        draft.groups.push({
+          id: newGid,
+          name: srcGroup.name,
+          collapsed: false,
+          zoneId: targetZoneId,
+        });
+        groupIdMap.set(srcGid, newGid);
+      }
+    }
+
+    for (const [srcId, newId] of idMap.entries()) {
+      const srcPart = partsById.get(srcId);
+      const cloned = partsById.get(newId);
+      if (!srcPart || !cloned) continue;
+
+      if (srcPart.groupId && groupIdMap.has(srcPart.groupId)) {
+        cloned.groupId = groupIdMap.get(srcPart.groupId)!;
+      }
+
+      if (
+        srcPart.slideRailConfig?.hostPanelId &&
+        idMap.has(srcPart.slideRailConfig.hostPanelId) &&
+        cloned.slideRailConfig
+      ) {
+        cloned.slideRailConfig.hostPanelId = idMap.get(
+          srcPart.slideRailConfig.hostPanelId
+        )!;
+      }
+      if (
+        srcPart.socket86Config?.hostPanelId &&
+        idMap.has(srcPart.socket86Config.hostPanelId) &&
+        cloned.socket86Config
+      ) {
+        cloned.socket86Config.hostPanelId = idMap.get(
+          srcPart.socket86Config.hostPanelId
+        )!;
+      }
+      if (
+        srcPart.sinkConfig?.hostPanelId &&
+        idMap.has(srcPart.sinkConfig.hostPanelId) &&
+        cloned.sinkConfig
+      ) {
+        cloned.sinkConfig.hostPanelId = idMap.get(
+          srcPart.sinkConfig.hostPanelId
+        )!;
+      }
+      if (
+        srcPart.drawerConfig &&
+        idMap.has(srcPart.drawerConfig.panelAId) &&
+        idMap.has(srcPart.drawerConfig.panelBId) &&
+        cloned.drawerConfig
+      ) {
+        cloned.drawerConfig.panelAId = idMap.get(
+          srcPart.drawerConfig.panelAId
+        )!;
+        cloned.drawerConfig.panelBId = idMap.get(
+          srcPart.drawerConfig.panelBId
+        )!;
+      }
+      if (srcPart.cabinetDoorConfig && cloned.cabinetDoorConfig) {
+        if (srcPart.cabinetDoorConfig.mountMode === 'panel') {
+          if (idMap.has(srcPart.cabinetDoorConfig.panelAId)) {
+            cloned.cabinetDoorConfig.panelAId = idMap.get(
+              srcPart.cabinetDoorConfig.panelAId
+            )!;
+          }
+        } else if (
+          idMap.has(srcPart.cabinetDoorConfig.panelAId) &&
+          idMap.has(srcPart.cabinetDoorConfig.panelBId)
+        ) {
+          cloned.cabinetDoorConfig.panelAId = idMap.get(
+            srcPart.cabinetDoorConfig.panelAId
+          )!;
+          cloned.cabinetDoorConfig.panelBId = idMap.get(
+            srcPart.cabinetDoorConfig.panelBId
+          )!;
+        }
+      }
+    }
+
+    const clonedHinges: Hinge90[] = [];
+    for (const h of draft.hinges) {
+      if (idMap.has(h.partAId) && idMap.has(h.partBId)) {
+        const copyH: Hinge90 = JSON.parse(JSON.stringify(h));
+        copyH.id = uid('hinge');
+        copyH.partAId = idMap.get(h.partAId)!;
+        copyH.partBId = idMap.get(h.partBId)!;
+        clonedHinges.push(copyH);
+      }
+    }
+    if (clonedHinges.length > 0) {
+      draft.hinges.push(...clonedHinges);
+    }
+
+    if (draft.profilePivots && draft.profilePivots.length > 0) {
+      const clonedPivots: ProfilePivot[] = [];
+      for (const pv of draft.profilePivots) {
+        if (idMap.has(pv.partId)) {
+          const copyPv: ProfilePivot = JSON.parse(JSON.stringify(pv));
+          copyPv.id = uid('pivot');
+          copyPv.partId = idMap.get(pv.partId)!;
+          clonedPivots.push(copyPv);
+        }
+      }
+      if (clonedPivots.length > 0) {
+        draft.profilePivots.push(...clonedPivots);
+      }
+    }
+
+    const clonedFasteners: FastenerAnnotation[] = [];
+    for (const f of draft.fasteners) {
+      if (
+        f.kind === 'link' &&
+        idMap.has(f.partAId) &&
+        f.partBId &&
+        idMap.has(f.partBId)
+      ) {
+        const copyF: FastenerAnnotation = JSON.parse(JSON.stringify(f));
+        copyF.id = uid('fast');
+        copyF.partAId = idMap.get(f.partAId)!;
+        copyF.partBId = idMap.get(f.partBId)!;
+        clonedFasteners.push(copyF);
+      }
+    }
+    if (clonedFasteners.length > 0) {
+      draft.fasteners.push(...clonedFasteners);
+    }
   };
 
   const initialMode = getInitialModeFromUrl();
@@ -831,6 +1005,186 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         'info'
       );
     },
+    batchSetPartsGroup: (ids, groupId) => {
+      const idSet = new Set(ids);
+      if (idSet.size === 0) return;
+      const groupName = groupId
+        ? (get().project.groups ?? []).find((g) => g.id === groupId)?.name ??
+          '分组'
+        : '未分组';
+      pushAndMutate((draft) => {
+        for (const p of draft.parts) {
+          if (idSet.has(p.id)) {
+            p.groupId = groupId;
+          }
+        }
+      });
+      get().showToast(
+        groupId
+          ? `已将 ${idSet.size} 个构件移入「${groupName}」`
+          : `已将 ${idSet.size} 个构件移回「未分组」`,
+        'success'
+      );
+    },
+    batchMoveParts: (ids, deltaMm, pushHistory = true) => {
+      const [dx, dy, dz] = deltaMm;
+      if (
+        ids.length === 0 ||
+        (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6 && Math.abs(dz) < 1e-6)
+      ) {
+        return;
+      }
+
+      const applyMove = (draft: ProjectData) => {
+        const partsById = new Map<string, Part>();
+        for (const p of draft.parts) partsById.set(p.id, p);
+
+        const movingIds = new Set<string>();
+        for (const id of ids) {
+          if (!partsById.has(id)) continue;
+          movingIds.add(id);
+          const connected = getConnectedAssemblyPartIds(
+            id,
+            draft.hinges,
+            draft.fasteners
+          );
+          for (const cid of connected) movingIds.add(cid);
+        }
+
+        const isHosted = (p: Part): boolean => {
+          if (p.type === 'slide-rail' && p.slideRailConfig) {
+            return partsById.has(p.slideRailConfig.hostPanelId);
+          }
+          if (p.type === 'socket-86' && p.socket86Config) {
+            return (
+              p.socket86Config.hostKind === 'van-left' ||
+              p.socket86Config.hostKind === 'van-right' ||
+              partsById.has(p.socket86Config.hostPanelId)
+            );
+          }
+          if (p.type === 'sink' && p.sinkConfig) {
+            return partsById.has(p.sinkConfig.hostPanelId);
+          }
+          if (p.type === 'drawer' && p.drawerConfig) {
+            return (
+              partsById.has(p.drawerConfig.panelAId) &&
+              partsById.has(p.drawerConfig.panelBId)
+            );
+          }
+          if (p.type === 'cabinet-door' && p.cabinetDoorConfig) {
+            return p.cabinetDoorConfig.mountMode === 'panel'
+              ? partsById.has(p.cabinetDoorConfig.panelAId)
+              : partsById.has(p.cabinetDoorConfig.panelAId) &&
+                  partsById.has(p.cabinetDoorConfig.panelBId);
+          }
+          return false;
+        };
+
+        for (const p of draft.parts) {
+          if (!movingIds.has(p.id)) continue;
+          if (isHosted(p)) continue;
+
+          const nextX = Math.round((p.position[0] + dx) * 10) / 10;
+          let nextY = Math.round((p.position[1] + dy) * 10) / 10;
+          const nextZ = Math.round((p.position[2] + dz) * 10) / 10;
+
+          if (p.type === 'bathroom') {
+            nextY = Math.round((p.size[1] / 2) * 10) / 10;
+          } else if (p.type === 'overhead-bag') {
+            const zoneH = getZoneHeightForPart(p, draft);
+            nextY = Math.round((zoneH - p.size[1] / 2) * 10) / 10;
+          }
+
+          p.position = [nextX, nextY, nextZ];
+        }
+
+        // Sync any hosted parts whose host panel(s) moved
+        for (const p of draft.parts) {
+          if (p.type === 'slide-rail' && p.slideRailConfig) {
+            const host = partsById.get(p.slideRailConfig.hostPanelId);
+            if (host) {
+              const solved = computeEmbeddedSlideRailPose(
+                host,
+                p.slideRailConfig
+              );
+              p.slideRailConfig = solved.config;
+              p.position = solved.position;
+              p.rotation = solved.rotation;
+              p.size = solved.size;
+            }
+          } else if (p.type === 'socket-86' && p.socket86Config) {
+            const host = partsById.get(p.socket86Config.hostPanelId);
+            if (host) {
+              const solved = computeMountedSocket86Pose(host, p.socket86Config);
+              p.socket86Config = solved.config;
+              p.position = solved.position;
+              p.rotation = solved.rotation;
+              p.size = solved.size;
+            }
+          } else if (p.type === 'sink' && p.sinkConfig) {
+            const host = partsById.get(p.sinkConfig.hostPanelId);
+            if (host) {
+              const solved = computeMountedSinkPose(host, p.sinkConfig);
+              p.sinkConfig = solved.config;
+              p.position = solved.position;
+              p.rotation = solved.rotation;
+              p.size = solved.size;
+            }
+          } else if (p.type === 'drawer' && p.drawerConfig) {
+            const panelA = partsById.get(p.drawerConfig.panelAId);
+            const panelB = partsById.get(p.drawerConfig.panelBId);
+            if (panelA && panelB) {
+              const solved = computeDrawerBetweenPanels(
+                panelA,
+                panelB,
+                p.drawerConfig
+              );
+              p.drawerConfig = solved.config;
+              p.position = solved.position;
+              p.rotation = solved.rotation;
+              p.size = solved.size;
+            }
+          } else if (p.type === 'cabinet-door' && p.cabinetDoorConfig) {
+            if (p.cabinetDoorConfig.mountMode === 'panel') {
+              const host = partsById.get(p.cabinetDoorConfig.panelAId);
+              if (host) {
+                const solved = computeCabinetDoorOnPanel(
+                  host,
+                  p.cabinetDoorConfig
+                );
+                p.cabinetDoorConfig = solved.config;
+                p.position = solved.position;
+                p.rotation = solved.rotation;
+                p.size = solved.size;
+              }
+            } else {
+              const panelA = partsById.get(p.cabinetDoorConfig.panelAId);
+              const panelB = partsById.get(p.cabinetDoorConfig.panelBId);
+              if (panelA && panelB) {
+                const solved = computeCabinetDoorBetweenPanels(
+                  panelA,
+                  panelB,
+                  p.cabinetDoorConfig
+                );
+                p.cabinetDoorConfig = solved.config;
+                p.position = solved.position;
+                p.rotation = solved.rotation;
+                p.size = solved.size;
+              }
+            }
+          }
+        }
+      };
+
+      if (pushHistory) {
+        pushAndMutate(applyMove);
+      } else {
+        const next = cloneProject(get().project);
+        applyMove(next);
+        saveToStorage(next);
+        set({ project: next });
+      }
+    },
     batchDeleteParts: (ids) => {
       const initialIds = new Set(ids);
       if (initialIds.size === 0) return;
@@ -984,6 +1338,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         );
         const layout = layouts.get(targetZone.id)!;
         if (!draft.partLinks) draft.partLinks = [];
+        const idMap = new Map<string, string>();
 
         for (const vp of eligibleParts) {
           const newId = uid(vp.type);
@@ -993,8 +1348,16 @@ export const useDesignStore = create<DesignStore>((set, get) => {
             vanPartId: vp.id,
             accessoryPartId: newId,
           });
+          idMap.set(vp.id, newId);
           createdIds.push(newId);
         }
+
+        copyGroupsAndInternalRelations(
+          draft,
+          new Set(vanPartIds),
+          idMap,
+          targetZone.id
+        );
       });
 
       set((s) => ({
@@ -1010,6 +1373,86 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         skippedLinked > 0 ? `（跳过 ${skippedLinked} 个已绑定构件）` : '';
       get().showToast(
         `已在「${resolvedZoneName}」批量创建并绑定 ${createdIds.length} 个构件${skipNote}`,
+        'success'
+      );
+      return createdIds;
+    },
+    batchQuickCreateLinkedVanParts: (accessoryPartIds) => {
+      const cur = get().project;
+      const linkedAccIds = new Set(
+        (cur.partLinks ?? []).map((l) => l.accessoryPartId)
+      );
+      const eligibleParts: Part[] = [];
+      let skippedLinked = 0;
+      for (const pid of accessoryPartIds) {
+        const p = cur.parts.find((x) => x.id === pid);
+        if (!p || !p.zoneId) continue;
+        if (linkedAccIds.has(p.id)) {
+          skippedLinked += 1;
+          continue;
+        }
+        eligibleParts.push(p);
+      }
+
+      if (eligibleParts.length === 0) {
+        get().showToast(
+          skippedLinked > 0
+            ? '选中的配件区构件均已建立绑定（一对一关系）'
+            : '没有可复制到车厢的配件区构件',
+          'warn'
+        );
+        return [];
+      }
+
+      const createdIds: string[] = [];
+      pushAndMutate((draft) => {
+        const layouts = computeAccessoryZoneLayouts(
+          draft.van,
+          draft.accessoryZones ?? [],
+          getAccessoryZoneSpacingMm(draft)
+        );
+        if (!draft.partLinks) draft.partLinks = [];
+        const idMap = new Map<string, string>();
+
+        for (const ap of eligibleParts) {
+          const newId = uid(ap.type);
+          const layout = ap.zoneId ? layouts.get(ap.zoneId) : undefined;
+          const clone = buildVanCloneFromAccessoryPart(
+            ap,
+            layout,
+            draft.van,
+            newId
+          );
+          draft.parts.push(clone);
+          draft.partLinks.push({
+            vanPartId: newId,
+            accessoryPartId: ap.id,
+          });
+          idMap.set(ap.id, newId);
+          createdIds.push(newId);
+        }
+
+        copyGroupsAndInternalRelations(
+          draft,
+          new Set(accessoryPartIds),
+          idMap,
+          null
+        );
+      });
+
+      set((s) => ({
+        selectedPartIds: createdIds,
+        selectedPartId: createdIds[createdIds.length - 1] ?? null,
+        selectedHingeId: null,
+        selectedProfilePivotId: null,
+        activeZoneId: null,
+        cameraFocusZoneId: null,
+        cameraFocusZoneTick: s.cameraFocusZoneTick + 1,
+      }));
+      const skipNote =
+        skippedLinked > 0 ? `（跳过 ${skippedLinked} 个已绑定构件）` : '';
+      get().showToast(
+        `已在「车厢」批量复制并绑定 ${createdIds.length} 个构件${skipNote}`,
         'success'
       );
       return createdIds;
@@ -1455,6 +1898,13 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           vanPartId: vanPart.id,
           accessoryPartId: newId,
         });
+
+        copyGroupsAndInternalRelations(
+          draft,
+          new Set([vanPart.id]),
+          new Map([[vanPart.id, newId]]),
+          targetZone.id
+        );
       });
 
       set((s) => ({
@@ -1467,6 +1917,74 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       }));
       get().showToast(
         `已在「${resolvedZoneName}」创建「${vanPart.name}」并建立绑定`,
+        'success'
+      );
+      return newId;
+    },
+
+    quickCreateLinkedVanPart: (accessoryPartId) => {
+      const cur = get().project;
+      const accPart = cur.parts.find((p) => p.id === accessoryPartId);
+      if (!accPart || !accPart.zoneId) {
+        get().showToast('只能从配件区构件一键复制到车厢', 'warn');
+        return null;
+      }
+
+      const existingLink = (cur.partLinks ?? []).find(
+        (l) => l.accessoryPartId === accessoryPartId
+      );
+      if (existingLink) {
+        get().showToast('该配件区构件已绑定车厢构件（一对一关系）', 'warn');
+        set((s) => ({
+          activeZoneId: null,
+          cameraFocusZoneId: null,
+          cameraFocusZoneTick: s.cameraFocusZoneTick + 1,
+        }));
+        get().selectPart(existingLink.vanPartId);
+        return null;
+      }
+
+      const newId = uid(accPart.type);
+      pushAndMutate((draft) => {
+        const layouts = computeAccessoryZoneLayouts(
+          draft.van,
+          draft.accessoryZones ?? [],
+          getAccessoryZoneSpacingMm(draft)
+        );
+        const layout = accPart.zoneId ? layouts.get(accPart.zoneId) : undefined;
+        const clone = buildVanCloneFromAccessoryPart(
+          accPart,
+          layout,
+          draft.van,
+          newId
+        );
+        draft.parts.push(clone);
+
+        if (!draft.partLinks) draft.partLinks = [];
+        draft.partLinks.push({
+          vanPartId: newId,
+          accessoryPartId: accPart.id,
+        });
+
+        copyGroupsAndInternalRelations(
+          draft,
+          new Set([accPart.id]),
+          new Map([[accPart.id, newId]]),
+          null
+        );
+      });
+
+      set((s) => ({
+        selectedPartId: newId,
+        selectedPartIds: [newId],
+        selectedHingeId: null,
+        selectedProfilePivotId: null,
+        activeZoneId: null,
+        cameraFocusZoneId: null,
+        cameraFocusZoneTick: s.cameraFocusZoneTick + 1,
+      }));
+      get().showToast(
+        `已在「车厢」复制「${accPart.name}」并建立绑定`,
         'success'
       );
       return newId;
@@ -1519,6 +2037,31 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           visible: true,
           ...options,
         };
+      } else if (type === 'angle-aluminum') {
+        const shortLeg = Math.max(5, options?.angleAluminumConfig?.shortLeg ?? 20);
+        const longLeg = Math.max(5, options?.angleAluminumConfig?.longLeg ?? 30);
+        const thickness = clamp(
+          options?.angleAluminumConfig?.thickness ?? 2,
+          0.5,
+          Math.min(shortLeg, longLeg)
+        );
+        const cfg: AngleAluminumConfig = { shortLeg, longLeg, thickness };
+        const length = Math.max(20, options?.size?.[0] ?? 600);
+        part = {
+          id,
+          name: `角铝 #${count}`,
+          type: 'angle-aluminum',
+          angleAluminumConfig: cfg,
+          size: [length, shortLeg, longLeg],
+          position: [zoneCenterX, 400, 0],
+          rotation: [0, 0, 0],
+          zoneId: targetZoneId,
+          color: '#cbd5e1',
+          visible: true,
+          ...options,
+        };
+        part.angleAluminumConfig = cfg;
+        part.size = [Math.max(20, part.size[0]), cfg.shortLeg, cfg.longLeg];
       } else if (type === 'seat-single' || type === 'seat-double') {
         const isDouble = type === 'seat-double';
         const cfg: SeatConfig = {
@@ -1885,6 +2428,30 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           const [sy, sz] = PROFILE_SECTION_SIZE[patch.profileSection];
           target.size = [target.size[0], sy, sz];
         }
+        if (target.type === 'angle-aluminum') {
+          const prevCfg: AngleAluminumConfig = target.angleAluminumConfig ?? {
+            shortLeg: Math.max(5, target.size[1] || 20),
+            longLeg: Math.max(5, target.size[2] || 30),
+            thickness: 2,
+          };
+          const shortLeg = Math.max(
+            5,
+            patch.angleAluminumConfig?.shortLeg ??
+              (patch.size ? patch.size[1] : prevCfg.shortLeg)
+          );
+          const longLeg = Math.max(
+            5,
+            patch.angleAluminumConfig?.longLeg ??
+              (patch.size ? patch.size[2] : prevCfg.longLeg)
+          );
+          const thickness = clamp(
+            patch.angleAluminumConfig?.thickness ?? prevCfg.thickness,
+            0.5,
+            Math.min(shortLeg, longLeg)
+          );
+          target.angleAluminumConfig = { shortLeg, longLeg, thickness };
+          target.size = [Math.max(20, target.size[0]), shortLeg, longLeg];
+        }
         if (target.type === 'bathroom') {
           if (!target.zoneId) {
             target.size = [target.size[0], draft.van.height, target.size[2]];
@@ -1914,6 +2481,7 @@ export const useDesignStore = create<DesignStore>((set, get) => {
           patch.size !== undefined ||
           patch.profileSection !== undefined ||
           patch.profileSealedFaces !== undefined ||
+          patch.angleAluminumConfig !== undefined ||
           patch.bathroomConfig !== undefined
         ) {
           syncKeyAttributesToLinkedPartner(draft, id);
@@ -2845,14 +3413,268 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       });
     },
 
-    deleteGroup: (groupId) => {
+    duplicateGroup: (groupId) => {
+      const curProject = get().project;
+      const srcGroup = (curProject.groups ?? []).find((g) => g.id === groupId);
+      if (!srcGroup) return null;
+
+      const newGroupId = uid('grp');
+      const newPartIds: string[] = [];
+
       pushAndMutate((draft) => {
-        draft.groups = (draft.groups || []).filter((g) => g.id !== groupId);
-        for (const p of draft.parts) {
-          if (p.groupId === groupId) p.groupId = null;
+        if (!draft.groups) draft.groups = [];
+        const srcIdx = draft.groups.findIndex((g) => g.id === groupId);
+        const newGrp: PartGroup = {
+          id: newGroupId,
+          name: `${srcGroup.name} 副本`,
+          collapsed: false,
+          zoneId: srcGroup.zoneId ?? null,
+        };
+        if (srcIdx >= 0) {
+          draft.groups.splice(srcIdx + 1, 0, newGrp);
+        } else {
+          draft.groups.push(newGrp);
+        }
+
+        const members = draft.parts.filter((p) => p.groupId === groupId);
+        const idMap = new Map<string, string>();
+        for (const m of members) {
+          idMap.set(m.id, uid(m.type));
+        }
+
+        const clonedParts: Part[] = members.map((m) => {
+          const newId = idMap.get(m.id)!;
+          newPartIds.push(newId);
+          const copy: Part = JSON.parse(JSON.stringify(m));
+          copy.id = newId;
+          copy.groupId = newGroupId;
+
+          if (copy.slideRailConfig && idMap.has(copy.slideRailConfig.hostPanelId)) {
+            copy.slideRailConfig.hostPanelId = idMap.get(
+              copy.slideRailConfig.hostPanelId
+            )!;
+          }
+          if (copy.socket86Config && idMap.has(copy.socket86Config.hostPanelId)) {
+            copy.socket86Config.hostPanelId = idMap.get(
+              copy.socket86Config.hostPanelId
+            )!;
+          }
+          if (copy.sinkConfig && idMap.has(copy.sinkConfig.hostPanelId)) {
+            copy.sinkConfig.hostPanelId = idMap.get(copy.sinkConfig.hostPanelId)!;
+          }
+          if (copy.drawerConfig) {
+            if (idMap.has(copy.drawerConfig.panelAId)) {
+              copy.drawerConfig.panelAId = idMap.get(copy.drawerConfig.panelAId)!;
+            }
+            if (idMap.has(copy.drawerConfig.panelBId)) {
+              copy.drawerConfig.panelBId = idMap.get(copy.drawerConfig.panelBId)!;
+            }
+          }
+          if (copy.cabinetDoorConfig) {
+            if (idMap.has(copy.cabinetDoorConfig.panelAId)) {
+              copy.cabinetDoorConfig.panelAId = idMap.get(
+                copy.cabinetDoorConfig.panelAId
+              )!;
+            }
+            if (idMap.has(copy.cabinetDoorConfig.panelBId)) {
+              copy.cabinetDoorConfig.panelBId = idMap.get(
+                copy.cabinetDoorConfig.panelBId
+              )!;
+            }
+          }
+          return copy;
+        });
+
+        draft.parts.push(...clonedParts);
+
+        // Clone internal hinges between copied parts
+        const clonedHinges: Hinge90[] = [];
+        for (const h of draft.hinges) {
+          if (idMap.has(h.partAId) && idMap.has(h.partBId)) {
+            const copyH: Hinge90 = JSON.parse(JSON.stringify(h));
+            copyH.id = uid('hinge');
+            copyH.partAId = idMap.get(h.partAId)!;
+            copyH.partBId = idMap.get(h.partBId)!;
+            clonedHinges.push(copyH);
+          }
+        }
+        if (clonedHinges.length > 0) {
+          draft.hinges.push(...clonedHinges);
+        }
+
+        // Clone profile pivots belonging to copied parts
+        if (draft.profilePivots && draft.profilePivots.length > 0) {
+          const clonedPivots: ProfilePivot[] = [];
+          for (const pv of draft.profilePivots) {
+            if (idMap.has(pv.partId)) {
+              const copyPv: ProfilePivot = JSON.parse(JSON.stringify(pv));
+              copyPv.id = uid('pivot');
+              copyPv.partId = idMap.get(pv.partId)!;
+              clonedPivots.push(copyPv);
+            }
+          }
+          if (clonedPivots.length > 0) {
+            draft.profilePivots.push(...clonedPivots);
+          }
+        }
+
+        // Clone internal fasteners (van fasteners on copied parts, or links between two copied parts)
+        const clonedFasteners: FastenerAnnotation[] = [];
+        for (const f of draft.fasteners) {
+          if (f.kind === 'van' && idMap.has(f.partAId)) {
+            clonedFasteners.push({
+              ...f,
+              id: uid('fast'),
+              partAId: idMap.get(f.partAId)!,
+            });
+          } else if (
+            f.kind === 'link' &&
+            idMap.has(f.partAId) &&
+            f.partBId &&
+            idMap.has(f.partBId)
+          ) {
+            clonedFasteners.push({
+              ...f,
+              id: uid('fast'),
+              partAId: idMap.get(f.partAId)!,
+              partBId: idMap.get(f.partBId)!,
+            });
+          }
+        }
+        if (clonedFasteners.length > 0) {
+          draft.fasteners.push(...clonedFasteners);
         }
       });
-      get().showToast('已删除分组（组内构件已移回未分组）', 'info');
+
+      set({
+        selectedPartIds: newPartIds,
+        selectedPartId: newPartIds[newPartIds.length - 1] ?? null,
+        selectedHingeId: null,
+        selectedProfilePivotId: null,
+        activeTool: 'select',
+      });
+      get().showToast(
+        `已复制分组「${srcGroup.name}」（含 ${newPartIds.length} 个构件）`,
+        'success'
+      );
+      return newGroupId;
+    },
+
+    deleteGroup: (groupId, deleteParts = false) => {
+      const grpName =
+        (get().project.groups ?? []).find((g) => g.id === groupId)?.name ??
+        '分组';
+      let removedPartCount = 0;
+
+      pushAndMutate((draft) => {
+        draft.groups = (draft.groups || []).filter((g) => g.id !== groupId);
+        if (!deleteParts) {
+          for (const p of draft.parts) {
+            if (p.groupId === groupId) p.groupId = null;
+          }
+          return;
+        }
+
+        const removedIds = new Set<string>(
+          draft.parts.filter((p) => p.groupId === groupId).map((p) => p.id)
+        );
+        // Cascade-remove hosted parts whose host panels are being deleted
+        for (const p of draft.parts) {
+          if (
+            p.type === 'slide-rail' &&
+            p.slideRailConfig?.hostPanelId &&
+            removedIds.has(p.slideRailConfig.hostPanelId)
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'socket-86' &&
+            p.socket86Config?.hostPanelId &&
+            removedIds.has(p.socket86Config.hostPanelId)
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'sink' &&
+            p.sinkConfig?.hostPanelId &&
+            removedIds.has(p.sinkConfig.hostPanelId)
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'drawer' &&
+            p.drawerConfig &&
+            (removedIds.has(p.drawerConfig.panelAId) ||
+              removedIds.has(p.drawerConfig.panelBId))
+          ) {
+            removedIds.add(p.id);
+          } else if (
+            p.type === 'cabinet-door' &&
+            p.cabinetDoorConfig &&
+            (removedIds.has(p.cabinetDoorConfig.panelAId) ||
+              removedIds.has(p.cabinetDoorConfig.panelBId))
+          ) {
+            removedIds.add(p.id);
+          }
+        }
+
+        removedPartCount = draft.parts.filter((p) => removedIds.has(p.id)).length;
+        draft.parts = draft.parts.filter((p) => !removedIds.has(p.id));
+        draft.hinges = draft.hinges.filter(
+          (h) => !removedIds.has(h.partAId) && !removedIds.has(h.partBId)
+        );
+        if (draft.profilePivots) {
+          draft.profilePivots = draft.profilePivots.filter(
+            (pv) => !removedIds.has(pv.partId)
+          );
+        }
+        if (draft.annotations) {
+          draft.annotations = draft.annotations.filter((a) => {
+            if (a.kind !== 'measure') return true;
+            if (a.targetA.kind === 'part' && removedIds.has(a.targetA.partId))
+              return false;
+            if (a.targetB.kind === 'part' && removedIds.has(a.targetB.partId))
+              return false;
+            return true;
+          });
+        }
+        draft.fasteners = draft.fasteners.filter(
+          (f) =>
+            !removedIds.has(f.partAId) &&
+            !(f.partBId && removedIds.has(f.partBId))
+        );
+        if (draft.partLinks) {
+          draft.partLinks = draft.partLinks.filter(
+            (l) =>
+              !removedIds.has(l.vanPartId) &&
+              !removedIds.has(l.accessoryPartId)
+          );
+        }
+      });
+
+      if (deleteParts) {
+        const remainingIds = new Set(get().project.parts.map((p) => p.id));
+        const nextSelectedIds = get().selectedPartIds.filter((id) =>
+          remainingIds.has(id)
+        );
+        const curSel = get().selectedPartId;
+        const curPivot = get().selectedProfilePivotId;
+        set({
+          selectedPartIds: nextSelectedIds,
+          selectedPartId:
+            curSel && remainingIds.has(curSel)
+              ? curSel
+              : nextSelectedIds[nextSelectedIds.length - 1] ?? null,
+          selectedProfilePivotId:
+            curPivot &&
+            (get().project.profilePivots ?? []).some((pv) => pv.id === curPivot)
+              ? curPivot
+              : null,
+        });
+        get().showToast(
+          `已删除分组「${grpName}」及组内 ${removedPartCount} 个构件`,
+          'info'
+        );
+      } else {
+        get().showToast(`已删除分组「${grpName}」（组内构件已移回未分组）`, 'info');
+      }
     },
 
     setPartGroup: (partId, groupId) => {

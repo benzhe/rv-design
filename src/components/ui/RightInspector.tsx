@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import {
   Anchor,
+  ArrowLeftFromLine,
   ArrowRightFromLine,
   Camera,
   CheckSquare,
@@ -200,16 +201,25 @@ export const RightInspector: React.FC = () => {
   const quickCreateLinkedAccessoryPart = useDesignStore(
     (s) => s.quickCreateLinkedAccessoryPart
   );
+  const quickCreateLinkedVanPart = useDesignStore(
+    (s) => s.quickCreateLinkedVanPart
+  );
   const setSelectedPartIds = useDesignStore((s) => s.setSelectedPartIds);
   const togglePartSelection = useDesignStore((s) => s.togglePartSelection);
   const batchSetPartsVisible = useDesignStore((s) => s.batchSetPartsVisible);
+  const batchSetPartsGroup = useDesignStore((s) => s.batchSetPartsGroup);
+  const batchMoveParts = useDesignStore((s) => s.batchMoveParts);
   const batchDeleteParts = useDesignStore((s) => s.batchDeleteParts);
   const batchQuickCreateLinkedAccessoryParts = useDesignStore(
     (s) => s.batchQuickCreateLinkedAccessoryParts
   );
+  const batchQuickCreateLinkedVanParts = useDesignStore(
+    (s) => s.batchQuickCreateLinkedVanParts
+  );
 
   const [linkCandidateId, setLinkCandidateId] = useState<string>('');
   const [quickTargetZoneId, setQuickTargetZoneId] = useState<string>('');
+  const [batchTargetGroupId, setBatchTargetGroupId] = useState<string>('');
 
   const setAnnotateTool = useDesignStore((s) => s.setAnnotateTool);
   const updateAnnotation = useDesignStore((s) => s.updateAnnotation);
@@ -273,6 +283,11 @@ export const RightInspector: React.FC = () => {
     () => buildLinkedPartMap(project.partLinks),
     [project.partLinks]
   );
+  const multiSelectedParts = useMemo(() => {
+    if (selectedPartIds.length <= 1) return [];
+    const idSet = new Set(selectedPartIds);
+    return project.parts.filter((p) => idSet.has(p.id));
+  }, [selectedPartIds, project.parts]);
 
   useEffect(() => {
     setLinkCandidateId('');
@@ -1278,12 +1293,6 @@ export const RightInspector: React.FC = () => {
   }
 
   // === Multi-Select Batch Inspector ===
-  const multiSelectedParts = useMemo(() => {
-    if (selectedPartIds.length <= 1) return [];
-    const idSet = new Set(selectedPartIds);
-    return project.parts.filter((p) => idSet.has(p.id));
-  }, [selectedPartIds, project.parts]);
-
   if (multiSelectedParts.length > 1) {
     const isAssembly = mode === 'assembly';
     const selectedIds = multiSelectedParts.map((p) => p.id);
@@ -1296,6 +1305,12 @@ export const RightInspector: React.FC = () => {
       activeZoneId === null
         ? multiSelectedParts.filter(
             (p) => !p.zoneId && !linkedPartMap.has(p.id)
+          )
+        : [];
+    const eligibleAccParts =
+      activeZoneId !== null
+        ? multiSelectedParts.filter(
+            (p) => Boolean(p.zoneId) && !linkedPartMap.has(p.id)
           )
         : [];
     const resolvedTargetZoneId =
@@ -1331,6 +1346,55 @@ export const RightInspector: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* Batch Collective Move (Design Mode) */}
+        {!isAssembly && (() => {
+          const n = multiSelectedParts.length;
+          const centerMm: Vec3 = [
+            Math.round(
+              (multiSelectedParts.reduce((acc, p) => acc + p.position[0], 0) /
+                n) *
+                10
+            ) / 10,
+            Math.round(
+              (multiSelectedParts.reduce((acc, p) => acc + p.position[1], 0) /
+                n) *
+                10
+            ) / 10,
+            Math.round(
+              (multiSelectedParts.reduce((acc, p) => acc + p.position[2], 0) /
+                n) *
+                10
+            ) / 10,
+          ];
+          return (
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-semibold text-slate-300 block">
+                整体中心位置 (mm)
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['X (左右)', 'Y (高度)', 'Z (前后)'] as const).map(
+                  (lbl, idx) => (
+                    <NumInput
+                      key={lbl}
+                      label={lbl}
+                      step={10}
+                      value={centerMm[idx]}
+                      onChange={(v) => {
+                        const delta: Vec3 = [0, 0, 0];
+                        delta[idx] = Math.round((v - centerMm[idx]) * 10) / 10;
+                        batchMoveParts(selectedIds, delta, true);
+                      }}
+                    />
+                  )
+                )}
+              </div>
+              <p className="text-[10px] text-slate-500">
+                也可直接在 3D 视口中拖动坐标轴整体移动所选构件
+              </p>
+            </div>
+          );
+        })()}
 
         {/* Quick create to accessory zone (van cabin + design mode) */}
         {activeZoneId === null && !isAssembly && (
@@ -1379,6 +1443,77 @@ export const RightInspector: React.FC = () => {
             </button>
           </div>
         )}
+
+        {/* Quick copy to van cabin (accessory zone + design mode) */}
+        {activeZoneId !== null && !isAssembly && (
+          <div className="bg-slate-950/75 rounded-lg p-2.5 border border-emerald-500/40 space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-emerald-300 flex items-center gap-1">
+                <ArrowLeftFromLine className="w-3.5 h-3.5" />
+                一键复制到车厢
+              </span>
+              <span className="text-[10px] text-slate-400">
+                可复制 {eligibleAccParts.length} 项
+              </span>
+            </div>
+
+            <button
+              type="button"
+              disabled={eligibleAccParts.length === 0}
+              onClick={() => batchQuickCreateLinkedVanParts(selectedIds)}
+              className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-xs text-emerald-100 disabled:opacity-40 transition"
+            >
+              <ArrowLeftFromLine className="w-3.5 h-3.5" />
+              <span>
+                {eligibleAccParts.length > 0
+                  ? `批量复制到车厢并绑定 (${eligibleAccParts.length})`
+                  : '所选构件均已绑定'}
+              </span>
+            </button>
+          </div>
+        )}
+
+        {/* Batch Move to Group */}
+        {(() => {
+          const zoneGroups = (project.groups ?? []).filter(
+            (g) => (g.zoneId ?? null) === activeZoneId
+          );
+          const resolvedGroupId =
+            batchTargetGroupId === '' ||
+            zoneGroups.some((g) => g.id === batchTargetGroupId)
+              ? batchTargetGroupId
+              : '';
+          return (
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-semibold text-slate-300 block">
+                批量移入分组
+              </span>
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={resolvedGroupId}
+                  onChange={(e) => setBatchTargetGroupId(e.target.value)}
+                  className="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 outline-none focus:border-sky-500"
+                >
+                  <option value="">未分组</option>
+                  {zoneGroups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() =>
+                    batchSetPartsGroup(selectedIds, resolvedGroupId || null)
+                  }
+                  className="px-2.5 py-1 rounded bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/50 text-xs text-sky-100 shrink-0 transition"
+                >
+                  移动
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Visibility & Delete batch actions */}
         <div className="space-y-2">
@@ -1603,7 +1738,9 @@ export const RightInspector: React.FC = () => {
               ? '板材属性'
               : selectedPart.type === 'profile'
                 ? '铝型材属性'
-                : selectedPart.type === 'seat-single'
+                : selectedPart.type === 'angle-aluminum'
+                  ? '角铝属性'
+                  : selectedPart.type === 'seat-single'
                   ? '单人座椅属性'
                   : selectedPart.type === 'seat-double'
                     ? '双人座椅属性'
@@ -1761,8 +1898,8 @@ export const RightInspector: React.FC = () => {
               ) : (
                 !isAssembly && (
                   <div className="space-y-2">
-                    {/* Quick create into accessory zone when a van part is selected */}
-                    {!isAccPart && (
+                    {/* Quick create into accessory zone (van part) or copy to van cabin (accessory part) */}
+                    {!isAccPart ? (
                       <div className="space-y-1.5">
                         {accessoryZones.length > 1 && (
                           <select
@@ -1791,6 +1928,17 @@ export const RightInspector: React.FC = () => {
                           <span>快速创建到配件区并绑定</span>
                         </button>
                       </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          quickCreateLinkedVanPart(selectedPart.id)
+                        }
+                        className="w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-[11px] text-emerald-100 transition"
+                      >
+                        <ArrowLeftFromLine className="w-3.5 h-3.5" />
+                        <span>一键复制到车厢并绑定</span>
+                      </button>
                     )}
 
                     {/* Manual 1-to-1 link selector */}
@@ -1974,7 +2122,96 @@ export const RightInspector: React.FC = () => {
           <span className="text-[11px] font-semibold text-slate-300 block">
             尺寸规格 (mm)
           </span>
-          {selectedPart.type === 'profile' ? (
+          {selectedPart.type === 'angle-aluminum' ? (
+            (() => {
+              const cfg = selectedPart.angleAluminumConfig ?? {
+                shortLeg: Math.max(5, selectedPart.size[1] || 20),
+                longLeg: Math.max(5, selectedPart.size[2] || 30),
+                thickness: 2,
+              };
+              const maxThick = Math.min(cfg.shortLeg, cfg.longLeg);
+
+              return (
+                <div className="space-y-2">
+                  <NumInput
+                    label="角铝长度 (mm)"
+                    step={10}
+                    disabled={isAssembly}
+                    value={selectedPart.size[0]}
+                    onChange={(v) =>
+                      updatePart(selectedPart.id, {
+                        size: [Math.max(20, v), cfg.shortLeg, cfg.longLeg],
+                      })
+                    }
+                  />
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <NumInput
+                      label="短边长度 (mm)"
+                      step={5}
+                      disabled={isAssembly}
+                      value={cfg.shortLeg}
+                      onChange={(v) =>
+                        updatePart(selectedPart.id, {
+                          angleAluminumConfig: {
+                            ...cfg,
+                            shortLeg: Math.max(5, v),
+                          },
+                        })
+                      }
+                    />
+                    <NumInput
+                      label="长边长度 (mm)"
+                      step={5}
+                      disabled={isAssembly}
+                      value={cfg.longLeg}
+                      onChange={(v) =>
+                        updatePart(selectedPart.id, {
+                          angleAluminumConfig: {
+                            ...cfg,
+                            longLeg: Math.max(5, v),
+                          },
+                        })
+                      }
+                    />
+                  </div>
+
+                  <NumInput
+                    label="厚度 (mm)"
+                    step={0.5}
+                    max={maxThick}
+                    disabled={isAssembly}
+                    value={cfg.thickness}
+                    onChange={(v) =>
+                      updatePart(selectedPart.id, {
+                        angleAluminumConfig: {
+                          ...cfg,
+                          thickness: Math.max(0.5, Math.min(maxThick, v)),
+                        },
+                      })
+                    }
+                  />
+
+                  {!isAssembly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextRot: Vec3 = [
+                          (selectedPart.rotation[0] + 90) % 360,
+                          selectedPart.rotation[1],
+                          selectedPart.rotation[2],
+                        ];
+                        updatePart(selectedPart.id, { rotation: nextRot });
+                      }}
+                      className="w-full py-1 rounded bg-slate-950 hover:bg-slate-800 border border-sky-500/40 text-[11px] text-sky-300 transition"
+                    >
+                      截面翻转 90°
+                    </button>
+                  )}
+                </div>
+              );
+            })()
+          ) : selectedPart.type === 'profile' ? (
             <div className="space-y-2">
               <div className="grid grid-cols-4 gap-1">
                 {(['2020', '3030', '3060', '4040'] as ProfileSection[]).map((sec) => (
