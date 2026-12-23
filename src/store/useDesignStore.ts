@@ -87,9 +87,11 @@ import {
 } from '../engine/kinematics';
 import { computeProfileTransformFromPoints } from '../engine/snapping';
 import {
+  computeParallelEdgeDistanceMm,
   computeShortestDistanceMm,
   getMeasureTargetName,
   isSameMeasureTarget,
+  MeasureEdge,
 } from '../engine/measure';
 
 const STORAGE_KEY = 'vancraft_project_v6';
@@ -240,6 +242,8 @@ export interface DesignStore {
   pendingFirstPartId: string | null;
   pendingMeasureTarget: MeasureTarget | null;
   measurePair: [MeasureTarget, MeasureTarget] | null;
+  pendingMeasureEdge: MeasureEdge | null;
+  measureEdgePair: [MeasureEdge, MeasureEdge] | null;
   newProfileSection: ProfileSection;
   profileDrawStartMm: Vec3 | null;
   gizmoMode: TransformGizmoMode;
@@ -284,6 +288,7 @@ export interface DesignStore {
   setActiveTool: (tool: DesignTool) => void;
   selectMeasureTarget: (target: MeasureTarget) => void;
   selectMeasureVanFace: (face: VanFaceKey) => void;
+  selectMeasureEdge: (edge: MeasureEdge) => void;
   clearMeasure: () => void;
   setNewProfileSection: (sec: ProfileSection) => void;
   setProfileDrawStartMm: (pt: Vec3 | null) => void;
@@ -674,6 +679,8 @@ export const useDesignStore = create<DesignStore>((set, get) => {
     pendingFirstPartId: null,
     pendingMeasureTarget: null,
     measurePair: null,
+    pendingMeasureEdge: null,
+    measureEdgePair: null,
     newProfileSection: '3030',
     profileDrawStartMm: null,
     gizmoMode: 'translate',
@@ -782,11 +789,16 @@ export const useDesignStore = create<DesignStore>((set, get) => {
         activeTool: tool,
         pendingFirstPartId: null,
         pendingMeasureTarget: null,
+        pendingMeasureEdge: null,
         profileDrawStartMm: null,
         measurePair: tool === 'measure' ? get().measurePair : null,
+        measureEdgePair: tool === 'measure' ? get().measureEdgePair : null,
       });
       if (tool === 'measure') {
-        get().showToast('量尺工具：请依次选择两个构件或车身六个面计算最短距离', 'info');
+        get().showToast(
+          '量尺工具：请依次点击任意两条边作为起点和终点（平行边测距）',
+          'info'
+        );
       } else if (tool === 'add-slide-rail') {
         get().showToast('滑轨工具：请点击一块「板材」以将滑轨嵌入安装到该板材上', 'info');
       } else if (tool === 'add-drawer') {
@@ -880,10 +892,52 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       get().selectMeasureTarget({ kind: 'van-face', face });
     },
 
+    selectMeasureEdge: (edge) => {
+      const { pendingMeasureEdge } = get();
+
+      if (!pendingMeasureEdge) {
+        set({
+          pendingMeasureEdge: edge,
+          measureEdgePair: null,
+          selectedHingeId: null,
+        });
+        get().showToast(
+          `量尺：已选起点边「${edge.label}」，请点击另一条平行边作为终点`,
+          'info'
+        );
+        return;
+      }
+
+      if (pendingMeasureEdge.id === edge.id) {
+        get().showToast('请选择不同的另一条边作为终点', 'warn');
+        return;
+      }
+
+      const res = computeParallelEdgeDistanceMm(pendingMeasureEdge, edge);
+      if (!res.parallel) {
+        get().showToast('所选两条边不平行，无法测量', 'warn');
+        return;
+      }
+
+      set({
+        measureEdgePair: [pendingMeasureEdge, edge],
+        pendingMeasureEdge: null,
+      });
+
+      get().showToast(
+        res.isTouchingOrOverlapping
+          ? `两条边共线/重合（0 mm）`
+          : `平行边距离：${res.distanceMm} mm（ΔX ${res.deltaMm[0]} · ΔY ${res.deltaMm[1]} · ΔZ ${res.deltaMm[2]}）`,
+        'success'
+      );
+    },
+
     clearMeasure: () =>
       set({
         measurePair: null,
         pendingMeasureTarget: null,
+        measureEdgePair: null,
+        pendingMeasureEdge: null,
         pendingFirstPartId: null,
       }),
 
@@ -3822,7 +3876,6 @@ export const useDesignStore = create<DesignStore>((set, get) => {
       }
 
       if (activeTool === 'measure') {
-        get().selectMeasureTarget({ kind: 'part', partId });
         return;
       }
 

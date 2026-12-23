@@ -175,3 +175,246 @@ export function computeShortestDistanceMm(
     isTouchingOrOverlapping,
   };
 }
+
+export interface MeasureEdge {
+  id: string;
+  label: string;
+  startMm: Vec3;
+  endMm: Vec3;
+  partId?: string;
+}
+
+export interface ParallelEdgeMeasureResult extends MeasureResult {
+  parallel: true;
+  /** Optional dashed extension line from edgeA's nearest endpoint to pointAMm when edges are staggered */
+  extAMm?: [Vec3, Vec3];
+  /** Optional dashed extension line from edgeB's nearest endpoint to pointBMm when edges are staggered */
+  extBMm?: [Vec3, Vec3];
+}
+
+const BOX_EDGE_INDICES: ReadonlyArray<[number, number]> = [
+  [0, 1],
+  [2, 3],
+  [4, 5],
+  [6, 7],
+  [0, 2],
+  [1, 3],
+  [4, 6],
+  [5, 7],
+  [0, 4],
+  [1, 5],
+  [2, 6],
+  [3, 7],
+];
+
+function collectBoxLocalEdges(
+  hx: number,
+  hy: number,
+  hz: number
+): Array<[Vec3, Vec3]> {
+  const corners: Vec3[] = [
+    [-hx, -hy, -hz],
+    [hx, -hy, -hz],
+    [-hx, hy, -hz],
+    [hx, hy, -hz],
+    [-hx, -hy, hz],
+    [hx, -hy, hz],
+    [-hx, hy, hz],
+    [hx, hy, hz],
+  ];
+  return BOX_EDGE_INDICES.map(([i, j]) => [corners[i], corners[j]]);
+}
+
+function collectAngleAluminumLocalEdges(
+  hx: number,
+  hy: number,
+  hz: number,
+  thicknessMm: number
+): Array<[Vec3, Vec3]> {
+  const t = Math.min(Math.max(0.5, thicknessMm), hy * 2, hz * 2);
+  if (t >= hy * 2 - 1e-4 || t >= hz * 2 - 1e-4) {
+    return collectBoxLocalEdges(hx, hy, hz);
+  }
+  const contour: Array<[number, number]> = [
+    [-hy, -hz],
+    [hy, -hz],
+    [hy, -hz + t],
+    [-hy + t, -hz + t],
+    [-hy + t, hz],
+    [-hy, hz],
+  ];
+  const edges: Array<[Vec3, Vec3]> = [];
+  for (let i = 0; i < contour.length; i++) {
+    const [y0, z0] = contour[i];
+    const [y1, z1] = contour[(i + 1) % contour.length];
+    // -X cap edge
+    edges.push([
+      [-hx, y0, z0],
+      [-hx, y1, z1],
+    ]);
+    // +X cap edge
+    edges.push([
+      [hx, y0, z0],
+      [hx, y1, z1],
+    ]);
+    // Longitudinal edge along X
+    edges.push([
+      [-hx, y0, z0],
+      [hx, y0, z0],
+    ]);
+  }
+  return edges;
+}
+
+/**
+ * Collects all selectable 3D edges (world mm) from visible parts in the active
+ * workspace as well as the van cabin boundary (when van is visible).
+ */
+export function collectSceneMeasureEdges(
+  parts: Part[],
+  van: VanBounds,
+  activeZoneId: string | null
+): MeasureEdge[] {
+  const edges: MeasureEdge[] = [];
+
+  for (const p of parts) {
+    if (!p.visible) continue;
+    if ((p.zoneId ?? null) !== activeZoneId) continue;
+
+    const mat = getPartDesignMatrixMm(p);
+    const hx = p.size[0] / 2;
+    const hy = p.size[1] / 2;
+    const hz = p.size[2] / 2;
+
+    const localEdges =
+      p.type === 'angle-aluminum'
+        ? collectAngleAluminumLocalEdges(
+            hx,
+            hy,
+            hz,
+            p.angleAluminumConfig?.thickness ?? 2
+          )
+        : collectBoxLocalEdges(hx, hy, hz);
+
+    localEdges.forEach(([a, b], idx) => {
+      const va = new THREE.Vector3(a[0], a[1], a[2]).applyMatrix4(mat);
+      const vb = new THREE.Vector3(b[0], b[1], b[2]).applyMatrix4(mat);
+      if (va.distanceToSquared(vb) < 1) return;
+      edges.push({
+        id: `part:${p.id}:${idx}`,
+        label: `${p.name} 边`,
+        startMm: [round1(va.x), round1(va.y), round1(va.z)],
+        endMm: [round1(vb.x), round1(vb.y), round1(vb.z)],
+        partId: p.id,
+      });
+    });
+  }
+
+  if (activeZoneId === null && van.visible) {
+    const hw = van.width / 2;
+    const hh = van.height / 2;
+    const hl = van.length / 2;
+    const vanLocal = collectBoxLocalEdges(hw, hh, hl);
+    vanLocal.forEach(([a, b], idx) => {
+      edges.push({
+        id: `van:${idx}`,
+        label: '车厢边',
+        startMm: [round1(a[0]), round1(a[1] + hh), round1(a[2])],
+        endMm: [round1(b[0]), round1(b[1] + hh), round1(b[2])],
+      });
+    });
+  }
+
+  return edges;
+}
+
+const PARALLEL_COS_THRESHOLD = 0.999; // ~2.56 deg tolerance
+
+/**
+ * Checks whether two 3D edges are parallel. If parallel, returns the exact
+ * perpendicular distance between the two parallel lines along with anchor
+ * points for rendering the dimension line (and optional dashed extension lines).
+ * Returns `{ parallel: false }` if the edges are not parallel.
+ */
+export function computeParallelEdgeDistanceMm(
+  edgeA: MeasureEdge,
+  edgeB: MeasureEdge
+): ParallelEdgeMeasureResult | { parallel: false } {
+  const a0 = new THREE.Vector3(...edgeA.startMm);
+  const a1 = new THREE.Vector3(...edgeA.endMm);
+  const b0 = new THREE.Vector3(...edgeB.startMm);
+  const b1 = new THREE.Vector3(...edgeB.endMm);
+
+  const dirA = a1.clone().sub(a0);
+  const dirB = b1.clone().sub(b0);
+  if (dirA.lengthSq() < 1e-6 || dirB.lengthSq() < 1e-6) {
+    return { parallel: false };
+  }
+  dirA.normalize();
+  dirB.normalize();
+
+  if (Math.abs(dirA.dot(dirB)) < PARALLEL_COS_THRESHOLD) {
+    return { parallel: false };
+  }
+
+  // Project endpoints onto common unit direction u = dirA
+  const u = dirA;
+  const ta0 = a0.dot(u);
+  const ta1 = a1.dot(u);
+  const tb0 = b0.dot(u);
+  const tb1 = b1.dot(u);
+
+  const aMin = Math.min(ta0, ta1);
+  const aMax = Math.max(ta0, ta1);
+  const bMin = Math.min(tb0, tb1);
+  const bMax = Math.max(tb0, tb1);
+
+  const overlapMin = Math.max(aMin, bMin);
+  const overlapMax = Math.min(aMax, bMax);
+
+  const tStar =
+    overlapMin <= overlapMax
+      ? (overlapMin + overlapMax) / 2
+      : (aMin + aMax) / 2;
+
+  const pA = a0.clone().addScaledVector(u, tStar - ta0);
+  const pB = b0.clone().addScaledVector(u, tStar - tb0);
+
+  const dist = pA.distanceTo(pB);
+  const isTouchingOrOverlapping = dist < 0.05;
+
+  let extAMm: [Vec3, Vec3] | undefined;
+  let extBMm: [Vec3, Vec3] | undefined;
+
+  if (tStar < aMin - 0.5 || tStar > aMax + 0.5) {
+    const nearestA =
+      Math.abs(tStar - ta0) <= Math.abs(tStar - ta1) ? a0 : a1;
+    extAMm = [
+      [round1(nearestA.x), round1(nearestA.y), round1(nearestA.z)],
+      [round1(pA.x), round1(pA.y), round1(pA.z)],
+    ];
+  }
+  if (tStar < bMin - 0.5 || tStar > bMax + 0.5) {
+    const nearestB =
+      Math.abs(tStar - tb0) <= Math.abs(tStar - tb1) ? b0 : b1;
+    extBMm = [
+      [round1(nearestB.x), round1(nearestB.y), round1(nearestB.z)],
+      [round1(pB.x), round1(pB.y), round1(pB.z)],
+    ];
+  }
+
+  return {
+    parallel: true,
+    pointAMm: [round1(pA.x), round1(pA.y), round1(pA.z)],
+    pointBMm: [round1(pB.x), round1(pB.y), round1(pB.z)],
+    distanceMm: isTouchingOrOverlapping ? 0 : round1(dist),
+    deltaMm: [
+      round1(Math.abs(pB.x - pA.x)),
+      round1(Math.abs(pB.y - pA.y)),
+      round1(Math.abs(pB.z - pA.z)),
+    ],
+    isTouchingOrOverlapping,
+    extAMm,
+    extBMm,
+  };
+}

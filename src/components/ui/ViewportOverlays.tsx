@@ -17,14 +17,13 @@ import { useDesignStore } from '../../store/useDesignStore';
 import {
   MAX_ANNOTATION_FONT_SIZE,
   MIN_ANNOTATION_FONT_SIZE,
-  Part,
   ProfileSection,
   VAN_FACE_LABELS,
   VanFaceKey,
 } from '../../types/design';
 import { normalizeAnnotationFontSize } from '../../engine/annotations';
 import {
-  computeShortestDistanceMm,
+  computeParallelEdgeDistanceMm,
   getMeasureTargetName,
 } from '../../engine/measure';
 
@@ -45,8 +44,8 @@ export const ViewportOverlays: React.FC = () => {
     (s) => s.pendingAnnotateMeasureTarget
   );
   const pendingFirstPartId = useDesignStore((s) => s.pendingFirstPartId);
-  const pendingMeasureTarget = useDesignStore((s) => s.pendingMeasureTarget);
-  const measurePair = useDesignStore((s) => s.measurePair);
+  const pendingMeasureEdge = useDesignStore((s) => s.pendingMeasureEdge);
+  const measureEdgePair = useDesignStore((s) => s.measureEdgePair);
   const newProfileSection = useDesignStore((s) => s.newProfileSection);
   const profileDrawStartMm = useDesignStore((s) => s.profileDrawStartMm);
   const gizmoMode = useDesignStore((s) => s.gizmoMode);
@@ -54,7 +53,6 @@ export const ViewportOverlays: React.FC = () => {
   const enablePartSnap = useDesignStore((s) => s.enablePartSnap);
   const toast = useDesignStore((s) => s.toast);
   const parts = useDesignStore((s) => s.project.parts);
-  const van = useDesignStore((s) => s.project.van);
   const annotationFontSize = normalizeAnnotationFontSize(
     useDesignStore((s) => s.project.annotationFontSize)
   );
@@ -62,7 +60,6 @@ export const ViewportOverlays: React.FC = () => {
   const setActiveTool = useDesignStore((s) => s.setActiveTool);
   const addCabinetDoorOnPanel = useDesignStore((s) => s.addCabinetDoorOnPanel);
   const addSocket86OnVanWall = useDesignStore((s) => s.addSocket86OnVanWall);
-  const selectMeasureVanFace = useDesignStore((s) => s.selectMeasureVanFace);
   const clearMeasure = useDesignStore((s) => s.clearMeasure);
   const setNewProfileSection = useDesignStore((s) => s.setNewProfileSection);
   const setProfileDrawStartMm = useDesignStore((s) => s.setProfileDrawStartMm);
@@ -78,30 +75,23 @@ export const ViewportOverlays: React.FC = () => {
   const requestScreenshot = useDesignStore((s) => s.requestScreenshot);
 
   const pendingPartName = parts.find((p) => p.id === pendingFirstPartId)?.name;
-  const pendingMeasureName = pendingMeasureTarget
-    ? getMeasureTargetName(pendingMeasureTarget, parts)
-    : null;
   const pendingAnnotateMeasureName = pendingAnnotateMeasureTarget
     ? getMeasureTargetName(pendingAnnotateMeasureTarget, parts)
     : null;
 
-  const measureInfo = useMemo(() => {
-    if (!measurePair) return null;
-    const partsById = new Map<string, Part>();
-    for (const p of parts) partsById.set(p.id, p);
-    const result = computeShortestDistanceMm(
-      measurePair[0],
-      measurePair[1],
-      partsById,
-      van
+  const measureEdgeInfo = useMemo(() => {
+    if (!measureEdgePair) return null;
+    const result = computeParallelEdgeDistanceMm(
+      measureEdgePair[0],
+      measureEdgePair[1]
     );
-    if (!result) return null;
+    if (!result.parallel) return null;
     return {
-      nameA: getMeasureTargetName(measurePair[0], parts),
-      nameB: getMeasureTargetName(measurePair[1], parts),
+      nameA: measureEdgePair[0].label,
+      nameB: measureEdgePair[1].label,
       result,
     };
-  }, [measurePair, parts, van]);
+  }, [measureEdgePair]);
 
   return (
     <>
@@ -389,19 +379,22 @@ export const ViewportOverlays: React.FC = () => {
           <div className="pointer-events-auto flex flex-col items-center gap-1.5">
             <div className="flex items-center gap-2 bg-fuchsia-700/95 text-white px-3 py-1 rounded-full text-xs font-medium shadow-lg">
               <Ruler className="w-3.5 h-3.5 shrink-0" />
-              {measureInfo ? (
+              {measureEdgeInfo ? (
                 <span className="font-mono">
-                  {measureInfo.nameA} ↔ {measureInfo.nameB}：{measureInfo.result.distanceMm} mm
-                  {measureInfo.result.isTouchingOrOverlapping
-                    ? '（接触/重叠）'
-                    : `  (ΔX ${measureInfo.result.deltaMm[0]} · ΔY ${measureInfo.result.deltaMm[1]} · ΔZ ${measureInfo.result.deltaMm[2]})`}
+                  {measureEdgeInfo.nameA} ↔ {measureEdgeInfo.nameB}：
+                  {measureEdgeInfo.result.distanceMm} mm
+                  {measureEdgeInfo.result.isTouchingOrOverlapping
+                    ? '（重合）'
+                    : `  (ΔX ${measureEdgeInfo.result.deltaMm[0]} · ΔY ${measureEdgeInfo.result.deltaMm[1]} · ΔZ ${measureEdgeInfo.result.deltaMm[2]})`}
                 </span>
-              ) : pendingMeasureName ? (
-                <span>已选「{pendingMeasureName}」，请再选一个构件或车身面</span>
+              ) : pendingMeasureEdge ? (
+                <span>
+                  已选起点「{pendingMeasureEdge.label}」，请点击另一条平行边作为终点
+                </span>
               ) : (
-                <span>量尺工具：依次选择两个构件或车身六个面测距</span>
+                <span>量尺工具：点击任意一条边作为起点，再点击一条平行边作为终点</span>
               )}
-              {measureInfo && (
+              {(measureEdgeInfo || pendingMeasureEdge) && (
                 <button
                   onClick={clearMeasure}
                   className="px-1.5 py-0.5 rounded bg-fuchsia-900/70 hover:bg-fuchsia-950 text-[10px]"
@@ -416,36 +409,6 @@ export const ViewportOverlays: React.FC = () => {
               >
                 <X className="w-3.5 h-3.5" />
               </button>
-            </div>
-
-            {/* Quick van-face selector buttons */}
-            <div className="flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-fuchsia-500/40 rounded-full px-2.5 py-1 shadow">
-              <span className="text-[10px] text-fuchsia-300/80 mr-0.5">
-                快捷选车身面:
-              </span>
-              {VAN_FACE_KEYS.map((face) => {
-                const isSelected =
-                  (pendingMeasureTarget?.kind === 'van-face' &&
-                    pendingMeasureTarget.face === face) ||
-                  Boolean(
-                    measurePair?.some(
-                      (t) => t.kind === 'van-face' && t.face === face
-                    )
-                  );
-                return (
-                  <button
-                    key={face}
-                    onClick={() => selectMeasureVanFace(face)}
-                    className={`px-2 py-0.5 rounded-full text-[10px] transition ${
-                      isSelected
-                        ? 'bg-fuchsia-600 text-white font-medium'
-                        : 'bg-slate-800/80 text-slate-200 hover:bg-fuchsia-700/60'
-                    }`}
-                  >
-                    {VAN_FACE_LABELS[face]}
-                  </button>
-                );
-              })}
             </div>
           </div>
         )}

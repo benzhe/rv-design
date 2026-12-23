@@ -35,10 +35,9 @@ export const VanReferenceBox: React.FC<VanReferenceBoxProps> = ({ van }) => {
 
   const [hoveredFace, setHoveredFace] = useState<VanFaceKey | null>(null);
 
-  const isDesignMeasuring = mode === 'design' && activeTool === 'measure';
   const isAnnotateMeasuring =
     mode === 'annotate' && annotateTool === 'add-measure';
-  const isMeasuring = isDesignMeasuring || isAnnotateMeasuring;
+  const isMeasuring = isAnnotateMeasuring;
   const isAddingSocket = mode === 'design' && activeTool === 'add-socket-86';
 
   const w = van.width * MM_TO_M;

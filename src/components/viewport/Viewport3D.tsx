@@ -44,6 +44,7 @@ import { HingeVisual } from './HingeVisual';
 import { ProfilePivotVisual } from './ProfilePivotVisual';
 import { FastenerBadges } from './FastenerBadges';
 import { ProfileDrawTool } from './ProfileDrawTool';
+import { EdgeMeasureTool } from './EdgeMeasureTool';
 import { ProfileEndHandles } from './ProfileEndHandles';
 import { AngleAluminumHandles } from './AngleAluminumHandles';
 import { PanelFaceHandles } from './PanelFaceHandles';
@@ -1746,6 +1747,9 @@ const SceneContent: React.FC = () => {
 
       {/* Interactive 2-click Aluminum Profile Drawing Tool */}
       <ProfileDrawTool />
+
+      {/* Interactive Edge-to-Edge Parallel Measure Tool */}
+      <EdgeMeasureTool />
 
       {/* Annotate Mode Layer (strictly isolated to annotate mode) */}
       {mode === 'annotate' && (
