@@ -49,6 +49,13 @@ import { buildLinkedPartMap } from '../../engine/accessoryZones';
 import { Annotation, Part } from '../../types/design';
 
 export const LeftSidebar: React.FC = () => {
+interface LeftSidebarProps {
+  isMobileAssembly?: boolean;
+}
+
+export const LeftSidebar: React.FC<LeftSidebarProps> = ({
+  isMobileAssembly = false,
+}) => {
   const project = useDesignStore((s) => s.project);
   const mode = useDesignStore((s) => s.mode);
   const activeTool = useDesignStore((s) => s.activeTool);
@@ -1079,6 +1086,8 @@ export const LeftSidebar: React.FC = () => {
       </div>
 
       {/* Toolbox (Design Mode) */}
+      {/* Toolbox (Design Mode) / Assembly Description (hidden on mobile assembly preview) */}
+      {!isMobileAssembly && (
       <div className="p-3 border-b border-slate-800">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">
@@ -1342,6 +1351,7 @@ export const LeftSidebar: React.FC = () => {
           </div>
         )}
       </div>
+      )}
 
       {/* Outliner */}
       <div className="flex-1 overflow-y-auto p-3 space-y-4">
