@@ -12,6 +12,7 @@ import {
 } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { useDesignStore } from '../../store/useDesignStore';
+import { isMobileUserAgent } from '../../utils/mobile';
 import {
   buildKinematicGraph,
   clamp,
@@ -809,7 +810,9 @@ const SceneContent: React.FC = () => {
         ? null
         : Math.atan2(v0.dot(basisB), v0.dot(basisA));
 
-      selectProfilePivot(targetPivot.id);
+      if (!isMobileUserAgent()) {
+        selectProfilePivot(targetPivot.id);
+      }
       setIsDraggingAssembly(true);
       document.body.style.cursor = 'grabbing';
       assemblyDragRef.current = {
@@ -842,7 +845,9 @@ const SceneContent: React.FC = () => {
       return;
     }
 
-    selectHinge(oh.hinge.id);
+    if (!isMobileUserAgent()) {
+      selectHinge(oh.hinge.id);
+    }
     setIsDraggingAssembly(true);
     document.body.style.cursor = 'grabbing';
     assemblyDragRef.current = {
