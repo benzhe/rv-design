@@ -8,6 +8,7 @@ import {
   FolderOpen,
   Layers,
   MessageSquareText,
+  PanelLeft,
   Play,
   Redo2,
   RotateCcw,
@@ -17,14 +18,23 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useDesignStore } from '../../store/useDesignStore';
-import { ProjectData } from '../../types/design';
+import { AppMode, ProjectData } from '../../types/design';
 
 interface TopBarProps {
   aiOpen: boolean;
   onToggleAi: () => void;
+  isMobileAssembly?: boolean;
+  mobileLeftOpen?: boolean;
+  onToggleMobileLeft?: () => void;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ aiOpen, onToggleAi }) => {
+export const TopBar: React.FC<TopBarProps> = ({
+  aiOpen,
+  onToggleAi,
+  isMobileAssembly = false,
+  mobileLeftOpen = false,
+  onToggleMobileLeft,
+}) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const project = useDesignStore((s) => s.project);
@@ -44,6 +54,7 @@ export const TopBar: React.FC<TopBarProps> = ({ aiOpen, onToggleAi }) => {
   const redo = useDesignStore((s) => s.redo);
   const loadProject = useDesignStore((s) => s.loadProject);
   const resetToSample = useDesignStore((s) => s.resetToSample);
+  const resetAssembly = useDesignStore((s) => s.resetAssembly);
   const createNewEmpty = useDesignStore((s) => s.createNewEmpty);
   const showToast = useDesignStore((s) => s.showToast);
 
@@ -83,6 +94,72 @@ export const TopBar: React.FC<TopBarProps> = ({ aiOpen, onToggleAi }) => {
     reader.readAsText(file);
     e.target.value = '';
   };
+
+  if (isMobileAssembly) {
+    return (
+      <header className="h-11 bg-slate-900/95 border-b border-slate-800 px-2.5 flex items-center justify-between gap-2 shrink-0 z-20">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={onToggleMobileLeft}
+            className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs border transition shrink-0 ${
+              mobileLeftOpen
+                ? 'bg-sky-600/25 border-sky-400/70 text-sky-200'
+                : 'bg-slate-950/80 border-slate-800 text-slate-300 hover:bg-slate-800'
+            }`}
+            title="展开/收起构件列表"
+          >
+            <PanelLeft className="w-3.5 h-3.5" />
+            <span>构件</span>
+          </button>
+          <span className="text-xs font-medium text-slate-200 truncate">
+            {project.name}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => updateVanBounds({ visible: !project.van.visible })}
+            className={`p-1.5 rounded-md border transition ${
+              project.van.visible
+                ? 'bg-sky-500/15 border-sky-500/40 text-sky-300'
+                : 'bg-slate-950/80 border-slate-800 text-slate-500'
+            }`}
+            title="显示/隐藏车厢参考边界"
+            aria-label="显示或隐藏车厢框"
+          >
+            {project.van.visible ? (
+              <Eye className="w-3.5 h-3.5" />
+            ) : (
+              <EyeOff className="w-3.5 h-3.5" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={resetAssembly}
+            className="flex items-center gap-1 px-2 py-1 rounded-md bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/45 text-[11px] text-amber-200 transition"
+            title="一键复位装配状态"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>复位</span>
+          </button>
+
+          <select
+            value={mode}
+            onChange={(e) => setMode(e.target.value as AppMode)}
+            aria-label="切换模式"
+            className="bg-slate-950 border border-slate-700 rounded-md px-1.5 py-1 text-[11px] text-amber-200 outline-none focus:border-amber-500"
+          >
+            <option value="assembly">装配</option>
+            <option value="design">搭建</option>
+            <option value="annotate">标注</option>
+          </select>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="h-12 bg-slate-900/95 border-b border-slate-800 px-3 flex items-center justify-between gap-2 shrink-0 z-20">
