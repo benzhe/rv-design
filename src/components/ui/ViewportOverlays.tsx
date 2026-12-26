@@ -36,7 +36,15 @@ const VAN_FACE_KEYS: VanFaceKey[] = [
   'rear',
 ];
 
-export const ViewportOverlays: React.FC = () => {
+interface ViewportOverlaysProps {
+  isMobileAssembly?: boolean;
+  isLandscape?: boolean;
+}
+
+export const ViewportOverlays: React.FC<ViewportOverlaysProps> = ({
+  isMobileAssembly = false,
+  isLandscape = false,
+}) => {
   const mode = useDesignStore((s) => s.mode);
   const activeTool = useDesignStore((s) => s.activeTool);
   const annotateTool = useDesignStore((s) => s.annotateTool);
@@ -164,23 +172,25 @@ export const ViewportOverlays: React.FC = () => {
             </div>
           </div>
         ) : mode === 'assembly' ? (
-          <div className="pointer-events-auto flex items-center gap-2.5 max-w-full whitespace-nowrap bg-amber-950/90 backdrop-blur border border-amber-500/50 rounded-lg px-3 py-1.5 shadow-lg">
-            <span className="text-xs font-semibold text-amber-200 shrink-0">
-              装配模式
-            </span>
-            <span className="text-amber-700 shrink-0">|</span>
-            <span className="text-[11px] text-amber-200/85 truncate">
-              拖动带有合页、截面旋转加工件的铝型材或柜门、抽屉，也可使用右侧滑块调整
-            </span>
-            <span className="text-amber-700 shrink-0">|</span>
-            <button
-              onClick={resetAssembly}
-              className="flex items-center gap-1 shrink-0 px-2 py-0.5 rounded bg-slate-900/80 hover:bg-slate-800 border border-amber-500/40 text-[11px] text-amber-200 transition whitespace-nowrap"
-            >
-              <RotateCcw className="w-3 h-3 shrink-0" />
-              一键复位
-            </button>
-          </div>
+          !isMobileAssembly && (
+            <div className="pointer-events-auto flex items-center gap-2.5 max-w-full whitespace-nowrap bg-amber-950/90 backdrop-blur border border-amber-500/50 rounded-lg px-3 py-1.5 shadow-lg">
+              <span className="text-xs font-semibold text-amber-200 shrink-0">
+                装配模式
+              </span>
+              <span className="text-amber-700 shrink-0">|</span>
+              <span className="text-[11px] text-amber-200/85 truncate">
+                拖动带有合页、截面旋转加工件的铝型材或柜门、抽屉，也可使用右侧滑块调整
+              </span>
+              <span className="text-amber-700 shrink-0">|</span>
+              <button
+                onClick={resetAssembly}
+                className="flex items-center gap-1 shrink-0 px-2 py-0.5 rounded bg-slate-900/80 hover:bg-slate-800 border border-amber-500/40 text-[11px] text-amber-200 transition whitespace-nowrap"
+              >
+                <RotateCcw className="w-3 h-3 shrink-0" />
+                一键复位
+              </button>
+            </div>
+          )
         ) : (
           <div className="pointer-events-auto flex items-center gap-2 max-w-full whitespace-nowrap bg-slate-900/92 backdrop-blur border border-fuchsia-500/45 rounded-lg px-2.5 py-1.5 shadow-lg">
             <div className="flex items-center gap-1">
@@ -487,11 +497,15 @@ export const ViewportOverlays: React.FC = () => {
         )}
       </div>
 
-      {/* Toast message at bottom center */}
+      {/* Toast message */}
       {toast && (
-        <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
+        <div
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 max-w-[90%] ${
+            isMobileAssembly && !isLandscape ? 'top-3' : 'bottom-4'
+          }`}
+        >
           <div
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium shadow-xl border backdrop-blur ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium shadow-xl border backdrop-blur truncate ${
               toast.tone === 'warn'
                 ? 'bg-rose-950/90 border-rose-500/60 text-rose-200'
                 : toast.tone === 'success'
