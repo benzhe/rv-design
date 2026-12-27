@@ -48,7 +48,6 @@ import { resolveMeasureAnnotation } from '../../engine/annotations';
 import { buildLinkedPartMap } from '../../engine/accessoryZones';
 import { Annotation, Part } from '../../types/design';
 
-export const LeftSidebar: React.FC = () => {
 interface LeftSidebarProps {
   isMobileAssembly?: boolean;
 }
@@ -1085,7 +1084,6 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </div>
       </div>
 
-      {/* Toolbox (Design Mode) */}
       {/* Toolbox (Design Mode) / Assembly Description (hidden on mobile assembly preview) */}
       {!isMobileAssembly && (
       <div className="p-3 border-b border-slate-800">

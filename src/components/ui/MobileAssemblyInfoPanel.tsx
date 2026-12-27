@@ -279,7 +279,6 @@ export const MobileAssemblyInfoPanel: React.FC<MobileAssemblyInfoPanelProps> = (
 
   const containerClass = isLandscape
     ? 'absolute top-0 right-0 bottom-0 z-20 w-64 max-w-[44vw] bg-slate-900/92 backdrop-blur-md border-l border-slate-700/80 shadow-2xl flex flex-col overflow-hidden'
-    : 'absolute bottom-0 inset-x-0 z-20 max-h-[44vh] bg-slate-900/92 backdrop-blur-md border-t border-slate-700/80 rounded-t-2xl shadow-2xl flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]';
     : 'absolute bottom-0 inset-x-0 z-20 max-h-[50%] bg-slate-900/92 backdrop-blur-md border-t border-slate-700/80 rounded-t-2xl shadow-2xl flex flex-col overflow-hidden';
 
   const bodyPaddingClass = isLandscape
@@ -320,7 +319,6 @@ export const MobileAssemblyInfoPanel: React.FC<MobileAssemblyInfoPanelProps> = (
           </button>
         </div>
 
-        <div className="p-3.5 overflow-y-auto space-y-3">
         <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3 ${bodyPaddingClass}`}>
           <div className="grid grid-cols-2 gap-2">
             <div className="bg-slate-950/75 border border-slate-800 rounded-lg px-2.5 py-1.5">
@@ -394,7 +392,6 @@ export const MobileAssemblyInfoPanel: React.FC<MobileAssemblyInfoPanelProps> = (
           </button>
         </div>
 
-        <div className="p-3.5 overflow-y-auto space-y-3">
         <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3 ${bodyPaddingClass}`}>
           <div className="grid grid-cols-2 gap-2">
             <div className="bg-slate-950/75 border border-slate-800 rounded-lg px-2.5 py-1.5">
@@ -550,7 +547,6 @@ export const MobileAssemblyInfoPanel: React.FC<MobileAssemblyInfoPanelProps> = (
       </div>
 
       {/* Body: Key Dimensions + Compact Interactive Assembly Controls */}
-      <div className="p-3 overflow-y-auto space-y-2.5">
       <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2.5 ${bodyPaddingClass}`}>
         <div className={`grid ${gridColsClass} gap-2`}>
           {metrics.map((m) => (

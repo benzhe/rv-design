@@ -756,7 +756,6 @@ const SceneContent: React.FC = () => {
     selectPart(partId);
 
     if (group.isFixedToVan) {
-      showToast('该构件已固定到车体，无法旋转', 'warn');
       if (!isMobileUserAgent()) {
         showToast('该构件已固定到车体，无法旋转', 'warn');
       }
@@ -836,10 +835,6 @@ const SceneContent: React.FC = () => {
     }
 
     if (!group.parentHingeId || !oh || !hp) {
-      showToast(
-        '装配模式下仅支持拖动带有合页或截面旋转加工件的构件进行旋转',
-        'info'
-      );
       if (!isMobileUserAgent()) {
         showToast(
           '装配模式下仅支持拖动带有合页或截面旋转加工件的构件进行旋转',

@@ -139,7 +139,6 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <div className="w-screen h-screen h-[100dvh] flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
     <div className="w-full h-full flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
       <TopBar
         aiOpen={aiOpen}
@@ -171,7 +170,6 @@ export const App: React.FC = () => {
                   </button>
                 </div>
                 <div className="flex-1 min-h-0 flex overflow-hidden">
-                  <LeftSidebar />
                   <LeftSidebar isMobileAssembly />
                 </div>
               </div>
