@@ -304,11 +304,11 @@ export const AnnotationLayer: React.FC<AnnotationLayerProps> = ({
             <group key={ann.id}>
               {/* Original measured points on targets */}
               <mesh position={pAM} raycast={() => null}>
-                <sphereGeometry args={[0.013, 14, 14]} />
+                <sphereGeometry args={[0.003, 14, 14]} />
                 <meshBasicMaterial color={ann.color} />
               </mesh>
               <mesh position={pBM} raycast={() => null}>
-                <sphereGeometry args={[0.013, 14, 14]} />
+                <sphereGeometry args={[0.003, 14, 14]} />
                 <meshBasicMaterial color={ann.color} />
               </mesh>
 
@@ -336,11 +336,11 @@ export const AnnotationLayer: React.FC<AnnotationLayerProps> = ({
                     opacity={0.75}
                   />
                   <mesh position={dimAM} raycast={() => null}>
-                    <sphereGeometry args={[0.011, 12, 12]} />
+                    <sphereGeometry args={[0.0025, 12, 12]} />
                     <meshBasicMaterial color={ann.color} />
                   </mesh>
                   <mesh position={dimBM} raycast={() => null}>
-                    <sphereGeometry args={[0.011, 12, 12]} />
+                    <sphereGeometry args={[0.0025, 12, 12]} />
                     <meshBasicMaterial color={ann.color} />
                   </mesh>
                 </>
@@ -389,7 +389,7 @@ export const AnnotationLayer: React.FC<AnnotationLayerProps> = ({
                     if (!dragRef.current) document.body.style.cursor = 'auto';
                   }}
                 >
-                  <sphereGeometry args={[isSelected ? 0.022 : 0.016, 16, 16]} />
+                  <sphereGeometry args={[isSelected ? 0.005 : 0.0035, 16, 16]} />
                   <meshBasicMaterial color={isSelected ? '#ffffff' : ann.color} />
                 </mesh>
               )}
@@ -475,7 +475,7 @@ export const AnnotationLayer: React.FC<AnnotationLayerProps> = ({
                     }}
                   >
                     <sphereGeometry
-                      args={[isSelected ? 0.022 : 0.015, 16, 16]}
+                      args={[isSelected ? 0.005 : 0.0035, 16, 16]}
                     />
                     <meshBasicMaterial
                       color={isSelected ? '#ffffff' : ann.color}
@@ -484,7 +484,7 @@ export const AnnotationLayer: React.FC<AnnotationLayerProps> = ({
                 )}
                 {isCapturing && (
                   <mesh position={anchorM} raycast={() => null}>
-                    <sphereGeometry args={[0.014, 14, 14]} />
+                    <sphereGeometry args={[0.003, 14, 14]} />
                     <meshBasicMaterial color={ann.color} />
                   </mesh>
                 )}
