@@ -19,12 +19,12 @@
       "name": "储物柜台面板",
       "type": "panel",
       "size": [
-        410,
+        430,
         20,
         2300
       ],
       "position": [
-        -650,
+        -640,
         780,
         350
       ],
@@ -2377,7 +2377,7 @@
         400
       ],
       "position": [
-        -650,
+        -640,
         704,
         -588.3
       ],
@@ -2918,33 +2918,6 @@
       ],
       "color": "#cbd5e1",
       "visible": true,
-      "groupId": "grp-e6e27at"
-    },
-    {
-      "id": "profile-0iw7a5u",
-      "name": "桌面前方铝型材2020N1",
-      "type": "profile",
-      "profileSection": "2020",
-      "size": [
-        978,
-        20,
-        20
-      ],
-      "position": [
-        -435,
-        780,
-        1011
-      ],
-      "rotation": [
-        0,
-        90,
-        0
-      ],
-      "color": "#cbd5e1",
-      "visible": true,
-      "profileSealedFaces": [
-        "posY"
-      ],
       "groupId": "grp-e6e27at"
     },
     {
@@ -4686,126 +4659,6 @@
       "groupId": "grp-rnogypo"
     },
     {
-      "id": "profile-lhxifpb",
-      "name": "铝型材 2020 #71",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        450,
-        30,
-        30
-      ],
-      "position": [
-        -650,
-        755,
-        135
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "zoneId": null,
-      "color": "#cbd5e1",
-      "visible": true
-    },
-    {
-      "id": "profile-5qg2m9u",
-      "name": "铝型材 2020 #72",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        710,
-        30,
-        30
-      ],
-      "position": [
-        -455,
-        385,
-        135
-      ],
-      "rotation": [
-        0,
-        0,
-        90
-      ],
-      "zoneId": null,
-      "color": "#cbd5e1",
-      "visible": true
-    },
-    {
-      "id": "profile-va6dgqm",
-      "name": "铝型材 2020 #73",
-      "type": "profile",
-      "profileSection": "2020",
-      "size": [
-        388,
-        20,
-        20
-      ],
-      "position": [
-        -435,
-        780,
-        321
-      ],
-      "rotation": [
-        0,
-        90,
-        0
-      ],
-      "zoneId": null,
-      "color": "#cbd5e1",
-      "visible": true
-    },
-    {
-      "id": "profile-8438dye",
-      "name": "铝型材 2020 #74",
-      "type": "profile",
-      "profileSection": "2020",
-      "size": [
-        920,
-        20,
-        20
-      ],
-      "position": [
-        -437.5,
-        780,
-        -340
-      ],
-      "rotation": [
-        0,
-        90,
-        0
-      ],
-      "zoneId": null,
-      "color": "#cbd5e1",
-      "visible": true
-    },
-    {
-      "id": "profile-zbthqiu",
-      "name": "铝型材 2020 #75",
-      "type": "profile",
-      "profileSection": "3030",
-      "size": [
-        710,
-        30,
-        30
-      ],
-      "position": [
-        -860,
-        385,
-        135
-      ],
-      "rotation": [
-        0,
-        0,
-        90
-      ],
-      "zoneId": null,
-      "color": "#cbd5e1",
-      "visible": true
-    },
-    {
       "id": "profile-5p2bkrs",
       "name": "铝型材 2020 #75 副本",
       "type": "profile",
@@ -5033,7 +4886,7 @@
       ],
       "zoneId": null,
       "color": "#cbd5e1",
-      "visible": true,
+      "visible": false,
       "groupId": "grp-vwdkel5"
     },
     {
@@ -5058,7 +4911,7 @@
       ],
       "zoneId": null,
       "color": "#cbd5e1",
-      "visible": true,
+      "visible": false,
       "groupId": "grp-vwdkel5"
     },
     {
@@ -5083,7 +4936,7 @@
       ],
       "zoneId": null,
       "color": "#cbd5e1",
-      "visible": true,
+      "visible": false,
       "groupId": "grp-vwdkel5"
     },
     {
@@ -5108,7 +4961,7 @@
       ],
       "zoneId": null,
       "color": "#cbd5e1",
-      "visible": true,
+      "visible": false,
       "groupId": "grp-vwdkel5"
     },
     {
@@ -5137,7 +4990,7 @@
       ],
       "zoneId": null,
       "color": "#93c5fd",
-      "visible": true,
+      "visible": false,
       "groupId": "grp-vwdkel5"
     },
     {
@@ -5166,7 +5019,7 @@
       ],
       "zoneId": null,
       "color": "#93c5fd",
-      "visible": true,
+      "visible": false,
       "groupId": "grp-vwdkel5"
     },
     {
@@ -5190,7 +5043,7 @@
       ],
       "zoneId": null,
       "color": "#d6a976",
-      "visible": true,
+      "visible": false,
       "groupId": "grp-vwdkel5"
     },
     {
@@ -6873,9 +6726,9 @@
         1151.9
       ],
       "labelPosMm": [
-        -694.5,
-        1019,
-        1109.8
+        -512.4,
+        936.7,
+        979
       ],
       "showLeader": true,
       "fontSize": "md",
@@ -7314,16 +7167,16 @@
     {
       "id": "ann_t-47wrwkr",
       "kind": "text",
-      "name": "桌后铝型材2020，需分段",
+      "name": "嵌入桌板边缘铝型材1020，需分段，每段间隔1cm",
       "anchorMm": [
         -864.9,
         800,
         1288.7
       ],
       "labelPosMm": [
-        -766.5,
-        1229.9,
-        1214.5
+        -580.7,
+        1100.6,
+        1098.3
       ],
       "showLeader": true,
       "color": "#38bdf8",
@@ -7625,28 +7478,9 @@
         1496.4
       ],
       "labelPosMm": [
-        643.2,
-        815,
-        1434.6
-      ],
-      "showLeader": true,
-      "color": "#38bdf8",
-      "visible": false,
-      "groupId": "ag-9icjvov"
-    },
-    {
-      "id": "ann_t-1if45q6",
-      "kind": "text",
-      "name": "桌前铝型材2020N1，需分段，闭槽朝上",
-      "anchorMm": [
-        -425,
-        785.2,
-        -37.2
-      ],
-      "labelPosMm": [
-        -697.5,
-        990.7,
-        162.3
+        640.5,
+        828.5,
+        1433.1
       ],
       "showLeader": true,
       "color": "#38bdf8",
@@ -7825,112 +7659,23 @@
       "groupId": "ag-gihm0jo"
     },
     {
-      "id": "ann_t-oos5k3c",
+      "id": "ann_t-3yfbe50",
       "kind": "text",
-      "name": "立柱支撑",
+      "name": "电池、逆变器位置",
       "anchorMm": [
-        -875,
-        352,
-        147.9
+        386.5,
+        113.4,
+        1314
       ],
       "labelPosMm": [
-        -841.9,
-        134.5,
-        314.5
+        226.4,
+        202.9,
+        1426.7
       ],
       "showLeader": true,
       "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "ann_t-bqa4z6w",
-      "kind": "text",
-      "name": "立柱支撑",
-      "anchorMm": [
-        -875,
-        374.9,
-        532.9
-      ],
-      "labelPosMm": [
-        -986.4,
-        176.1,
-        405.3
-      ],
-      "showLeader": true,
-      "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "ann_t-8hxymgk",
-      "kind": "text",
-      "name": "支撑横杆",
-      "anchorMm": [
-        -845,
-        749.3,
-        188.5
-      ],
-      "labelPosMm": [
-        -829.2,
-        658,
-        288.8
-      ],
-      "showLeader": true,
-      "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "ann_t-tqqyym9",
-      "kind": "text",
-      "name": "支撑横杆",
-      "anchorMm": [
-        -875,
-        752.6,
-        526.8
-      ],
-      "labelPosMm": [
-        -979.8,
-        659.4,
-        385.8
-      ],
-      "showLeader": true,
-      "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "ann_t-2i4vxj2",
-      "kind": "text",
-      "name": "天地柱",
-      "anchorMm": [
-        -875,
-        858.5,
-        1482.1
-      ],
-      "labelPosMm": [
-        -959.1,
-        911.3,
-        1344.1
-      ],
-      "showLeader": true,
-      "color": "#38bdf8",
-      "visible": true
-    },
-    {
-      "id": "ann_t-gr4iz33",
-      "kind": "text",
-      "name": "支撑横杆",
-      "anchorMm": [
-        -875,
-        760,
-        1464.1
-      ],
-      "labelPosMm": [
-        -992.6,
-        629,
-        1303.4
-      ],
-      "showLeader": true,
-      "color": "#38bdf8",
-      "visible": true
+      "visible": false,
+      "groupId": "ag-9icjvov"
     }
   ],
   "annotationGroups": [
